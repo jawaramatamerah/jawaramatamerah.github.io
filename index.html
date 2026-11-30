@@ -1487,7 +1487,7 @@ const TABS = [
   { k:'dailyLogs', l:'Rekap Harian', t:'Tabel Rekap Harian Operasional Driver', i:'calendar', ph:'Cari Plat, Driver...', date:'tanggal', xf:['peringatan'],
     cols:[['client','Client'],['tanggal','Tanggal',r=>fd(r.tanggal)],['plat','Plat Kendaraan'],['driver','Nama Driver'],['shift','Shift'],['keterangan','Keterangan',r=>String(r.id).indexOf('LOGA-')===0?badge('Otomatis dari CCF','bg-sky-600/20 text-sky-300'):(esc(r.keterangan)||'-')],['warn','Peringatan',r=>(dailyConf().info[r.id]||[]).map(x=>`<div class="text-amber-300 text-xs min-w-[220px]">&#9888; ${esc(x.m)}</div>`).join('')]],
     form:[['client','Client','client',1],['tanggal','Tanggal','date',1],['plat','Plat kendaraan','unit',1],['driver','Nama driver','driver',1],['shift','Shift','select:|Siang|Malam'],['keterangan','Keterangan','textarea']] },
-  { k:'timesheet', l:'Timesheet', t:'Pratinjau Timesheet Driver', i:'calendar', rng:1, dlabel:'Periode timesheet', ph:'Cari nama driver, plat...' },
+  { k:'timesheet', l:'Timesheet', t:'Pratinjau Timesheet Driver', i:'calendar', rng:1, xf:['tsmode'], dlabel:'Periode timesheet', ph:'Cari nama driver, plat...' },
   { k:'proforma', l:'Proforma Invoice', t:'Tabel Proforma Invoice', i:'file', r:1, date:'tanggal',
     cols:[['client','Client'],['noProforma','No. Proforma'],['periode','Periode'],['tanggal','Tanggal',r=>fd(r.tanggal)],['nilai','Nilai Estimasi',r=>rp(r.nilai)],['approval','Approval',r=>badge(r.approval||'-',r.approval==='Disetujui'?'bg-emerald-600/30 text-emerald-300':r.approval==='Ditolak'?'bg-red-600/30 text-red-300':'bg-amber-500/20 text-amber-300')],['keterangan','Keterangan']],
     form:[['client','Client','client',1],['noProforma','No. Proforma','text',1],['periode','Periode'],['tanggal','Tanggal','date',1],['nilai','Nilai estimasi','number'],['approval','Status approval','select:Diajukan|Disetujui|Ditolak'],['keterangan','Keterangan','textarea']] },
@@ -1702,6 +1702,7 @@ const XF_DEF = {
   metode: { l: 'Semua Metode', opts: () => ['Transfer Bank', 'Tunai', 'Cek / Giro', 'E-Wallet', 'Lainnya'], get: r => r.metode || '' },
   status: { l: 'Semua Status', opts: () => ['Valid', 'Dibatalkan'], get: r => r.status || 'Valid' },
   peringatan: { l: 'Semua Data (Peringatan)', opts: () => ['Bermasalah (semua)', 'Data double', 'Unit dibawa orang berbeda'], get: r => '', ok: (r, v) => { const i = dailyConf().info[r.id] || []; return v === 'Bermasalah (semua)' ? i.length > 0 : v === 'Data double' ? i.some(x => x.t === 'dup') : i.some(x => x.t === 'unit'); } },
+  tsmode: { l: 'Tampilan: per client', opts: () => ['Gabungan semua client', 'Gabungan pilih client…'], get: r => '', ok: () => true },
   periode: { l: 'Semua Periode', opts: () => [...new Set((cur === 'rekapgaji' ? (DB.slip || []) : (DB[cur] || [])).map(periodOf).filter(Boolean))].sort().reverse(), get: periodOf }
 };
 const XFV = {};
@@ -2602,6 +2603,55 @@ const MON_NAMA = ['JANUARI', 'FEBRUARI', 'MARET', 'APRIL', 'MEI', 'JUNI', 'JULI'
 const TS_LINES = ['Perdagangan , Kontruksi , Penyedia barang dan jasa', 'JL. Lintas Timur Palembang - Jambi', 'RT 03 Desa Tampang Baru Kecamatan Bayung Lencir Kabupaten Musi Banyuasin, Sumatera Selatan', 'Telp : +6282213987845', 'Email : jawaramatamerah@gmail.com'];
 // Sel hari: S = shift siang, M = shift malam, SM = keduanya. Hari = hari shift siang, Overtime hari = hari shift malam, Total = Hari + Overtime hari
 const rangeTxt = ds => { const o = []; let i = 0; while (i < ds.length) { let j = i; while (j + 1 < ds.length && ds[j + 1] === ds[j] + 1) j++; o.push(j > i ? ds[i] + '-' + ds[j] : String(ds[i])); i = j + 1; } return o.join(', '); };
+// ---- Mode Gabungan: driver yang sama dari beberapa client digabung dalam satu baris; sel diberi kode client ----
+function tsMerge(cf) {
+  const v = XFV['timesheet:tsmode'];
+  if (!v || v === 'ALL') return null;
+  const all = (DB.clients || []).map(c => c.nama);
+  let set = v === 'Gabungan pilih client…' ? (XFV.tsSet || []).filter(c => all.includes(c)) : all;
+  if (cf && cf !== 'ALL') set = set.filter(c => c === cf);
+  return set.length ? set : null;
+}
+const clCode = (() => {
+  const memo = {};
+  return (c, all) => {
+    if (memo[c]) return memo[c];
+    const s0 = String(c || '-'), m = s0.match(/\(([^)]+)\)\s*$/);
+    let code;
+    if (m) code = m[1]; else { const w = s0.replace(/^(PT|CV|UD)\.?\s+/i, '').split(/\s+/).filter(Boolean); code = (w.length > 1 ? w.map(x => x[0]).join('') : s0.slice(0, 4)).toUpperCase().slice(0, 4); }
+    const used = new Set(Object.values(memo)); let k = code, n = 2; while (used.has(k)) k = code + n++;
+    return (memo[c] = k);
+  };
+})();
+const clLbl = o => String(o.client).replace(/\s+$/, '').endsWith('(' + o.code + ')') ? o.client : o.client + ' (' + o.code + ')';
+function tsModelGab(P) {
+  const { days, a, b, hi, label, capped, q, set } = P, S = new Set(set), byD = {}, conflicts = [], clients = {};
+  set.forEach(c => { clients[c] = { client: c, code: clCode(c), drivers: new Set(), hari: 0, ot: 0 }; });
+  (DB.dailyLogs || []).filter(l => S.has(l.client) && l.tanggal >= a && l.tanggal <= hi && l.tanggal <= b && (!q || [l.driver, l.plat, l.client].join(' ').toLowerCase().includes(q))).forEach(l => {
+    const r = (byD[normNama(l.driver)] = byD[normNama(l.driver)] || { name: l.driver, map: {} });
+    const c = (r.map[l.tanggal] = r.map[l.tanggal] || { s: new Set(), m: new Set(), pl: [] });
+    (/^m/i.test(String(l.shift || '')) ? c.m : c.s).add(l.client);
+    if (l.plat) c.pl.push([l.plat, l.client]);
+  });
+  const rows = Object.values(byD).sort((x, y) => String(x.name).localeCompare(String(y.name))).map((r, i) => {
+    const ds = Object.keys(r.map).sort(), per = {}, pc = {};
+    const cells = days.map(x => {
+      const k = r.map[x]; if (!k) return '';
+      const cl = [...new Set([...k.s, ...k.m])].sort(), lines = [];
+      cl.forEach(c => { const sd = k.s.has(c), md = k.m.has(c); lines.push(sd && md ? 'SM' : md ? 'M' : 'S', clCode(c)); clients[c].drivers.add(normNama(r.name)); if (sd) clients[c].hari++; if (md) clients[c].ot++; });
+      if (k.s.size > 1 || k.m.size > 1) { conflicts.push({ name: r.name, tanggal: x, clients: cl.map(clCode).join(' + ') }); lines.push('!'); }
+      return lines.join('\n');
+    });
+    ds.forEach(x => r.map[x].pl.forEach(([pl, c]) => { const kk = pl + '|' + c; (per[kk] = per[kk] || { pl, c, d: [] }).d.push(Number(x.slice(8))); (pc[pl] = pc[pl] || new Set()).add(x); }));
+    const plats = Object.keys(pc).sort((x, y) => pc[y].size - pc[x].size || x.localeCompare(y));
+    const ket = Object.values(per).sort((x, y) => x.d[0] - y.d[0]).map(o => rangeTxt([...new Set(o.d)].sort((u, v) => u - v)) + ' BAWA ' + o.pl + ' (' + clCode(o.c) + ')').join('\n');
+    const hari = ds.filter(x => r.map[x].s.size).length, ot = ds.filter(x => r.map[x].m.size).length;
+    return { no: i + 1, name: r.name, unit: plats.join(', '), cells, hari, ot, total: hari + ot, ket };
+  });
+  const sec = { client: 'GABUNGAN: ' + set.map(clCode).join(' + '), rows, hari: rows.reduce((t, r) => t + r.hari, 0), ot: rows.reduce((t, r) => t + r.ot, 0), total: rows.reduce((t, r) => t + r.total, 0), merged: true };
+  const cl = Object.values(clients).filter(o => o.hari || o.ot).map(o => ({ client: o.client, code: o.code, drivers: o.drivers.size, hari: o.hari, ot: o.ot, total: o.hari + o.ot }));
+  return { days, a, b, label, capped, sections: rows.length ? [sec] : [], merged: true, perClient: cl, conflicts };
+}
 function tsModel() {
   const cf = $('cf').value || 'ALL', q = $('q').value.toLowerCase().trim();
   let a = $('d1').value, b = $('d2').value;
@@ -2613,6 +2663,8 @@ function tsModel() {
   while (d <= end && days.length < 31) { days.push(d); d = addDays(d, 1); }
   const capped = d <= end, lo = days[0], hi = days[days.length - 1], byC = {};
   const label = single ? 'PERIODE ' + MON_NAMA[Number(a.slice(5, 7)) - 1] + ' ' + a.slice(0, 4) : 'PERIODE ' + fd(a) + ' S/D ' + fd(b);
+  const MG = tsMerge(cf);
+  if (MG) return tsModelGab({ days, a, b, hi, label, capped, q, set: MG });
   (DB.dailyLogs || []).filter(l => (cf === 'ALL' || l.client === cf) && l.tanggal >= a && l.tanggal <= hi && l.tanggal <= b && (!q || [l.driver, l.plat, l.client].join(' ').toLowerCase().includes(q))).forEach(l => {
     const g = (byC[l.client || '-'] = byC[l.client || '-'] || {}), r = (g[normNama(l.driver)] = g[normNama(l.driver)] || { name: l.driver, map: {} });
     const c = (r.map[l.tanggal] = r.map[l.tanggal] || { s: false, m: false, plat: l.plat || '' });
@@ -2634,6 +2686,11 @@ function tsModel() {
   });
   return { days, a, b, label, capped, sections };
 }
+function gabRecapHtml(m, R, td) {
+  const rows = m.perClient.map(o => `<tr><td style="${td};text-align:left">${esc(clLbl(o))}</td><td style="${td}">${o.drivers}</td><td style="${td}">${o.hari}</td><td style="${td}">${o.ot}</td><td style="${td}">${o.total}</td></tr>`).join('');
+  const cf = m.conflicts.length ? `<p style="font-size:10px;color:#b00000;margin-top:4px"><b>Perlu dicek (shift yang sama di dua client):</b> ${m.conflicts.map(x => esc(x.name) + ' tgl ' + Number(x.tanggal.slice(8)) + ' (' + esc(x.clients) + ')').join('; ')}</p>` : '';
+  return `<p style="font-size:11px;margin:10px 0 4px"><b>Rekap per client</b></p><table style="border-collapse:collapse"><thead><tr><th style="${R}">CLIENT</th><th style="${R}">DRIVER</th><th style="${R}">HARI</th><th style="${R}">OT HARI</th><th style="${R}">TOTAL</th></tr></thead><tbody>${rows}</tbody></table>` + cf;
+}
 function renderTimesheet() {
   const m = tsModel(), co = String(DB.settings.COMPANY_NAME || 'CV. JAWARA MATA MERAH').toUpperCase();
   const nDrv = m.sections.reduce((t, s) => t + s.rows.length, 0), nTot = m.sections.reduce((t, s) => t + s.total, 0);
@@ -2643,13 +2700,13 @@ function renderTimesheet() {
   const R = 'background:#ff0000;color:#fff;font-weight:bold;text-align:center;border:1px solid #000;padding:3px 2px;font-size:10px', td = 'border:1px solid #000;padding:3px 2px;font-size:10px;text-align:center;color:#000', K = 'background:#000;border:1px solid #000';
   const sheet = s => {
     const dh = m.days.map(x => `<th style="${R};min-width:20px">${Number(x.slice(8))}</th>`).join('');
-    const body = s.rows.map(r => `<tr><td style="${R}">${r.no}</td><td style="${td};text-align:left;white-space:nowrap">${esc(r.name)}</td><td style="${td};white-space:nowrap">${esc(r.unit)}</td>${r.cells.map(c => c ? `<td style="${td};font-weight:bold">${c}</td>` : `<td style="${K}"></td>`).join('')}<td style="${td}">${r.hari || ''}</td><td style="${td}"></td><td style="${td}">${r.ot || ''}</td><td style="${td}">${r.total || ''}</td><td style="${td}"></td><td style="${td};text-align:left;white-space:pre-line;font-size:9px">${esc(r.ket)}</td></tr>`).join('');
+    const body = s.rows.map(r => `<tr><td style="${R}">${r.no}</td><td style="${td};text-align:left;white-space:nowrap">${esc(r.name)}</td><td style="${td};${s.merged ? 'white-space:normal;min-width:80px' : 'white-space:nowrap'}">${esc(r.unit)}</td>${r.cells.map(c => c ? `<td style="${td};font-weight:bold${s.merged ? ';font-size:8px;line-height:1.15;min-width:30px' : ''}">${esc(c).replace(/\n/g, '<br>')}</td>` : `<td style="${K}"></td>`).join('')}<td style="${td}">${r.hari || ''}</td><td style="${td}"></td><td style="${td}">${r.ot || ''}</td><td style="${td}">${r.total || ''}</td><td style="${td}"></td><td style="${td};text-align:left;white-space:pre-line;font-size:9px">${esc(r.ket)}</td></tr>`).join('');
     return `<div class="p-4"><div class="mx-auto bg-white text-black p-5 shadow-lg" style="min-width:${Math.max(900, 560 + m.days.length * 24)}px">` +
       `<div style="display:flex;align-items:center;justify-content:center;gap:10px;border-bottom:4px solid #000;padding-bottom:8px"><img src="${TS_LOGO}" alt="" style="height:80px"><div style="text-align:center;font-family:Georgia,serif"><div style="font-size:26px;font-weight:900;color:#e00000;letter-spacing:2px">${esc(co)}</div>${TS_LINES.map((l, i) => `<div style="font-size:${i ? 11 : 13}px;font-weight:bold">${esc(l)}</div>`).join('')}</div></div>` +
       `<div style="text-align:center;font-weight:bold;font-size:13px;margin:10px 0 8px">TIMESHEET BULANAN DRIVER<br>${esc(co)}<br>${esc(m.label)}</div>` +
       `<p style="font-size:11px;margin-bottom:6px"><b>Client: ${esc(s.client)}</b></p>` +
       `<table style="border-collapse:collapse;width:100%"><thead><tr><th rowspan="2" style="${R}">NO</th><th rowspan="2" style="${R}">NAMA</th><th rowspan="2" style="${R}">UNIT</th><th colspan="${m.days.length}" style="${R}">${esc(m.label)}</th><th rowspan="2" style="${R}">TOTAL<br>HARI</th><th colspan="5" style="${R}">OVERTIME</th></tr><tr>${dh}<th style="${R}">JAM</th><th style="${R}">HARI</th><th style="${R}">TOTAL</th><th style="${R}">UNIT</th><th style="${R};min-width:130px">KETERANGAN</th></tr></thead><tbody>${body}</tbody></table>` +
-      `<p style="font-size:9px;margin-top:6px">S = shift siang, M = shift malam, SM = siang dan malam, kotak hitam = tidak bertugas. Hari = hari shift siang, Overtime Hari = hari shift malam, Total = Hari + Overtime Hari. Overtime Jam dan Unit diisi manual.</p></div></div>`;
+      (m.merged ? gabRecapHtml(m, R, td) : '') + `<p style="font-size:9px;margin-top:6px">${m.merged ? 'Kode di bawah huruf shift = client hari itu. Tanda ! = shift yang sama tercatat di dua client (cek Rekap Harian). ' : ''}S = shift siang, M = shift malam, SM = siang dan malam, kotak hitam = tidak bertugas. Hari = hari shift siang, Overtime Hari = hari shift malam, Total = Hari + Overtime Hari. Overtime Jam dan Unit diisi manual.</p></div></div>`;
   };
   $('view').innerHTML = (m.capped ? '<p class="px-4 pt-4 text-xs text-amber-300">Rentang lebih dari 31 hari: lembar dibatasi ' + esc(fd(m.days[0])) + ' s/d ' + esc(fd(m.days[m.days.length - 1])) + '. Persempit periode untuk melihat sisanya.</p>' : '') +
     '<p class="px-4 pt-4 text-xs text-slate-400">Pratinjau ditarik otomatis dari Input Harian (termasuk baris otomatis dari CCF). Gunakan Export PDF / Excel untuk mencetak.</p>' + m.sections.map(sheet).join('');
@@ -2993,20 +3050,21 @@ function exportData() {
   if (cur === 'timesheet') {
     const m = tsModel(), nd = m.days.length;
     info.push(m.label.toLowerCase().replace(/^periode/, 'Periode'));
+    if (m.merged) { info.push('Tampilan gabungan: kode di bawah huruf shift = client'); if (m.conflicts.length) info.push('Perlu dicek: ' + m.conflicts.map(x => x.name + ' tgl ' + Number(x.tanggal.slice(8)) + ' (' + x.clients + ')').join('; ')); }
     const flat = ['No.', 'Nama', 'Unit'].concat(m.days.map(x => String(Number(x.slice(8))))).concat(['Total Hari', 'OT Jam', 'OT Hari', 'OT Total', 'OT Unit', 'Keterangan']);
     const H = (c, o) => Object.assign({ content: c }, o || {});
     const pdfHead = [[H('NO', { rowSpan: 2 }), H('NAMA', { rowSpan: 2 }), H('UNIT', { rowSpan: 2 }), H(m.label, { colSpan: nd }), H('TOTAL HARI', { rowSpan: 2 }), H('OVERTIME', { colSpan: 5 })],
       m.days.map(x => String(Number(x.slice(8)))).concat(['JAM', 'HARI', 'TOTAL', 'UNIT', 'KETERANGAN'])];
-    const cs = { 0: { cellWidth: 20, halign: 'center' }, 1: { cellWidth: 92, halign: 'left' }, 2: { cellWidth: 52, halign: 'center' } };
+    const cs = { 0: { cellWidth: 20, halign: 'center' }, 1: { cellWidth: 92, halign: 'left' }, 2: { cellWidth: m.merged ? 66 : 52, halign: 'center' } };
     for (let i = 0; i < nd; i++) cs[3 + i] = { halign: 'center', cellWidth: nd > 28 ? 14 : 16 };
     [0, 1, 2, 3, 4].forEach(i => { cs[3 + nd + i] = { halign: 'center', cellWidth: 26 }; });
     cs[3 + nd + 5] = { halign: 'left', fontSize: 5.5 };
     const sections = m.sections.map(s => ({
-      title: 'Client: ' + s.client, sheet: shortCl(s.client), head: flat, pdfHead, grid: true, newPage: true, fs: 6.5, pad: 1.4, colStyles: cs,
+      title: 'Client: ' + s.client, sheet: m.merged ? 'Gabungan' : shortCl(s.client), head: flat, pdfHead, grid: true, newPage: true, fs: m.merged ? 5 : 6.5, pad: m.merged ? 1 : 1.4, colStyles: cs,
       rows: s.rows.map(r => [r.no, r.name, r.unit].concat(r.cells).concat([r.hari || '', '', r.ot || '', r.total || '', '', r.ket.replace(/\n/g, '; ')])),
       pdfRows: s.rows.map(r => [H(r.no, { styles: { fillColor: [255, 0, 0], textColor: 255, fontStyle: 'bold', halign: 'center' } }), r.name, r.unit].concat(r.cells.map(c => c ? H(c, { styles: { fontStyle: 'bold' } }) : H('', { styles: { fillColor: [0, 0, 0] } }))).concat([r.hari || '', '', r.ot || '', r.total || '', '', r.ket]))
     }));
-    const recap = { title: 'REKAPITULASI TOTAL PER CLIENT', head: ['Client', 'Jumlah Driver', 'Total Hari', 'Overtime Hari', 'Total'], rows: m.sections.map(s => [s.client, s.rows.length, s.hari, s.ot, s.total]), total: ['TOTAL KESELURUHAN', m.sections.reduce((x, s) => x + s.rows.length, 0), m.sections.reduce((x, s) => x + s.hari, 0), m.sections.reduce((x, s) => x + s.ot, 0), m.sections.reduce((x, s) => x + s.total, 0)] };
+    const recap = { title: m.merged ? 'REKAP PER CLIENT (TOTAL GABUNGAN TIDAK DOBEL)' : 'REKAPITULASI TOTAL PER CLIENT', head: ['Client', 'Jumlah Driver', 'Total Hari', 'Overtime Hari', 'Total'], rows: m.merged ? m.perClient.map(o => [clLbl(o), o.drivers, o.hari, o.ot, o.total]) : m.sections.map(s => [s.client, s.rows.length, s.hari, s.ot, s.total]), total: ['TOTAL KESELURUHAN', m.sections.reduce((x, s) => x + s.rows.length, 0), m.sections.reduce((x, s) => x + s.hari, 0), m.sections.reduce((x, s) => x + s.ot, 0), m.sections.reduce((x, s) => x + s.total, 0)] };
     return { title: 'TIMESHEET BULANAN DRIVER', info: info.join('  |  '), head: flat, rows: [].concat(...sections.map(s => s.rows)), stamp, file: fileOf(), sections, recap: m.sections.length ? recap : null, landscape: true, letterhead: true, label: m.label, tsm: m };
   }
   if (cur === 'rekapgaji') {
@@ -3661,9 +3719,9 @@ async function tsXlsx(ex) {
   const used = {};
   const uname = n => { let b = String(n || 'Data').replace(/[\\\/?*\[\]:]/g, ' ').slice(0, 28) || 'Data', u = b, i = 1; while (used[u.toLowerCase()]) u = b.slice(0, 25) + '-' + (++i); used[u.toLowerCase()] = 1; return u; };
   m.sections.forEach(s => {
-    const ws = wb.addWorksheet(uname(shortCl(s.client)), { pageSetup: { orientation: 'landscape', paperSize: 9, fitToPage: true, fitToWidth: 1, fitToHeight: 0, margins: { left: 0.3, right: 0.3, top: 0.4, bottom: 0.4, header: 0.2, footer: 0.2 } }, views: [{ state: 'frozen', xSplit: 3, ySplit: 12, showGridLines: false }] });
+    const ws = wb.addWorksheet(uname(m.merged ? 'Gabungan' : shortCl(s.client)), { pageSetup: { orientation: 'landscape', paperSize: 9, fitToPage: true, fitToWidth: 1, fitToHeight: 0, margins: { left: 0.3, right: 0.3, top: 0.4, bottom: 0.4, header: 0.2, footer: 0.2 } }, views: [{ state: 'frozen', xSplit: 3, ySplit: 12, showGridLines: false }] });
     ws.getColumn(1).width = 5; ws.getColumn(2).width = 28; ws.getColumn(3).width = 20;
-    for (let i = 0; i < nd; i++) ws.getColumn(4 + i).width = 4.3;
+    for (let i = 0; i < nd; i++) ws.getColumn(4 + i).width = m.merged ? 5.6 : 4.3;
     [9, 7, 7, 8, 9, 40].forEach((w, i) => { ws.getColumn(4 + nd + i).width = w; });
     // Kop surat: logo di kiri, teks dirapatkan ke logo
     ws.addImage(logo, { tl: { col: 0.1, row: 0.1 }, ext: { width: 170, height: 102 } });
@@ -3691,18 +3749,19 @@ async function tsXlsx(ex) {
       const n = 13 + i, rng = d1 + n + ':' + d2 + n, body = { border: BORDER, font: { name: 'Arial', size: 10 }, alignment: { vertical: 'middle', horizontal: 'center' } };
       put(ws, n, 1, r.no, Object.assign({}, hdr));
       put(ws, n, 2, r.name, Object.assign({}, body, { alignment: { vertical: 'middle', horizontal: 'left' } }));
-      put(ws, n, 3, r.unit, body);
-      r.cells.forEach((c, k) => put(ws, n, 4 + k, c || null, c ? Object.assign({}, body, { font: { name: 'Arial', size: 10, bold: true } }) : { border: BORDER, fill: BLACK }));
+      put(ws, n, 3, r.unit, m.merged ? Object.assign({}, body, { font: { name: 'Arial', size: 8 }, alignment: { vertical: 'middle', horizontal: 'center', wrapText: true } }) : body);
+      r.cells.forEach((c, k) => put(ws, n, 4 + k, c || null, c ? Object.assign({}, body, m.merged ? { font: { name: 'Arial', size: 7, bold: true }, alignment: { vertical: 'middle', horizontal: 'center', wrapText: true } } : { font: { name: 'Arial', size: 10, bold: true } }) : { border: BORDER, fill: BLACK }));
       // Total otomatis dari isi sel S/M/SM: kalau sel diedit, angkanya ikut berubah
-      put(ws, n, 4 + nd, { formula: 'COUNTIF(' + rng + ',"S")+COUNTIF(' + rng + ',"SM")', result: r.hari }, Object.assign({}, body, { numFmt: fmt }));
+      put(ws, n, 4 + nd, m.merged ? r.hari : { formula: 'COUNTIF(' + rng + ',"S")+COUNTIF(' + rng + ',"SM")', result: r.hari }, Object.assign({}, body, { numFmt: fmt }));
       put(ws, n, 5 + nd, null, body);
-      put(ws, n, 6 + nd, { formula: 'COUNTIF(' + rng + ',"M")+COUNTIF(' + rng + ',"SM")', result: r.ot }, Object.assign({}, body, { numFmt: fmt }));
+      put(ws, n, 6 + nd, m.merged ? r.ot : { formula: 'COUNTIF(' + rng + ',"M")+COUNTIF(' + rng + ',"SM")', result: r.ot }, Object.assign({}, body, { numFmt: fmt }));
       put(ws, n, 7 + nd, { formula: cH + n + '+' + cO + n, result: r.total }, Object.assign({}, body, { numFmt: fmt }));
       put(ws, n, 8 + nd, null, body);
       put(ws, n, 9 + nd, r.ket, Object.assign({}, body, { font: { name: 'Arial', size: 9 }, alignment: { vertical: 'middle', horizontal: 'left', wrapText: true } }));
-      ws.getRow(n).height = Math.max(20, String(r.ket).split('\n').length * 13);
+      ws.getRow(n).height = Math.max(m.merged ? 34 : 20, String(r.ket).split('\n').length * 13);
     });
-    ws.getCell(14 + s.rows.length, 1).value = 'S = shift siang, M = shift malam, SM = siang dan malam, kotak hitam = tidak bertugas. Total Hari, Overtime Hari, dan Total dihitung otomatis dari isi sel.';
+    ws.getCell(14 + s.rows.length, 1).value = m.merged ? 'Kode di bawah huruf shift = client hari itu. S = shift siang, M = shift malam, SM = siang dan malam, kotak hitam = tidak bertugas. Tanda ! = shift sama tercatat di dua client.' : 'S = shift siang, M = shift malam, SM = siang dan malam, kotak hitam = tidak bertugas. Total Hari, Overtime Hari, dan Total dihitung otomatis dari isi sel.';
+    if (m.merged && m.conflicts.length) { ws.getCell(15 + s.rows.length, 1).value = 'Perlu dicek: ' + m.conflicts.map(x => x.name + ' tgl ' + Number(x.tanggal.slice(8)) + ' (' + x.clients + ')').join('; '); ws.getCell(15 + s.rows.length, 1).font = { bold: true, size: 9, name: 'Arial', color: { argb: 'FFB00000' } }; }
     ws.getCell(14 + s.rows.length, 1).font = { italic: true, size: 8, name: 'Arial' };
   });
   // Sheet rekap total per client
@@ -4429,7 +4488,21 @@ $('alertBar').addEventListener('click', e => {
   cur = tab; render();
 });
 $('opsBox').addEventListener('click', e => { const b = e.target.closest('[data-opsfold]'); if (!b) return; lsSet('jmm_ops_' + cur, b.getAttribute('aria-expanded') === 'true' ? '0' : '1'); render(); });
-$('xf').addEventListener('change', e => { const x = e.target.closest('[data-xf]'); if (x) { XFV[cur + ':' + x.dataset.xf] = x.value; render(); } });
+$('xf').addEventListener('change', e => {
+  const x = e.target.closest('[data-xf]'); if (!x) return;
+  if (x.dataset.xf === 'tsmode' && x.value === 'Gabungan pilih client…') { tsPilihClient(x); return; }
+  XFV[cur + ':' + x.dataset.xf] = x.value; render();
+});
+function tsPilihClient(selEl) {
+  const cl = (DB.clients || []).map(c => c.nama), cek = new Set(XFV.tsSet || []);
+  openModal('Pilih client yang digabung', '<p class="text-xs text-slate-400 mb-2">Centang dua client atau lebih. Driver dengan nama yang sama digabung dalam satu baris.</p><div class="grid gap-1">' + cl.map((c, i) => `<label class="flex items-center gap-2 text-sm"><input type="checkbox" name="c${i}" value="1" ${cek.has(c) ? 'checked' : ''}> ${esc(c)}</label>`).join('') + '</div>', async f => {
+    const pick = cl.filter((c, i) => f['c' + i]);
+    if (pick.length < 2) throw new Error('Pilih minimal dua client.');
+    XFV.tsSet = pick; XFV['timesheet:tsmode'] = 'Gabungan pilih client…'; closeM(); render();
+  });
+  $('ms').textContent = 'Gabungkan';
+  selEl.value = XFV['timesheet:tsmode'] || 'ALL';
+}
 $('btnAdd').onclick = () => openForm();
 $('mx').onclick = $('mc').onclick = closeM;
 $('btnSwap').onclick = () => {
