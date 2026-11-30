@@ -1292,7 +1292,7 @@ const API = {
   async bacaScan(o) {
     const c = await me_(); if (c.tabs.indexOf('timesheet') < 0) throw denied();
     const r = await callFn_('baca-timesheet', { nama: o.nama, mime: o.mime, b64: o.b64 });
-    if (!r.success) throw new Error(r.message || 'Pembaca scan gagal.');
+    if (!r.success) throw new Error(/Failed to send|belum dipasang|not found|404/i.test(String(r.message)) ? 'Pembaca otomatis belum dipasang di Supabase (fungsi baca-timesheet dan kunci API). Sementara itu pakai tombol Impor lembur (tempel tabel).' : (r.message || 'Pembaca scan gagal.'));
     return r.data;
   },
   async lemburSimpan(rows) {
