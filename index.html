@@ -393,6 +393,7 @@
       Sinkron dari CCF
     </button>
     <button id="btnSlipTs" type="button" title="Buat slip gaji per driver dari Timesheet (Rekap Harian) untuk bulan yang dipilih" class="hidden flex w-full items-center gap-2.5 px-3 py-2.5 rounded-md text-left text-sm text-slate-200 hover:bg-[#1b2033] disabled:opacity-50"><svg class="w-4 h-4 flex-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9zM14 3v6h6M9 14h6M9 17h4"/></svg>Buat Slip dari Timesheet</button>
+    <button id="btnPaket" type="button" title="Satu berkas: Timesheet lalu Rekap Gaji, bisa digabung per client" class="hidden flex w-full items-center gap-2.5 px-3 py-2.5 rounded-md text-left text-sm text-slate-200 hover:bg-[#1b2033] disabled:opacity-50"><svg class="w-4 h-4 flex-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9zM14 3v6h6M9 14h6M9 17h4"/></svg>Paket Timesheet + Rekap Gaji</button>
     <button id="btnSlipPv" type="button" title="Pratinjau slip gaji (PDF) sesuai filter yang aktif; bisa geser ke slip berikutnya" class="hidden flex w-full items-center gap-2.5 px-3 py-2.5 rounded-md text-left text-sm text-slate-200 hover:bg-[#1b2033] disabled:opacity-50">
       <svg class="w-4 h-4 flex-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>
       Pratinjau Slip Gaji
@@ -1962,6 +1963,7 @@ function render() {
   $('ttl').textContent = t.t;
   $('btnAdd').classList.toggle('hidden', sp || !CAN() || !t.form);
   $('btnSync').classList.toggle('hidden', cur !== 'dailyLogs' || !CAN());
+  $('btnPaket').classList.toggle('hidden', !['rekapgaji', 'timesheet'].includes(cur) || !CAN());
   $('btnSlipTs').classList.toggle('hidden', !['slip', 'rekapgaji', 'timesheet'].includes(cur) || !CAN());
   $('btnAll').classList.toggle('hidden', cur !== 'slip' || !ISC());
   $('btnSlipPv').classList.toggle('hidden', cur !== 'slip' || !CANPREV());
@@ -3718,13 +3720,13 @@ const LIB_EXCELJS = 'https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/excelj
 async function rgXlsx(ex) {
   await loadLib(LIB_EXCELJS);
   const m = ex.rgm, co = String(DB.settings.COMPANY_NAME || 'CV. JAWARA MATA MERAH').toUpperCase();
-  const wb = new ExcelJS.Workbook(), used = {};
+  const wb = ex.__wb || new ExcelJS.Workbook(), used = ex.__used || {};
   const BK = { style: 'thin', color: { argb: 'FFCBD5E1' } }, BORDER = { top: BK, left: BK, bottom: BK, right: BK };
   const NAVY = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF1E293B' } }, PINK = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFEE2E2' } }, ZEBRA = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF1F5F9' } };
   const MONEY = '"Rp" #,##0;-"Rp" #,##0;"Rp" 0';
   const put = (ws, r, c, v, o) => { const x = ws.getCell(r, c); x.value = v; Object.assign(x, o || {}); return x; };
   const hdr = al => ({ fill: NAVY, font: { bold: true, color: { argb: 'FFFFFFFF' }, size: 10, name: 'Arial' }, alignment: { horizontal: al, vertical: 'middle', wrapText: true }, border: BORDER });
-  const uname = n => { const b = String(n || 'Data').replace(/[\\\/?*\[\]:]/g, ' ').slice(0, 28) || 'Data'; let u = b, i = 1; while (used[u.toLowerCase()]) u = b.slice(0, 25) + '-' + (++i); used[u.toLowerCase()] = 1; return u; };
+  const uname = n => { const b = (ex.__pfx || '') + String(n || 'Data').replace(/[\\\/?*\[\]:]/g, ' ').slice(0, 28) || 'Data'; let u = b, i = 1; while (used[u.toLowerCase()]) u = b.slice(0, 25) + '-' + (++i); used[u.toLowerCase()] = 1; return u; };
   const page = { orientation: 'landscape', paperSize: 9, fitToPage: true, fitToWidth: 1, fitToHeight: 0, margins: { left: 0.4, right: 0.4, top: 0.5, bottom: 0.5, header: 0.2, footer: 0.2 } };
   const titleBlock = (ws, n, title) => {
     [[co, { bold: true, size: 16, color: { argb: 'FFB91C1C' } }], [title, { bold: true, size: 12 }], [ex.info || '', { size: 9, color: { argb: 'FF475569' } }], ['Dicetak: ' + ex.stamp, { size: 9, color: { argb: 'FF475569' } }]].forEach((a, i) => {
@@ -3777,19 +3779,20 @@ async function rgXlsx(ex) {
   rs.getCell(T, 2).value = m.tot.n; rs.getCell(T, 3).value = m.tot.slip; // personel unik dihitung lintas client, bukan dijumlah
   rs.getRow(T).height = 20;
   }
+  if (ex.__wb) return;
   const buf = await wb.xlsx.writeBuffer();
   saveBlob(new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), ex.file + '.xlsx');
 }
 async function tsXlsx(ex) {
   await loadLib(LIB_EXCELJS);
   const m = ex.tsm, nd = m.days.length, last = 3 + nd + 6, co = String(DB.settings.COMPANY_NAME || 'CV. JAWARA MATA MERAH').toUpperCase();
-  const wb = new ExcelJS.Workbook(), logo = wb.addImage({ base64: TS_LOGO, extension: 'png' });
+  const wb = ex.__wb || new ExcelJS.Workbook(), logo = wb.addImage({ base64: TS_LOGO, extension: 'png' });
   const col = n => { let s = ''; while (n > 0) { const r = (n - 1) % 26; s = String.fromCharCode(65 + r) + s; n = Math.floor((n - 1) / 26); } return s; };
   const BK = { style: 'thin', color: { argb: 'FF000000' } }, BORDER = { top: BK, left: BK, bottom: BK, right: BK };
   const RED = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFF0000' } }, BLACK = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF000000' } };
   const put = (ws, r, c, v, o) => { const x = ws.getCell(r, c); x.value = v; Object.assign(x, o || {}); return x; };
   const hdr = { fill: RED, font: { bold: true, color: { argb: 'FFFFFFFF' }, size: 10, name: 'Arial' }, alignment: { horizontal: 'center', vertical: 'middle', wrapText: true }, border: BORDER };
-  const used = {};
+  const used = ex.__used || {};
   const uname = n => { let b = String(n || 'Data').replace(/[\\\/?*\[\]:]/g, ' ').slice(0, 28) || 'Data', u = b, i = 1; while (used[u.toLowerCase()]) u = b.slice(0, 25) + '-' + (++i); used[u.toLowerCase()] = 1; return u; };
   m.sections.forEach(s => {
     const ws = wb.addWorksheet(uname(m.merged ? 'Gabungan' : shortCl(s.client)), { pageSetup: { orientation: 'landscape', paperSize: 9, fitToPage: true, fitToWidth: 1, fitToHeight: 0, margins: { left: 0.3, right: 0.3, top: 0.4, bottom: 0.4, header: 0.2, footer: 0.2 } }, views: [{ state: 'frozen', xSplit: 3, ySplit: 12, showGridLines: false }] });
@@ -3844,6 +3847,7 @@ async function tsXlsx(ex) {
   rs.mergeCells(2, 1, 2, rc.head.length); put(rs, 2, 1, rc.title + ' - ' + m.label, { font: { bold: true, size: 11 }, alignment: { horizontal: 'center' } });
   rc.head.forEach((h, i) => put(rs, 4, 1 + i, h, hdr));
   rc.rows.concat([rc.total]).forEach((r, k) => r.forEach((v, i) => put(rs, 5 + k, 1 + i, v, { border: BORDER, font: { name: 'Arial', size: 10, bold: k === rc.rows.length }, alignment: { horizontal: i ? 'center' : 'left' }, fill: k === rc.rows.length ? { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFEE2E2' } } : undefined })));
+  if (ex.__wb) return;
   const buf = await wb.xlsx.writeBuffer();
   saveBlob(new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), ex.file + '.xlsx');
 }
@@ -4087,9 +4091,48 @@ function footRowsOf(ex, lat) {
       }
   return footRows;
 }
-async function exportFile(kind) {
+function paketBuild(mode, pick) {
+  const sv = { cur, a: XFV['timesheet:tsmode'], b: XFV['rekapgaji:tsmode'], set: XFV.tsSet };
+  const v = mode === 'semua' ? 'Gabungan semua client' : mode === 'pilih' ? 'Gabungan pilih client…' : 'ALL';
+  try {
+    XFV['timesheet:tsmode'] = v; XFV['rekapgaji:tsmode'] = v; if (mode === 'pilih') XFV.tsSet = pick;
+    const run = tab => { cur = tab; return exportData(); };
+    return { ts: run('timesheet'), rg: run('rekapgaji') };
+  } finally { cur = sv.cur; XFV['timesheet:tsmode'] = sv.a; XFV['rekapgaji:tsmode'] = sv.b; XFV.tsSet = sv.set; }
+}
+const paketRecapSec = rc => ({ title: rc.title, head: rc.head, rows: rc.rows, foot: [rc.total], fs: 8, colStyles: Object.fromEntries(rc.head.map((_, i) => [i, { halign: i ? 'right' : 'left' }]).filter(x => x[0] > 0)) });
+async function paketExport(kind, mode, pick) {
+  const P = paketBuild(mode, pick), ts = P.ts, rg = P.rg;
+  if (!ts.tsm || !ts.tsm.sections.length) return toast('Timesheet kosong pada filter ini.', true);
+  if (!rg.rgm || !rg.rgm.rows.length) return toast('Belum ada slip gaji pada filter ini. Buat slip dari Timesheet dulu.', true);
+  const file = 'Paket_Timesheet_RekapGaji_' + String(ts.file || '').replace(/^Timesheet_?/i, '');
+  if (kind === 'xls') {
+    await loadLib(LIB_EXCELJS);
+    const wb = new ExcelJS.Workbook(), used = {};
+    Object.assign(ts, { __wb: wb, __used: used }); Object.assign(rg, { __wb: wb, __used: used, __pfx: 'Gaji ' });
+    await tsXlsx(ts); await rgXlsx(rg);
+    saveBlob(new Blob([await wb.xlsx.writeBuffer()], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), file + '.xlsx');
+    return toast('Export Excel paket selesai.');
+  }
+  const secs = ts.sections.map(s => Object.assign({}, s, { newPage: true }));
+  if (ts.recap) secs.push(Object.assign(paketRecapSec(ts.recap), { newPage: false }));
+  rg.sections.forEach((s, i) => secs.push(Object.assign({}, s, { newPage: true })));
+  if (rg.recap) secs.push(Object.assign(paketRecapSec(rg.recap), { newPage: false }));
+  const ex = { title: 'Timesheet dan Rekap Gaji', info: [ts.info, rg.info].filter(Boolean).join('  |  '), head: ts.head, rows: ts.rows, stamp: ts.stamp, file, sections: secs, landscape: true, recap: null };
+  await exportFile(kind === 'prev' ? 'prev' : 'pdf', ex);
+}
+function paketUi() {
+  const cl = (DB.clients || []).map(c => c.nama), cls = 'w-full bg-[#0b0e1a] border border-[#2b3150] rounded-lg p-2.5 mt-1';
+  openModal('Paket Timesheet + Rekap Gaji', '<p class="text-xs text-slate-400 mb-2">Satu berkas: halaman Timesheet dulu, lalu Rekap Gaji. Memakai periode dan filter yang sedang aktif.</p><div class="grid gap-3"><label class="block text-xs text-slate-400">Client<select name="mode" class="' + cls + '"><option value="per">Per client (terpisah)</option><option value="semua">Gabungan semua client</option><option value="pilih">Gabungan client yang dipilih</option></select></label><div class="text-xs text-slate-400">Client untuk gabungan terpilih (minimal 2):<div class="grid gap-1 mt-1">' + cl.map((c, i) => `<label class="flex items-center gap-2 text-sm text-slate-200"><input type="checkbox" name="c${i}" value="1">${esc(c)}</label>`).join('') + '</div></div><label class="block text-xs text-slate-400">Format<select name="fmt" class="' + cls + '"><option value="pdf">PDF</option><option value="xls">Excel</option></select></label></div>', async f => {
+    const pick = cl.filter((c, i) => f['c' + i]);
+    if (f.mode === 'pilih' && pick.length < 2) throw new Error('Pilih minimal dua client.');
+    closeM(); await paketExport(f.fmt, f.mode, pick);
+  });
+  $('ms').textContent = 'Buat berkas';
+}
+async function exportFile(kind, exOv) {
   const pv = kind === 'prev'; if (pv) kind = 'pdf';
-  const ex = exportData();
+  const ex = exOv || exportData();
   if (!ex.rows.length) return toast('Tidak ada data untuk diexport pada filter ini.', true);
   const btn = $(pv ? 'btnPv' : kind === 'pdf' ? 'btnPdf' : 'btnXls');
   btn.disabled = true;
@@ -4579,6 +4622,7 @@ function tsPilihClient(selEl) {
 $('btnAdd').onclick = () => openForm();
 $('mx').onclick = $('mc').onclick = closeM;
 $('btnTsx').onclick = tsExtraUi;
+$('btnPaket').onclick = paketUi;
 $('btnSwap').onclick = () => {
   const op = DB.drivers.map(d => `<option value="${esc(d.id)}">${esc(d.name)} (${esc(d.status)} H${d.rosterDay})</option>`).join('');
   const cls = 'w-full bg-[#0b0e1a] border border-[#2b3150] rounded-lg p-2.5 mt-1';
