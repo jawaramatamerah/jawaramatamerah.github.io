@@ -407,6 +407,8 @@
       <svg class="w-4 h-4 flex-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4 3 8l4 4M3 8h14M17 20l4-4-4-4M21 16H7"/></svg>
       Quick Swap Roster
     </button>
+    <button id="btnTsx" type="button" class="inline-flex items-center gap-2 h-10 px-3.5 rounded-lg border border-[#2b3150] text-slate-200 hover:bg-[#1b2033] text-sm font-medium disabled:opacity-50">
+      Gantungan / Callout</button>
     </div>
   </section>
 
@@ -651,6 +653,7 @@ async function settings_() {
   const rows = must(await sb.from('settings').select('key,value'));
   (rows || []).forEach(r => {
     const k = r.key, v = r.value;
+    if (k.slice(0, 4) === 'TSX|' && v != null) { o[k] = String(v); return; }
     if (k in DEFAULTS && v !== '' && v != null) o[k] = k === 'AUTO_HARIAN_MULAI' ? toIso_(v) : (typeof DEFAULTS[k] === 'number' ? Number(v) : String(v));
   });
   return o;
@@ -1136,6 +1139,21 @@ const API = {
     if (c.tabs.indexOf(k) < 0) throw denied();
     const rows = must(await sb.from('audit_log').select('waktu,user_email,aksi,detail').eq('tabel', t.table).eq('id_data', id).order('waktu', { ascending: false }).limit(50));
     return (rows || []).map(r => ({ waktu: fmtTs(r.waktu), user: r.user_email || 'sistem', aksi: r.aksi, detail: detailTxt(r.detail, r.aksi) }));
+  },
+
+  async tsExtraSimpan(rows) {
+    const c = await me_(); if (c.tabs.indexOf('timesheet') < 0) throw denied();
+    const up = [], del = [];
+    (rows || []).forEach(x => {
+      const k = String(x.key || ''); if (k.slice(0, 4) !== 'TSX|') return;
+      const g = Math.max(0, Number(x.gt) || 0), o = Math.max(0, Number(x.co) || 0);
+      if (!g && !o) del.push(k); else up.push({ key: k, value: g + ';' + o });
+    });
+    if (up.length) must(await sb.from('settings').upsert(up, { onConflict: 'key' }));
+    for (const k of del) must(await sb.from('settings').delete().eq('key', k));
+    const yms = [...new Set((rows || []).map(x => String(x.key || '').split('|')[1]).filter(Boolean))];
+    for (const ym of yms) { try { await sb.rpc('app_sync_slip', { p_ym: ym, p_client: 'ALL' }); } catch (e) { /* tanpa akses slip: abaikan */ } }
+    return { success: true, message: 'Gantungan dan callout disimpan. Slip bulan itu ikut diperbarui.' };
   },
 
   async saveSettings(o) {
@@ -1955,6 +1973,7 @@ function render() {
   $('btnXls').classList.toggle('hidden', noExpBtn);
   $('btnCcf').classList.toggle('hidden', cur !== 'ccf');
   $('btnCcfPv').classList.toggle('hidden', cur !== 'ccf');
+  $('btnTsx').classList.toggle('hidden', cur !== 'timesheet' || !CAN());
   $('btnSwap').classList.toggle('hidden', !(DB.tabs || []).includes('drivers') || !CAN() || cur === 'beranda' || cur === 'papan' || cur === 'unggah');
   $('filters').classList.toggle('hidden', noExp);
   renderXf();
@@ -2623,6 +2642,21 @@ const clCode = (() => {
     return (memo[c] = k);
   };
 })();
+const tsXkey = (ym, cl, nm) => 'TSX|' + ym + '|' + cl + '|' + normNama(nm);
+function tsXget(ym, cls, nm) {
+  let gt = 0, co = 0;
+  cls.forEach(c => { const v = String((DB.settings || {})[tsXkey(ym, c, nm)] || '').split(';'); gt += Number(v[0]) || 0; co += Number(v[1]) || 0; });
+  return { gt, co };
+}
+function tsXket(r, x) {
+  r.gt = x.gt; r.co = x.co;
+  if (!x.gt && !x.co) return;
+  const L = [];
+  if (x.gt) L.push('Gantungan ' + x.gt + ' hari (bulan sebelumnya)');
+  if (x.co) L.push('Callout ' + x.co + ' hari');
+  L.push('Total ' + (r.hari + r.ot + x.gt + x.co) + ' hari (' + r.hari + ' hari + ' + r.ot + ' OT' + (x.gt ? ' + ' + x.gt + ' gantungan' : '') + (x.co ? ' + ' + x.co + ' callout' : '') + ')');
+  r.ket = (r.ket ? r.ket + '\n' : '') + L.join('\n');
+}
 const clLbl = o => String(o.client).replace(/\s+$/, '').endsWith('(' + o.code + ')') ? o.client : o.client + ' (' + o.code + ')';
 function tsModelGab(P) {
   const { days, a, b, hi, label, capped, q, set } = P, S = new Set(set), byD = {}, conflicts = [], clients = {};
@@ -2646,7 +2680,9 @@ function tsModelGab(P) {
     const plats = Object.keys(pc).sort((x, y) => pc[y].size - pc[x].size || x.localeCompare(y));
     const ket = Object.values(per).sort((x, y) => x.d[0] - y.d[0]).map(o => rangeTxt([...new Set(o.d)].sort((u, v) => u - v)) + ' BAWA ' + o.pl + ' (' + clCode(o.c) + ')').join('\n');
     const hari = ds.filter(x => r.map[x].s.size).length, ot = ds.filter(x => r.map[x].m.size).length;
-    return { no: i + 1, name: r.name, unit: plats.join(', '), cells, hari, ot, total: hari + ot, ket };
+    const row = { no: i + 1, name: r.name, unit: plats.join(', '), cells, hari, ot, total: hari + ot, ket };
+    if (a.slice(0, 7) === b.slice(0, 7)) tsXket(row, tsXget(a.slice(0, 7), set, r.name));
+    return row;
   });
   const sec = { client: 'GABUNGAN: ' + set.map(clCode).join(' + '), rows, hari: rows.reduce((t, r) => t + r.hari, 0), ot: rows.reduce((t, r) => t + r.ot, 0), total: rows.reduce((t, r) => t + r.total, 0), merged: true };
   const cl = Object.values(clients).filter(o => o.hari || o.ot).map(o => ({ client: o.client, code: o.code, drivers: o.drivers.size, hari: o.hari, ot: o.ot, total: o.hari + o.ot }));
@@ -2680,7 +2716,9 @@ function tsModel() {
       const ket = plats.sort((x, y) => per[x][0] - per[y][0]).map(p => rangeTxt(per[p]) + ' BAWA ' + p).join('\n');
       const topPlat = Object.keys(per).filter(p => p !== '-').sort((x, y) => per[y].length - per[x].length || per[y][per[y].length - 1] - per[x][per[x].length - 1])[0] || '';
       const hari = ds.filter(x => r.map[x].s).length, ot = ds.filter(x => r.map[x].m).length;
-      return { no: i + 1, name: r.name, unit: topPlat, cells: days.map(x => { const k = r.map[x]; return k ? (k.s && k.m ? 'SM' : k.m ? 'M' : 'S') : ''; }), hari, ot, total: hari + ot, ket };
+      const row = { no: i + 1, name: r.name, unit: topPlat, cells: days.map(x => { const k = r.map[x]; return k ? (k.s && k.m ? 'SM' : k.m ? 'M' : 'S') : ''; }), hari, ot, total: hari + ot, ket };
+      if (single) tsXket(row, tsXget(a.slice(0, 7), [c], r.name));
+      return row;
     });
     return { client: c, rows, hari: rows.reduce((t, r) => t + r.hari, 0), ot: rows.reduce((t, r) => t + r.ot, 0), total: rows.reduce((t, r) => t + r.total, 0) };
   });
@@ -2690,6 +2728,25 @@ function gabRecapHtml(m, R, td) {
   const rows = m.perClient.map(o => `<tr><td style="${td};text-align:left">${esc(clLbl(o))}</td><td style="${td}">${o.drivers}</td><td style="${td}">${o.hari}</td><td style="${td}">${o.ot}</td><td style="${td}">${o.total}</td></tr>`).join('');
   const cf = m.conflicts.length ? `<p style="font-size:10px;color:#b00000;margin-top:4px"><b>Perlu dicek (shift yang sama di dua client):</b> ${m.conflicts.map(x => esc(x.name) + ' tgl ' + Number(x.tanggal.slice(8)) + ' (' + esc(x.clients) + ')').join('; ')}</p>` : '';
   return `<p style="font-size:11px;margin:10px 0 4px"><b>Rekap per client</b></p><table style="border-collapse:collapse"><thead><tr><th style="${R}">CLIENT</th><th style="${R}">DRIVER</th><th style="${R}">HARI</th><th style="${R}">OT HARI</th><th style="${R}">TOTAL</th></tr></thead><tbody>${rows}</tbody></table>` + cf;
+}
+function tsExtraUi() {
+  const m = tsModel(), ym = m.a.slice(0, 7);
+  if (m.a.slice(0, 7) !== m.b.slice(0, 7) || !m.sections.length) return toast('Pilih satu bulan penuh dulu, dan pastikan ada data driver.', true);
+  const cls = 'w-16 bg-[#0b0e1a] border border-[#2b3150] rounded-lg p-1.5 text-center', L = [];
+  const gab = !!m.merged, cl = gab ? XFV.__gabSet || null : null;
+  m.sections.forEach(s => s.rows.forEach(r => {
+    const set = gab ? (tsMerge($('cf').value || 'ALL') || []) : [s.client], tgt = gab ? set[0] : s.client;
+    const v = String((DB.settings || {})[tsXkey(ym, tgt, r.name)] || '').split(';');
+    L.push({ tgt, name: r.name, gt: Number(v[0]) || 0, co: Number(v[1]) || 0 });
+  }));
+  const ttl = gab ? '<p class="text-xs text-amber-300 mb-2">Mode gabungan: angka disimpan di client pertama dalam gabungan (' + esc(L[0] ? L[0].tgt : '') + ').</p>' : '';
+  openModal('Gantungan dan callout, ' + ym, ttl + '<p class="text-xs text-slate-400 mb-2">Isi jumlah hari. Gantungan = hari kerja dari bulan sebelumnya. Muncul di kolom Keterangan beserta totalnya. Kosongkan atau 0 untuk menghapus.</p><div class="overflow-x-auto"><table class="w-full text-sm"><thead><tr class="text-xs text-slate-400 text-left"><th class="py-1">Driver</th><th>Client</th><th>Gantungan</th><th>Callout</th></tr></thead><tbody>' +
+    L.map((x, i) => `<tr><td class="py-1 pr-2">${esc(x.name)}</td><td class="pr-2 text-xs text-slate-400">${esc(shortCl(x.tgt))}</td><td><input type="number" min="0" step="1" name="g${i}" value="${x.gt || ''}" class="${cls}"></td><td><input type="number" min="0" step="1" name="o${i}" value="${x.co || ''}" class="${cls}"></td></tr>`).join('') + '</tbody></table></div>',
+    async f => {
+      const rows = L.map((x, i) => ({ key: tsXkey(ym, x.tgt, x.name), gt: f['g' + i], co: f['o' + i] }));
+      const r = await call('tsExtraSimpan', rows); toast(r.message); closeM(); await load();
+    });
+  $('ms').textContent = 'Simpan';
 }
 function renderTimesheet() {
   const m = tsModel(), co = String(DB.settings.COMPANY_NAME || 'CV. JAWARA MATA MERAH').toUpperCase();
@@ -4505,6 +4562,7 @@ function tsPilihClient(selEl) {
 }
 $('btnAdd').onclick = () => openForm();
 $('mx').onclick = $('mc').onclick = closeM;
+$('btnTsx').onclick = tsExtraUi;
 $('btnSwap').onclick = () => {
   const op = DB.drivers.map(d => `<option value="${esc(d.id)}">${esc(d.name)} (${esc(d.status)} H${d.rosterDay})</option>`).join('');
   const cls = 'w-full bg-[#0b0e1a] border border-[#2b3150] rounded-lg p-2.5 mt-1';
