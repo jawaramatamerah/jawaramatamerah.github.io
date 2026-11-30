@@ -4100,7 +4100,10 @@ function paketBuild(mode, pick) {
     return { ts: run('timesheet'), rg: run('rekapgaji') };
   } finally { cur = sv.cur; XFV['timesheet:tsmode'] = sv.a; XFV['rekapgaji:tsmode'] = sv.b; XFV.tsSet = sv.set; }
 }
-const paketRecapSec = rc => ({ title: rc.title, head: rc.head, rows: rc.rows, foot: [rc.total], fs: 8, colStyles: Object.fromEntries(rc.head.map((_, i) => [i, { halign: i ? 'right' : 'left' }]).filter(x => x[0] > 0)) });
+const paketRecapSec = rc => {
+  const al = i => ({ halign: i ? 'right' : 'left' }), cell = (x, i, o) => ({ content: x, styles: Object.assign(al(i), o || {}) });
+  return { title: rc.title, head: rc.head, rows: rc.rows, pdfHead: [rc.head.map((x, i) => cell(x, i))], pdfRows: rc.rows.map(r => r.map((x, i) => cell(x, i))), foot: [rc.total.map((x, i) => cell(x, i))], fs: 9, pad: 4, colStyles: Object.fromEntries(rc.head.map((_, i) => [i, { halign: i ? 'right' : 'left' }])) };
+};
 async function paketExport(kind, mode, pick) {
   const P = paketBuild(mode, pick), ts = P.ts, rg = P.rg;
   if (!ts.tsm || !ts.tsm.sections.length) return toast('Timesheet kosong pada filter ini.', true);
