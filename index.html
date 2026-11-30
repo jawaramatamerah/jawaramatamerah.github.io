@@ -1536,7 +1536,7 @@ const TABS = [
   { k:'rekaplaba', l:'Rekap Keuntungan', t:'Rekapitulasi Keuntungan Per Client', i:'dollar', rng:1, dlabel:'Periode', ph:'Cari client...' },
   { k:'papan', l:'Papan Penugasan', t:'Papan Penugasan Harian', i:'grid' },
   { k:'unggah', l:'Unggah Timesheet', t:'Unggah Timesheet dan Lembur', i:'file' },
-  { k:'rekapgaji', l:'Rekap Gaji', t:'Rekapitulasi Gaji Personel Per Client', i:'wallet', rng:1, xf:['periode'], dlabel:'Periode gaji', ph:'Cari nama, posisi, client...' },
+  { k:'rekapgaji', l:'Rekap Gaji', t:'Rekapitulasi Gaji Personel Per Client', i:'wallet', rng:1, xf:['periode', 'tsmode'], dlabel:'Periode gaji', ph:'Cari nama, posisi, client...' },
   { k:'pengeluaran', l:'Pengeluaran', t:'Tabel Pengeluaran Biaya Operasional', i:'receipt', r:1, ph:'Cari kategori, uraian, plat...', date:'tanggal',
     cols:[['client','Client'],['tanggal','Tanggal',r=>fd(r.tanggal)],['kategori','Kategori',r=>badge(r.kategori||'-','bg-rose-600/20 text-rose-300')],['uraian','Uraian'],['plat','Plat'],['nominal','Nominal',r=>`<b class="text-rose-300">${rp(r.nominal)}</b>`],['keterangan','Keterangan']],
     form:[['client','Client','client',1],['tanggal','Tanggal','date',1],['kategori','Kategori','select:Bahan Bakar (BBM)|Tol & Parkir|Gaji & Tunjangan|Perawatan & Servis Kendaraan|Sparepart & Ban|Sewa Unit / Alat|Akomodasi & Mess|Konsumsi|Pajak & Perizinan Kendaraan|Asuransi|Administrasi & Kantor|Transportasi & Perjalanan Dinas|Lain-lain',1],['uraian','Uraian pengeluaran'],['plat','Plat kendaraan (kalau terkait unit)','unit'],['nominal','Nominal (Rp)','number',1],['keterangan','Keterangan','textarea']] },
@@ -2624,7 +2624,7 @@ const TS_LINES = ['Perdagangan , Kontruksi , Penyedia barang dan jasa', 'JL. Lin
 const rangeTxt = ds => { const o = []; let i = 0; while (i < ds.length) { let j = i; while (j + 1 < ds.length && ds[j + 1] === ds[j] + 1) j++; o.push(j > i ? ds[i] + '-' + ds[j] : String(ds[i])); i = j + 1; } return o.join(', '); };
 // ---- Mode Gabungan: driver yang sama dari beberapa client digabung dalam satu baris; sel diberi kode client ----
 function tsMerge(cf) {
-  const v = XFV['timesheet:tsmode'];
+  const v = XFV[cur + ':tsmode'];
   if (!v || v === 'ALL') return null;
   const all = (DB.clients || []).map(c => c.nama);
   let set = v === 'Gabungan pilih client…' ? (XFV.tsSet || []).filter(c => all.includes(c)) : all;
@@ -3017,17 +3017,33 @@ function rgModel() {
   const byC = {};
   rows.forEach(r => { (byC[r.client || '-'] = byC[r.client || '-'] || []).push(r); });
   const groups = Object.keys(byC).sort().map(c => ({ client: c, rows: byC[c].sort((x, y) => slipYm(x).localeCompare(slipYm(y)) || String(x.nama).localeCompare(String(y.nama))), t: calc(byC[c]) }));
+  const MG = tsMerge(cf);
+  if (MG) {
+    const S2 = new Set(MG), src = rows.filter(r => S2.has(r.client)), byD = {};
+    src.forEach(r => { const k = normNama(r.nama) + '|' + slipYm(r); (byD[k] = byD[k] || []).push(r); });
+    const f = (L, k) => L.reduce((t, r) => t + (Number(r[k]) || 0), 0), tOt = Number(DB.settings.TARIF_OVERTIME) || 0;
+    const syn = Object.values(byD).map(L => {
+      const o = Object.assign({}, L[0]), otq = f(L, 'otQty'), hari = f(L, 'gajiQty') + f(L, 'regQty') + f(L, 'coQty'), pc = {};
+      L.forEach(r => { const c = clCode(r.client); pc[c] = (pc[c] || 0) + (Number(r.gajiQty) || 0) + (Number(r.regQty) || 0) + (Number(r.coQty) || 0); });
+      ['gajiQty', 'regQty', 'coQty', 'otQty', 'kotor', 'potongan', 'bersih', 'jhtC', 'jpC', 'kesC'].forEach(k => { o[k] = f(L, k); });
+      o.otNom = otq ? L.reduce((t, r) => t + (Number(r.otQty) || 0) * (Number(r.otNom) || tOt), 0) / otq : 0;
+      o.posisi = Object.keys(pc).sort().map(c => c + ' ' + pc[c] + ' hari').join(', ') + (hari ? '' : '');
+      return o;
+    }).sort((x, y) => slipYm(x).localeCompare(slipYm(y)) || String(x.nama).localeCompare(String(y.nama)));
+    const cg = Object.keys(byC).filter(c => S2.has(c)).sort().map(c => groups.find(g => g.client === c));
+    return { rows: src, groups: [{ client: 'GABUNGAN: ' + MG.map(clCode).join(' + '), rows: syn, t: calc(src), merged: true }], cgroups: cg, tot: calc(src), merged: true };
+  }
   return { rows, groups, tot: calc(rows) };
 }
 const rgRecap = m => ({
   title: 'REKAPITULASI TOTAL GAJI PER CLIENT',
   head: ['Client', 'Personel', 'Slip', 'Gaji Kotor', 'Potongan', 'Take Home Pay', 'BPJS Perusahaan', 'Total Beban Perusahaan'],
-  rows: m.groups.map(g => [g.client, g.t.n, g.t.slip, rp(g.t.kotor), rp(g.t.potongan), rp(g.t.bersih), rp(g.t.bpjs), rp(g.t.beban)]),
+  rows: (m.cgroups || m.groups).map(g => [g.client, g.t.n, g.t.slip, rp(g.t.kotor), rp(g.t.potongan), rp(g.t.bersih), rp(g.t.bpjs), rp(g.t.beban)]),
   total: ['TOTAL KESELURUHAN', m.tot.n, m.tot.slip, rp(m.tot.kotor), rp(m.tot.potongan), rp(m.tot.bersih), rp(m.tot.bpjs), rp(m.tot.beban)]
 });
 function renderRekapGaji() {
   const m = rgModel();
-  $('count').textContent = '(' + m.rows.length + ' slip, ' + m.groups.length + ' client) - Total Take Home Pay ' + rp(m.tot.bersih);
+  $('count').textContent = '(' + m.rows.length + ' slip, ' + (m.cgroups || m.groups).length + ' client' + (m.merged ? ', gabungan' : '') + ') - Total Take Home Pay ' + rp(m.tot.bersih);
   VIEW_ROWS = m.rows;
   if (!m.rows.length) { $('view').innerHTML = '<p class="p-10 text-center text-slate-400">Tidak ada slip gaji pada filter ini. Input slip di menu Slip Gaji atau ubah periode.</p>'; return; }
   const th = 'px-4 py-3 text-xs font-bold uppercase tracking-wide text-slate-200', R = ' text-right';
@@ -3071,7 +3087,7 @@ function gajiLines(g) {
   const tOt = Number(DB.settings.TARIF_OVERTIME) || 0, tCo = Number(DB.settings.TARIF_CALLOUT) || 0;
   const lines = g.rows.map((r, i) => {
     const id = idPick(r.nama, r.client, () => true) || {}, reg = (Number(r.gajiQty) || 0) + (Number(r.regQty) || 0), co = Number(r.coQty) || 0, otq = Number(r.otQty) || 0;
-    return { no: i + 1, nama: r.nama, bank: id.bank || '', rek: id.rek || '', reg, co, hari: reg + co, otq, ott: otq * (Number(r.otNom) || tOt), pot: Number(r.potongan) || 0, pend: Number(r.kotor) || 0, bersih: Number(r.bersih) || 0 };
+    return { no: i + 1, nama: g.merged && r.posisi ? r.nama + ' (' + r.posisi + ')' : r.nama, bank: id.bank || '', rek: id.rek || '', reg, co, hari: reg + co, otq, ott: otq * (Number(r.otNom) || tOt), pot: Number(r.potongan) || 0, pend: Number(r.kotor) || 0, bersih: Number(r.bersih) || 0 };
   });
   const sum = f => lines.reduce((t, x) => t + x[f], 0);
   const tot = { reg: sum('reg'), co: sum('co'), hari: sum('hari'), otq: sum('otq'), ott: sum('ott'), pot: sum('pot'), pend: sum('pend'), bersih: sum('bersih') };
@@ -3138,7 +3154,7 @@ function exportData() {
       const G = gajiLines(g), tf = { fillColor: RED, textColor: 255, fontStyle: 'bold' }, T = (c, o) => { o = o || {}; const cell = H(c, { styles: Object.assign({}, tf, { halign: o.halign || 'center', valign: 'middle', cellPadding: 3 }) }); if (o.colSpan) cell.colSpan = o.colSpan; return cell; };
       const z = n => n ? String(n) : '';
       return {
-        title: G.title, center: true, sheet: shortCl(g.client), head: flat, grid: true, fs: 7.5, pad: 2.4, colStyles: cs,
+        title: G.title, center: true, sheet: g.merged ? 'Gabungan' : shortCl(g.client), head: flat, grid: true, fs: 7.5, pad: 2.4, colStyles: cs,
         pdfHead: [[H('NO', { rowSpan: 2 }), H('NAMA', { rowSpan: 2 }), H('BANK', { rowSpan: 2 }), H('REKENING', { rowSpan: 2 }), H('REGULER', {}), H('CALLOUT', {}), H('TOTAL HARI KERJA', {}), H('OVERTIME', { colSpan: 2 }), H('POTONG BPJS', { rowSpan: 2 }), H('PENDAPATAN', { rowSpan: 2 }), H('TOTAL BERSIH', { rowSpan: 2 })],
           ['A', 'B', G.rateDay ? rp(G.rateDay) : '', G.rateOt ? rp(G.rateOt) : '', 'TOTAL']].map(r => r.map(c => typeof c === 'object' ? Object.assign({}, c, { styles: { halign: 'center' } }) : H(c, { styles: { halign: 'center' } }))),
         rows: G.lines.map(x => [x.no, x.nama, x.bank, x.rek, z(x.reg), z(x.co), z(x.hari), z(x.otq), x.ott ? rp(x.ott) : '', rp(x.pot), rp(x.pend), rp(x.bersih)]),
@@ -3149,7 +3165,7 @@ function exportData() {
       };
     });
     const recap = rgRecap(m);
-    return { title: t.t, info: info.join('  |  '), head: recap.head, rows: recap.rows, stamp, file: fileOf(), sections, recap: m.groups.length > 1 ? recap : null, landscape: true, rgm: m, rgs: sections };
+    return { title: t.t, info: info.join('  |  '), head: recap.head, rows: recap.rows, stamp, file: fileOf(), sections, recap: (m.cgroups || m.groups).length > 1 ? recap : null, landscape: true, rgm: m, rgs: sections };
   }
 
   if (cur === 'rekaplaba') {
@@ -3719,7 +3735,7 @@ async function rgXlsx(ex) {
   const BL = { style: 'thin', color: { argb: 'FF000000' } }, BOX = { top: BL, left: BL, bottom: BL, right: BL };
   const fh = { fill: RED, border: BOX, font: { name: 'Arial', bold: true, size: 10, color: { argb: 'FFFFFFFF' } }, alignment: { horizontal: 'center', vertical: 'middle', wrapText: true } };
   m.groups.forEach(g => {
-    const G = gajiLines(g), ws = wb.addWorksheet(uname(shortCl(g.client)), { pageSetup: page, views: [{ state: 'frozen', ySplit: 4 }] });
+    const G = gajiLines(g), ws = wb.addWorksheet(uname(g.merged ? 'Gabungan' : shortCl(g.client)), { pageSetup: page, views: [{ state: 'frozen', ySplit: 4 }] });
     [5, 32, 12, 22, 10, 10, 14, 10, 15, 15, 17, 17].forEach((w, i) => { ws.getColumn(i + 1).width = w; });
     ws.mergeCells(1, 1, 1, 12); put(ws, 1, 1, G.title, { font: { name: 'Times New Roman', size: 18, bold: true }, alignment: { horizontal: 'center', vertical: 'middle' } });
     ws.getRow(1).height = 30;
@@ -3731,7 +3747,7 @@ async function rgXlsx(ex) {
     const a = 5, z = 4 + G.lines.length;
     G.lines.forEach((x, i) => {
       const n = a + i, base = { fill: i % 2 ? YELLOW : GREEN, border: BOX, font: { name: 'Arial', size: 10 }, alignment: { vertical: 'middle', horizontal: 'left' } }, ctr = Object.assign({}, base, { alignment: { vertical: 'middle', horizontal: 'center' } }), money = Object.assign({}, base, { numFmt: MONEY, alignment: { vertical: 'middle', horizontal: 'right' } });
-      put(ws, n, 1, x.no, ctr); put(ws, n, 2, x.nama, base); put(ws, n, 3, x.bank, ctr); put(ws, n, 4, String(x.rek || ''), base);
+      put(ws, n, 1, x.no, ctr); put(ws, n, 2, x.nama, g.merged ? Object.assign({}, base, { alignment: { vertical: 'middle', horizontal: 'left', wrapText: true } }) : base); put(ws, n, 3, x.bank, ctr); put(ws, n, 4, String(x.rek || ''), base);
       put(ws, n, 5, x.reg || null, ctr); put(ws, n, 6, x.co || null, ctr);
       put(ws, n, 7, { formula: 'E' + n + '+F' + n, result: x.hari }, ctr);
       put(ws, n, 8, x.otq || null, ctr); put(ws, n, 9, x.ott || null, money);
@@ -3755,7 +3771,7 @@ async function rgXlsx(ex) {
   rc.head.forEach((h, i) => put(rs, 6, 1 + i, h, hdr(i ? 'right' : 'left')));
   rs.getRow(6).height = 24;
   const rawOf = g => [g.client, g.t.n, g.t.slip, g.t.kotor, g.t.potongan, g.t.bersih, g.t.bpjs, g.t.beban], tr = rc.rows.length;
-  m.groups.forEach((g, k) => rawOf(g).forEach((v, i) => put(rs, 7 + k, 1 + i, v, { border: BORDER, font: { name: 'Arial', size: 10, bold: i === 5 }, numFmt: i >= 3 ? MONEY : undefined, alignment: { horizontal: i ? 'right' : 'left', vertical: 'middle' }, fill: k % 2 ? ZEBRA : undefined })));
+  (m.cgroups || m.groups).forEach((g, k) => rawOf(g).forEach((v, i) => put(rs, 7 + k, 1 + i, v, { border: BORDER, font: { name: 'Arial', size: 10, bold: i === 5 }, numFmt: i >= 3 ? MONEY : undefined, alignment: { horizontal: i ? 'right' : 'left', vertical: 'middle' }, fill: k % 2 ? ZEBRA : undefined })));
   const T = 7 + tr, L = i => String.fromCharCode(65 + i);
   rawOf({ client: 'TOTAL KESELURUHAN', t: m.tot }).forEach((v, i) => put(rs, T, 1 + i, i ? { formula: 'SUM(' + L(i) + '7:' + L(i) + (T - 1) + ')', result: v } : v, { fill: PINK, border: BORDER, font: { name: 'Arial', size: 10, bold: true, color: { argb: 'FF991B1B' } }, numFmt: i >= 3 ? MONEY : undefined, alignment: { horizontal: i ? 'right' : 'left', vertical: 'middle' } }));
   rs.getCell(T, 2).value = m.tot.n; rs.getCell(T, 3).value = m.tot.slip; // personel unik dihitung lintas client, bukan dijumlah
@@ -4555,10 +4571,10 @@ function tsPilihClient(selEl) {
   openModal('Pilih client yang digabung', '<p class="text-xs text-slate-400 mb-2">Centang dua client atau lebih. Driver dengan nama yang sama digabung dalam satu baris.</p><div class="grid gap-1">' + cl.map((c, i) => `<label class="flex items-center gap-2 text-sm"><input type="checkbox" name="c${i}" value="1" ${cek.has(c) ? 'checked' : ''}> ${esc(c)}</label>`).join('') + '</div>', async f => {
     const pick = cl.filter((c, i) => f['c' + i]);
     if (pick.length < 2) throw new Error('Pilih minimal dua client.');
-    XFV.tsSet = pick; XFV['timesheet:tsmode'] = 'Gabungan pilih client…'; closeM(); render();
+    XFV.tsSet = pick; XFV[cur + ':tsmode'] = 'Gabungan pilih client…'; closeM(); render();
   });
   $('ms').textContent = 'Gabungkan';
-  selEl.value = XFV['timesheet:tsmode'] || 'ALL';
+  selEl.value = XFV[cur + ':tsmode'] || 'ALL';
 }
 $('btnAdd').onclick = () => openForm();
 $('mx').onclick = $('mc').onclick = closeM;
