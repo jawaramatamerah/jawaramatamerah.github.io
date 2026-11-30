@@ -4042,7 +4042,7 @@ async function exportFile(kind) {
       await loadLib(LIB.autotable);
       const wide = ex.landscape || ex.head.length > 7;
       const doc = new window.jspdf.jsPDF({ orientation: wide ? 'landscape' : 'portrait', unit: 'pt', format: 'a4' });
-      const w = doc.internal.pageSize.getWidth(), h = doc.internal.pageSize.getHeight(), lat = s => String(s == null ? '' : s).replace(/[^\x20-\xFF•]/g, '?');
+      const w = doc.internal.pageSize.getWidth(), h = doc.internal.pageSize.getHeight(), lat = s => String(s == null ? '' : s).replace(/[^\x20-\xFF•\n]/g, '?');
       if (ex.letterhead) ex.hdrY = drawLetterhead(doc, w, lat, ex);
       else {
       doc.setFont('helvetica', 'bold'); doc.setFontSize(14); doc.setTextColor(185, 28, 28); doc.text(lat(company), w / 2, 34, { align: 'center' });
