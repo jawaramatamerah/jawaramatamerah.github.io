@@ -3098,7 +3098,15 @@ function gajiLines(g) {
   const per = !yms.length ? '' : yms.length === 1 ? nm(yms[0]) + ' ' + yms[0].slice(0, 4) : nm(yms[0]) + ' ' + yms[0].slice(0, 4) + ' - ' + nm(yms[yms.length - 1]) + ' ' + yms[yms.length - 1].slice(0, 4);
   return { lines, tot, rateDay, rateOt, title: 'Total Gaji Driver ' + (DB.settings.COMPANY_SHORT || 'JMM') + ' x ' + shortCl(g.client) + (per ? ' Periode ' + per : '') };
 }
+// Hasil export hanya memuat periode, waktu cetak, dan peringatan data ("Perlu dicek"); filter lain (client, pencarian, status, catatan) tidak dicetak
 function exportData() {
+  const ex = exportDataRaw();
+  if (cur === 'papan' || !ex || !ex.info) return ex;
+  const t = curTab(), dl = t.dlabel ? t.dlabel + ':' : '\u0000';
+  ex.info = String(ex.info).split('  |  ').filter(x => /^Perlu dicek/.test(x) || /^Periode (?!slip)/.test(x) || /^Periode: /.test(x) || x.startsWith(dl) || /^Roster sejak: /.test(x)).join('  |  ');
+  return ex;
+}
+function exportDataRaw() {
   const t = curTab(), info = [];
   const dt = new Date(Date.now() + 7 * 36e5).toISOString();
   const stamp = fd(dt.slice(0, 10)), a = $('d1').value, b = $('d2').value;
@@ -3996,7 +4004,7 @@ async function genericXlsx(ex, company) {
     return wb.addWorksheet(u, { pageSetup: { orientation: (ex.landscape || ex.head.length > 7) ? 'landscape' : 'portrait', paperSize: 9, fitToPage: true, fitToWidth: 1, fitToHeight: 0, margins: { left: 0.4, right: 0.4, top: 0.5, bottom: 0.5, header: 0.2, footer: 0.2 } } });
   };
   const kop = (ws, nc) => {
-    [[company, { name: 'Arial', size: 15, bold: true, color: { argb: 'FFB91C1C' } }, 22], [ex.title, { name: 'Arial', size: 12, bold: true, color: { argb: 'FF0F172A' } }, 18], [ex.info || 'Semua data', { name: 'Arial', size: 9, color: { argb: 'FF475569' } }, 14], ['Dicetak: ' + ex.stamp, { name: 'Arial', size: 9, color: { argb: 'FF475569' } }, 14]].forEach((x, i) => {
+    [[company, { name: 'Arial', size: 15, bold: true, color: { argb: 'FFB91C1C' } }, 22], [ex.title, { name: 'Arial', size: 12, bold: true, color: { argb: 'FF0F172A' } }, 18], [ex.info || '', { name: 'Arial', size: 9, color: { argb: 'FF475569' } }, 14], ['Dicetak: ' + ex.stamp, { name: 'Arial', size: 9, color: { argb: 'FF475569' } }, 14]].forEach((x, i) => {
       const r = i + 1; if (nc > 1) ws.mergeCells(r, 1, r, nc);
       const c = ws.getCell(r, 1); c.value = x[0]; c.font = x[1]; c.alignment = { horizontal: 'center', vertical: 'middle' }; ws.getRow(r).height = x[2];
     });
@@ -4168,7 +4176,7 @@ async function exportFile(kind, exOv) {
       doc.setFont('helvetica', 'bold'); doc.setFontSize(14); doc.setTextColor(185, 28, 28); doc.text(lat(company), w / 2, 34, { align: 'center' });
       doc.setTextColor(15, 23, 42); doc.setFontSize(12); doc.text(lat(ex.title), w / 2, 52, { align: 'center' });
       doc.setFont('helvetica', 'normal'); doc.setFontSize(9); doc.setTextColor(71, 85, 105);
-      doc.text(lat(ex.info || 'Semua data'), w / 2, 66, { align: 'center' });
+      doc.text(lat(ex.info || ''), w / 2, 66, { align: 'center' });
       doc.text('Dicetak: ' + ex.stamp, w / 2, 78, { align: 'center' });
       }
       const footRows = footRowsOf(ex, lat);
