@@ -4100,13 +4100,14 @@ function footRowsOf(ex, lat) {
   return footRows;
 }
 function paketBuild(mode, pick) {
-  const sv = { cur, a: XFV['timesheet:tsmode'], b: XFV['rekapgaji:tsmode'], set: XFV.tsSet };
+  const sv = { cur, a: XFV['timesheet:tsmode'], b: XFV['rekapgaji:tsmode'], set: XFV.tsSet, cf: $('cf').value };
   const v = mode === 'semua' ? 'Gabungan semua client' : mode === 'pilih' ? 'Gabungan pilih client…' : 'ALL';
   try {
     XFV['timesheet:tsmode'] = v; XFV['rekapgaji:tsmode'] = v; if (mode === 'pilih') XFV.tsSet = pick;
+    if (mode === 'satu') $('cf').value = pick[0];
     const run = tab => { cur = tab; return exportData(); };
     return { ts: run('timesheet'), rg: run('rekapgaji') };
-  } finally { cur = sv.cur; XFV['timesheet:tsmode'] = sv.a; XFV['rekapgaji:tsmode'] = sv.b; XFV.tsSet = sv.set; }
+  } finally { cur = sv.cur; $('cf').value = sv.cf; XFV['timesheet:tsmode'] = sv.a; XFV['rekapgaji:tsmode'] = sv.b; XFV.tsSet = sv.set; }
 }
 const periodCap = s => String(s || '').toLowerCase().replace(/(^|\s)([a-z])/g, (x, a, b) => a + b.toUpperCase()).replace(/ S\/d /g, ' s/d ');
 const paketRecapSec = rc => {
@@ -4135,10 +4136,10 @@ async function paketExport(kind, mode, pick) {
 }
 function paketUi() {
   const cl = (DB.clients || []).map(c => c.nama), cls = 'w-full bg-[#0b0e1a] border border-[#2b3150] rounded-lg p-2.5 mt-1';
-  openModal('Paket Timesheet + Rekap Gaji', '<p class="text-xs text-slate-400 mb-2">Satu berkas: halaman Timesheet dulu, lalu Rekap Gaji. Memakai periode dan filter yang sedang aktif.</p><div class="grid gap-3"><label class="block text-xs text-slate-400">Client<select name="mode" class="' + cls + '"><option value="per">Per client (terpisah)</option><option value="semua">Gabungan semua client</option><option value="pilih">Gabungan client yang dipilih</option></select></label><div class="text-xs text-slate-400">Client untuk gabungan terpilih (minimal 2):<div class="grid gap-1 mt-1">' + cl.map((c, i) => `<label class="flex items-center gap-2 text-sm text-slate-200"><input type="checkbox" name="c${i}" value="1">${esc(c)}</label>`).join('') + '</div></div><label class="block text-xs text-slate-400">Format<select name="fmt" class="' + cls + '"><option value="pdf">PDF</option><option value="xls">Excel</option></select></label></div>', async f => {
+  openModal('Paket Timesheet + Rekap Gaji', '<p class="text-xs text-slate-400 mb-2">Satu berkas: halaman Timesheet dulu, lalu Rekap Gaji. Memakai periode dan filter yang sedang aktif.</p><div class="grid gap-3"><label class="block text-xs text-slate-400">Client<select name="mode" class="' + cls + '"><option value="per">Per client (terpisah)</option><option value="satu">Satu client saja</option><option value="semua">Gabungan semua client</option><option value="pilih">Gabungan client yang dipilih</option></select></label><label class="block text-xs text-slate-400">Client untuk \u201cSatu client saja\u201d<select name="one" class="' + cls + '">' + cl.map(c => `<option>${esc(c)}</option>`).join('') + '</select></label><div class="text-xs text-slate-400">Centang client (hanya untuk Gabungan client yang dipilih, minimal 2):<div class="grid gap-1 mt-1">' + cl.map((c, i) => `<label class="flex items-center gap-2 text-sm text-slate-200"><input type="checkbox" name="c${i}" value="1">${esc(c)}</label>`).join('') + '</div></div><label class="block text-xs text-slate-400">Format<select name="fmt" class="' + cls + '"><option value="pdf">PDF</option><option value="xls">Excel</option></select></label></div>', async f => {
     const pick = cl.filter((c, i) => f['c' + i]);
     if (f.mode === 'pilih' && pick.length < 2) throw new Error('Pilih minimal dua client.');
-    closeM(); await paketExport(f.fmt, f.mode, pick);
+    closeM(); await paketExport(f.fmt, f.mode, f.mode === 'satu' ? [f.one] : pick);
   });
   $('ms').textContent = 'Buat berkas';
 }
