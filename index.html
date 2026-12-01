@@ -1505,7 +1505,7 @@ const TABS = [
   { k:'beranda', l:'Beranda', t:'Dashboard', i:'home' },
   { k:'dailyLogs', l:'Rekap Harian', t:'Tabel Rekap Harian Operasional Driver', i:'calendar', ph:'Cari Plat, Driver...', date:'tanggal', xf:['peringatan'],
     cols:[['client','Client'],['tanggal','Tanggal',r=>fd(r.tanggal)],['plat','Plat Kendaraan'],['driver','Nama Driver'],['shift','Shift'],['keterangan','Keterangan',r=>String(r.id).indexOf('LOGA-')===0?badge('Otomatis dari CCF','bg-sky-600/20 text-sky-300'):(esc(r.keterangan)||'-')],['warn','Peringatan',r=>(dailyConf().info[r.id]||[]).map(x=>`<div class="text-amber-300 text-xs min-w-[220px]">&#9888; ${esc(x.m)}</div>`).join('')]],
-    form:[['client','Client','client',1],['tanggal','Tanggal','date',1],['plat','Plat kendaraan','unit',1],['driver','Nama driver','driver',1],['shift','Shift','select:|Siang|Malam'],['keterangan','Keterangan','textarea']] },
+    form:[['client','Client','client',1],['tanggal','Tanggal','date',1],['plat','Plat kendaraan','unitman',1],['driver','Nama driver','driver',1],['shift','Shift','select:|Siang|Malam'],['keterangan','Keterangan','textarea']] },
   { k:'timesheet', l:'Timesheet', t:'Pratinjau Timesheet Driver', i:'calendar', rng:1, xf:['tsmode'], dlabel:'Periode timesheet', ph:'Cari nama driver, plat...' },
   { k:'proforma', l:'Proforma Invoice', t:'Tabel Proforma Invoice', i:'file', r:1, date:'tanggal',
     cols:[['client','Client'],['noProforma','No. Proforma'],['periode','Periode'],['tanggal','Tanggal',r=>fd(r.tanggal)],['nilai','Nilai Estimasi',r=>rp(r.nilai)],['approval','Approval',r=>badge(r.approval||'-',r.approval==='Disetujui'?'bg-emerald-600/30 text-emerald-300':r.approval==='Ditolak'?'bg-red-600/30 text-red-300':'bg-amber-500/20 text-amber-300')],['keterangan','Keterangan']],
@@ -2258,17 +2258,23 @@ function openForm(row) {
   // Rekap Harian: pilihan plat hanya unit milik client yang dipilih
   if (cur === 'dailyLogs') {
     const f = $('mf');
-    const setUnits = () => {
-      const cl = f.elements['client'].value, sel = f.elements['plat'], keep = sel.value;
-      const list = DB.units.filter(u => u.client === cl && u.status === 'Aktif').map(u => u.plat);
-      if (keep && !list.includes(keep) && !sel.dataset.chg) list.push(keep); // data lama tetap tampil saat edit, sampai client diganti
-      sel.innerHTML = '<option value=""></option>' + list.map(p => `<option ${p === keep ? 'selected' : ''}>${esc(p)}</option>`).join('');
+    const platSel = $('platSel'), platTxt = $('platTxt');
+    platSel.required = true;
+    const setUnits = () => { // pilih dari unit milik client, atau "Isi manual..." untuk plat yang belum ada di Master Unit
+      const cl = f.elements['client'].value, list = DB.units.filter(u => u.client === cl && u.status === 'Aktif').map(u => u.plat);
+      let keep = platTxt.value.trim();
+      if (platTxt.dataset.chg && keep && !list.includes(keep) && DB.units.some(u => u.plat === keep)) { platTxt.value = keep = ''; } // plat milik client lain dikosongkan saat client diganti
+      const man = !!keep && !list.includes(keep) || (platSel.value === '__manual' && !keep);
+      platSel.innerHTML = '<option value=""></option>' + list.map(p => `<option ${!man && p === keep ? 'selected' : ''}>${esc(p)}</option>`).join('') + `<option value="__manual" ${man ? 'selected' : ''}>Isi manual...</option>`;
+      platTxt.classList.toggle('hidden', !man); platTxt.required = man;
     };
+    platTxt.addEventListener('input', () => { const s = platTxt.selectionStart; platTxt.value = platTxt.value.toUpperCase(); platTxt.setSelectionRange(s, s); });
+    platSel.onchange = () => { if (platSel.value === '__manual') { platTxt.value = ''; platTxt.classList.remove('hidden'); platTxt.required = true; platTxt.focus(); } else { platTxt.value = platSel.value; platTxt.classList.add('hidden'); platTxt.required = false; } };
     const setNames = () => { // saran nama driver hanya dari client terpilih
       const cl = f.elements['client'].value;
       $('dl').innerHTML = [...new Set(DB.drivers.filter(d => d.client === cl).map(d => d.name).filter(Boolean))].map(n => `<option value="${esc(n)}"></option>`).join('');
     };
-    f.elements['client'].addEventListener('change', () => { f.elements['plat'].dataset.chg = '1'; setUnits(); setNames(); });
+    f.elements['client'].addEventListener('change', () => { platTxt.dataset.chg = '1'; setUnits(); setNames(); });
     setUnits(); setNames();
   }
   // CCF: driver dan unit mengikuti Master Data (per client); PTS-ID, Company, dan plat unit terisi otomatis
