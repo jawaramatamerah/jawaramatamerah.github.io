@@ -4555,10 +4555,10 @@ const abLemburBadge = r => !r.lembur_status ? '' : badge('Lembur ' + abJamTxt((r
 const abKm = r => r.km_masuk != null && r.km_pulang != null ? Math.max(0, Number(r.km_pulang) - Number(r.km_masuk)) : null;
 const abAngka = n => (Math.round(n * 100) / 100).toFixed(2).replace('.', ',');
 const abJamTxt = n => { const m = Math.round(n * 60); return Math.floor(m / 60) + 'j ' + String(m % 60).padStart(2, '0') + 'm'; };
-// No. HP login: dari Data Driver; kalau kosong, dari Input Identitas (nama sama, client sama diutamakan)
+// No. HP login: dari Input Identitas (nama sama, client sama diutamakan); kalau kosong, dari Data Driver
 const abKunciNama = s => String(s || '').trim().replace(/\s+/g, ' ').toLowerCase();
 const abHpIdt = d => { const c = (AB.idt || []).filter(i => abKunciNama(i.nama) === abKunciNama(d.name) && String(i.hp || '').replace(/\D/g, '').length >= 9).sort((a, b) => (abKunciNama(b.client) === abKunciNama(d.client)) - (abKunciNama(a.client) === abKunciNama(d.client))); return c.length ? String(c[0].hp).trim() : ''; };
-const abHp = d => String(d.phone || '').trim() || abHpIdt(d);
+const abHp = d => abHpIdt(d) || String(d.phone || '').trim();
 const abNamaDrv = id => ((DB.drivers || []).find(d => d.id === id) || {}).name || '';
 const abBulanIni = () => today().slice(0, 7);
 const abAkhirBulan = ym => { const [y, m] = ym.split('-').map(Number); return ym + '-' + String(new Date(Date.UTC(y, m, 0)).getUTCDate()).padStart(2, '0'); };
@@ -4801,7 +4801,7 @@ function abAkunHtml() {
     const st = !a ? badge('Belum ada akun', 'bg-slate-600/40 text-slate-300') : a.aktif ? badge('Aktif', 'bg-emerald-600/30 text-emerald-300') : badge('Nonaktif', 'bg-red-600/30 text-red-300');
     const btn = (aksi, l, c) => `<button type="button" data-abakun="${aksi}" data-id="${esc(d.id)}" class="text-xs underline ${c}">${l}</button>`;
     return `<tr class="border-t border-[#20253a]"><td class="px-3 py-2"><b>${esc(d.name)}</b><div class="text-[11px] text-slate-400">${esc(d.client || '')}</div></td>
-      <td class="px-3 py-2 whitespace-nowrap">${esc(abHp(d) || '-')}${!String(d.phone || '').trim() && abHpIdt(d) ? '<div class="text-[11px] text-slate-400">dari Identitas</div>' : ''}${a && a.login ? `<div class="text-[11px] text-slate-400">login: ${esc(a.login)}</div>` : ''}</td>
+      <td class="px-3 py-2 whitespace-nowrap">${esc(abHp(d) || '-')}${abHpIdt(d) ? '' : (d.phone ? '<div class="text-[11px] text-slate-400">dari Data Driver</div>' : '')}${a && a.login ? `<div class="text-[11px] text-slate-400">login: ${esc(a.login)}</div>` : ''}</td>
       <td class="px-3 py-2">${st}${a && !a.lokasi_id ? '<div class="text-[11px] text-amber-300">lokasi belum dipilih</div>' : ''}</td>
       <td class="px-3 py-2">${a ? `<select data-ablok="${esc(d.id)}" class="${AB_CLS} max-w-[220px]">${lokOpt(a.lokasi_id, d.client)}</select>` : '-'}</td>
       <td class="px-3 py-2 text-xs text-slate-400 whitespace-nowrap">${a && a.pin_diubah ? abTglJam(a.pin_diubah) : '-'}</td>
@@ -4811,7 +4811,7 @@ function abAkunHtml() {
   return `<div class="flex flex-wrap items-end gap-2">
       <label class="block"><span class="text-xs text-slate-400 block">Client</span><select id="abClient" class="${AB_CLS}"><option value="">Semua client</option>${abClients().map(c => `<option ${c === AB.client ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select></label>
       <label class="block"><span class="text-xs text-slate-400 block">Cari driver</span><input id="abQ" value="${esc(AB.q)}" placeholder="Nama driver" class="${AB_CLS}"></label></div>
-    <div class="rounded-xl border border-[#2b3150] bg-[#141829] p-4 text-sm text-slate-300">Link absen untuk driver: <a class="text-sky-400 underline break-all" target="_blank" rel="noopener" href="${esc(link)}">${esc(link)}</a> <button type="button" id="abSalinLink" data-link="${esc(link)}" class="ml-2 text-xs underline text-amber-300">salin</button><br>Driver login dengan <b>No. HP</b> (dari Data Driver) dan <b>PIN 6 angka</b> yang Anda buat di sini. PIN tidak bisa dilihat lagi setelah disimpan; kalau lupa, pakai Reset PIN.</div>
+    <div class="rounded-xl border border-[#2b3150] bg-[#141829] p-4 text-sm text-slate-300">Link absen untuk driver: <a class="text-sky-400 underline break-all" target="_blank" rel="noopener" href="${esc(link)}">${esc(link)}</a> <button type="button" id="abSalinLink" data-link="${esc(link)}" class="ml-2 text-xs underline text-amber-300">salin</button><br>Driver login dengan <b>No. HP</b> (dari Input Identitas) dan <b>PIN 6 angka</b> yang Anda buat di sini. PIN tidak bisa dilihat lagi setelah disimpan; kalau lupa, pakai Reset PIN.</div>
     <div class="overflow-x-auto rounded-xl border border-[#20253a]"><table class="w-full text-sm"><thead class="bg-[#141829] text-left text-xs text-slate-400"><tr><th class="px-3 py-2">Driver</th><th class="px-3 py-2">No. HP</th><th class="px-3 py-2">Akun</th><th class="px-3 py-2">Lokasi absen</th><th class="px-3 py-2">PIN diubah</th><th class="px-3 py-2"></th></tr></thead>
     <tbody>${tr || '<tr><td colspan="6" class="px-3 py-8 text-center text-slate-400">Tidak ada driver.</td></tr>'}</tbody></table></div>`;
 }
@@ -5100,7 +5100,7 @@ function abAkun(aksi, id) {
   }
   const cls = 'w-full mt-1 ' + AB_CLS;
   const lokOpt = AB.lok.filter(l => l.aktif).sort((x, y) => (y.client === d.client) - (x.client === d.client)).map(l => `<option value="${esc(l.id)}">${esc(l.nama)} (${esc(l.client)})</option>`).join('');
-  const html = `<p class="text-sm text-slate-300 mb-3"><b>${esc(d.name)}</b> - ${esc(d.client || '')}<br>No. HP untuk login: <b>${esc(abHp(d) || 'belum diisi')}</b>${abHp(d) ? (String(d.phone || '').trim() ? '' : ' <span class="text-slate-400">(dari Input Identitas)</span>') : ' <span class="text-red-300">(isi dulu di Data Driver atau Input Identitas)</span>'}</p>
+  const html = `<p class="text-sm text-slate-300 mb-3"><b>${esc(d.name)}</b> - ${esc(d.client || '')}<br>No. HP untuk login: <b>${esc(abHp(d) || 'belum diisi')}</b>${abHp(d) ? ` <span class="text-slate-400">(dari ${abHpIdt(d) ? 'Input Identitas' : 'Data Driver'})</span>` : ' <span class="text-red-300">(isi dulu di Input Identitas)</span>'}</p>
     <div class="grid gap-3"><label class="block"><span class="text-xs text-slate-400">PIN baru (6 angka) *</span><input name="pin" required inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="off" value="${String(Math.floor(100000 + Math.random() * 900000))}" class="${cls} tracking-[0.3em] font-mono text-lg"></label>
     ${aksi === 'buat' ? `<label class="block"><span class="text-xs text-slate-400">Lokasi absen *</span><select name="lokasi_id" id="abAkLok" required class="${cls}"><option value="">- pilih lokasi -</option>${lokOpt}<option value="__baru">+ Lokasi baru (isi manual)</option></select></label>
     <div id="abAkLokBaru" class="hidden grid gap-3 rounded-lg border border-[#2b3150] p-3">

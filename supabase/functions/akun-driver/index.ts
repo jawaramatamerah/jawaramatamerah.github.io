@@ -73,15 +73,12 @@ Deno.serve(async (req) => {
     if (/^(\d)\1{5}$/.test(pin) || '0123456789'.includes(pin) || '9876543210'.includes(pin)) {
       return json({ error: 'PIN terlalu mudah ditebak. Jangan pakai angka kembar atau berurutan.' }, 400);
     }
-    let hp = normalHp(drv.phone);
-    if (!hp) {
-      // No. HP kosong di Data Driver: pakai No. HP dari Input Identitas (nama sama, client sama diutamakan)
-      const kunci = (s: unknown) => String(s ?? '').trim().replace(/\s+/g, ' ').toLowerCase();
-      const { data: idt } = await admin.from('identitas').select('nama,hp,client');
-      const cocok = (idt || []).filter((i) => kunci(i.nama) === kunci(drv.name) && normalHp(i.hp))
-        .sort((a, b) => Number(kunci(b.client) === kunci(drv.client)) - Number(kunci(a.client) === kunci(drv.client)));
-      if (cocok.length) hp = normalHp(cocok[0].hp);
-    }
+    // No. HP login: dari Input Identitas (nama sama, client sama diutamakan); kalau kosong, dari Data Driver
+    const kunci = (s: unknown) => String(s ?? '').trim().replace(/\s+/g, ' ').toLowerCase();
+    const { data: idt } = await admin.from('identitas').select('nama,hp,client');
+    const cocok = (idt || []).filter((i) => kunci(i.nama) === kunci(drv.name) && normalHp(i.hp))
+      .sort((a, b) => Number(kunci(b.client) === kunci(drv.client)) - Number(kunci(a.client) === kunci(drv.client)));
+    const hp = cocok.length ? normalHp(cocok[0].hp) : normalHp(drv.phone);
     if (!hp) return json({ error: `No. HP ${drv.name} belum diisi atau tidak valid. Isi dulu di Data Driver atau Input Identitas.` }, 400);
     const email = `${hp}@${DOMAIN}`;
 
