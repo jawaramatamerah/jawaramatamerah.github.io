@@ -4872,7 +4872,7 @@ function abCetakTimesheet(id) {
         else if (r.status !== 'Hadir') ket = r.status;
         if (r.lembur_status === 'Disetujui' && r.lembur_menit_setuju) ket = (ket ? ket + ', ' : '') + 'Lembur ' + abJamTxt(r.lembur_menit_setuju / 60);
       }
-      return `<tr><td>${n}</td><td>${tgl}</td><td class="v">${s1}</td><td class="v">${s2}</td><td>${r && r.status === 'Hadir' ? esc(r.plat || '') : ''}</td><td class="ket">${esc(ket)}</td><td></td><td></td></tr>`;
+      return `<tr><td>${n}</td><td>${tgl}</td><td class="v">${s1}</td><td class="v">${s2}</td><td class="unit">${r && r.status === 'Hadir' ? esc(r.plat || '') : ''}</td><td class="ket">${esc(ket)}</td><td></td><td></td></tr>`;
     }).join('');
     return `<div class="hal ts"><img class="logo" src="${AB_LOGO_JMM}" alt="Logo CV. JMM">
 <table class="idt"><tr><td>BULAN</td><td>:</td><td class="isi">${esc(bulan)}</td></tr><tr><td>NAMA</td><td>:</td><td class="isi">${esc(String(o.driver).toUpperCase())}</td></tr>
@@ -4889,7 +4889,7 @@ function abCetakTimesheet(id) {
 .ts .idt{border-collapse:collapse;margin-bottom:4mm}.ts .idt td{padding:1mm 1.5mm;font-weight:bold}.ts .idt td:first-child{width:22mm;padding-left:0}
 .ts .idt .isi{width:95mm;border-bottom:.6pt solid #000;font-weight:normal}
 .ts .tb{width:100%;border-collapse:collapse;table-layout:fixed}.ts .tb th,.ts .tb td{border:.6pt solid #000;text-align:center;padding:0 1mm;height:6.25mm;overflow:hidden;white-space:nowrap}
-.ts .tb th{font-weight:bold;height:6mm}.ts .tb .v{font-size:11pt}.ts .tb .ket{font-size:7.5pt;white-space:normal;line-height:1.05}.ts .tb .jml td{height:7mm}
+.ts .tb th{font-weight:bold;height:6mm}.ts .tb .v{font-size:11pt}.ts .tb .ket,.ts .tb .unit{font-size:7.5pt;white-space:normal;line-height:1.05}.ts .tb .jml td{height:7mm}
 .ts .ttd{display:flex;justify-content:space-between;margin-top:5mm;text-align:center}.ts .ttd>div{width:31%}.ts .ttd>div>div{font-weight:bold;margin-bottom:20mm}`;
   const nm = d.length === 1 ? d[0].driver : 'Semua Driver';
   abBukaCetak(`Timesheet_${nm}_${abTtdAmbil(AB.client).lb || AB.client}_${AB_BLN[m - 1].charAt(0) + AB_BLN[m - 1].slice(1).toLowerCase()}_${y}`.replace(/[\\/:*?"<>|]/g, ''), css, hal);
