@@ -4542,7 +4542,7 @@ async function abAll(tbl, build) {
     if (d.length < 1000) return out;
   }
 }
-const AB = { v: 'harian', tgl: '', bln: '', client: '', q: '', st: '', rows: [], akun: [], lok: [], foto: {} };
+const AB = { v: 'harian', tgl: '', bln: '', client: '', q: '', drv: '', st: '', rows: [], akun: [], lok: [], foto: {} };
 const AB_CLS = 'bg-[#0b0e1a] border border-[#2b3150] rounded-lg px-3 py-2 text-sm';
 const abJam = ts => ts ? new Date(ts).toLocaleTimeString('id-ID', { timeZone: 'Asia/Jakarta', hour: '2-digit', minute: '2-digit', hour12: false }).replace('.', ':') : '';
 const abTglJam = ts => ts ? fd(new Date(new Date(ts).getTime() + 7 * 36e5).toISOString().slice(0, 10)) + ' ' + abJam(ts) : '';
@@ -4573,7 +4573,7 @@ async function abMuatDasar() {
 }
 async function abMuatRows() {
   if (AB.v === 'harian') AB.rows = await abAll('absensi', q => q.eq('tanggal', AB.tgl));
-  else if (AB.v === 'rekap') AB.rows = await abAll('absensi', q => q.gte('tanggal', AB.bln + '-01').lte('tanggal', abAkhirBulan(AB.bln)));
+  else if (AB.v === 'rekap' || AB.v === 'cetak') AB.rows = await abAll('absensi', q => q.gte('tanggal', AB.bln + '-01').lte('tanggal', abAkhirBulan(AB.bln)));
   else if (AB.v === 'lembur') AB.rows = await abAll('absensi', q => q.not('lembur_status', 'is', null).gte('tanggal', AB.bln + '-01').lte('tanggal', abAkhirBulan(AB.bln)));
   else AB.rows = [];
 }
@@ -4591,8 +4591,8 @@ async function renderAbsensi(muatUlang) {
   }
   if (cur !== 'absensi') return;
   const tab = (k, l) => `<button type="button" data-abv="${k}" class="px-3.5 py-2 rounded-lg text-sm font-semibold ${AB.v === k ? 'bg-red-600 text-white' : 'border border-[#2b3150] text-slate-300 hover:bg-[#1b2033]'}">${l}</button>`;
-  const body = AB.v === 'harian' ? abHarianHtml() : AB.v === 'rekap' ? abRekapHtml() : AB.v === 'lembur' ? abLemburHtml() : AB.v === 'akun' ? abAkunHtml() : abLokasiHtml();
-  $('view').innerHTML = `<div class="p-4 sm:p-6 space-y-4"><div class="flex flex-wrap gap-2">${tab('harian', 'Harian')}${tab('lembur', 'Persetujuan Lembur' + (AB.nMenunggu ? ` <span class="ml-1 px-1.5 rounded-full bg-amber-400 text-black text-xs">${AB.nMenunggu}</span>` : ''))}${tab('rekap', 'Rekap Bulanan')}${tab('akun', 'Akun Driver')}${tab('lokasi', 'Lokasi Absen')}</div>${body}</div>`;
+  const body = AB.v === 'harian' ? abHarianHtml() : AB.v === 'rekap' ? abRekapHtml() : AB.v === 'lembur' ? abLemburHtml() : AB.v === 'akun' ? abAkunHtml() : AB.v === 'cetak' ? abCetakHtml() : abLokasiHtml();
+  $('view').innerHTML = `<div class="p-4 sm:p-6 space-y-4"><div class="flex flex-wrap gap-2">${tab('harian', 'Harian')}${tab('lembur', 'Persetujuan Lembur' + (AB.nMenunggu ? ` <span class="ml-1 px-1.5 rounded-full bg-amber-400 text-black text-xs">${AB.nMenunggu}</span>` : ''))}${tab('rekap', 'Rekap Bulanan')}${tab('akun', 'Akun Driver')}${tab('lokasi', 'Lokasi Absen')}${tab('cetak', 'Timesheet & Form Lembur')}</div>${body}</div>`;
   abPasang();
 }
 const abClients = () => [...new Set((DB.clients || []).map(c => c.nama).concat(AB.rows.map(r => r.client), AB.lok.map(l => l.client)).filter(Boolean))].sort();
@@ -4787,6 +4787,150 @@ function abAkunHtml() {
     <tbody>${tr || '<tr><td colspan="6" class="px-3 py-8 text-center text-slate-400">Tidak ada driver.</td></tr>'}</tbody></table></div>`;
 }
 
+// ===== Cetak Timesheet & Form Lembur (meniru format kertas CV. JMM) =====
+const AB_LOGO_JMM = 'data:image/jpeg;base64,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';
+const AB_BLN = ['JANUARI', 'FEBRUARI', 'MARET', 'APRIL', 'MEI', 'JUNI', 'JULI', 'AGUSTUS', 'SEPTEMBER', 'OKTOBER', 'NOVEMBER', 'DESEMBER'];
+const AB_HARI = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
+const abEpi = c => /\bEPI\b|exspan/i.test(c || '');
+// Penanda tangan klien disimpan per client di browser ini
+const abTtdAmbil = c => { let s = {}; try { s = JSON.parse(localStorage.getItem('jmm_ab_ttd') || '{}')[c] || {}; } catch (e) { /* abaikan */ }
+  return { ts: s.ts != null ? s.ts : (abEpi(c) ? 'TRUCKPUSHER, RIG SUPT' : 'USER'), lb: s.lb != null ? s.lb : (abEpi(c) ? 'PT EPI' : c || '') }; };
+const abTtdSimpan = (c, k, v) => { try { const s = JSON.parse(localStorage.getItem('jmm_ab_ttd') || '{}'); s[c] = Object.assign(abTtdAmbil(c), { [k]: v }); localStorage.setItem('jmm_ab_ttd', JSON.stringify(s)); } catch (e) { /* abaikan */ } };
+const abTglWib = ts => new Date(new Date(ts).getTime() + 7 * 36e5).toISOString().slice(0, 10);
+const abSelesaiLembur = r => r.lembur_mulai && r.lembur_menit_setuju ? abJam(new Date(new Date(r.lembur_mulai).getTime() + r.lembur_menit_setuju * 6e4).toISOString()) : '';
+const abTglPanjang = t => { const d = new Date(t + 'T00:00:00Z'); return `${AB_HARI[d.getUTCDay()]}, ${String(d.getUTCDate()).padStart(2, '0')} ${AB_BLN[d.getUTCMonth()].charAt(0) + AB_BLN[d.getUTCMonth()].slice(1).toLowerCase()} ${d.getUTCFullYear()}`; };
+const abCocokCetak = r => r.client === AB.client && (!AB.drv || r.driver_id === AB.drv);
+
+function abCetakData() {
+  const by = {};
+  AB.rows.filter(abCocokCetak).forEach(r => {
+    const o = by[r.driver_id] = by[r.driver_id] || { id: r.driver_id, driver: r.driver, client: r.client, hari: {}, lok: {}, siang: 0, malam: 0, lain: 0, lembur: [] };
+    o.hari[Number(r.tanggal.slice(8, 10))] = r;
+    if (r.lokasi_id) o.lok[r.lokasi_id] = (o.lok[r.lokasi_id] || 0) + 1;
+    if (r.status === 'Hadir' && r.masuk) { if (r.shift === 'Malam') o.malam++; else o.siang++; } else if (r.status !== 'Hadir') o.lain++;
+    if (r.lembur_status === 'Disetujui' && r.lembur_mulai) o.lembur.push(r);
+  });
+  return Object.values(by).map(o => {
+    const lk = Object.keys(o.lok).sort((a, b) => o.lok[b] - o.lok[a])[0] || (AB.akun.find(a => a.driver_id === o.id) || {}).lokasi_id;
+    o.lokasi = ((abLok(lk) || {}).nama || '').toUpperCase();
+    return o;
+  }).sort((a, b) => String(a.driver).localeCompare(String(b.driver)));
+}
+
+function abCetakHtml() {
+  if (!AB.client) { const c = [...new Set(AB.rows.map(r => r.client).filter(Boolean))].sort()[0] || abClients()[0] || ''; AB.client = c; }
+  const drvs = [...new Map(AB.rows.filter(r => r.client === AB.client).map(r => [r.driver_id, r.driver])).entries()].sort((a, b) => String(a[1]).localeCompare(String(b[1])));
+  if (AB.drv && !drvs.some(d => d[0] === AB.drv)) AB.drv = '';
+  const d = abCetakData(), t = abTtdAmbil(AB.client), nLb = d.reduce((s, o) => s + o.lembur.length, 0);
+  const tr = d.map(o => `<tr class="border-t border-[#20253a]"><td class="px-3 py-2"><b>${esc(o.driver)}</b></td><td class="px-3 py-2 text-slate-300">${esc(o.lokasi) || '<span class="text-slate-500">-</span>'}</td>
+    <td class="px-3 py-2 text-center">${o.siang + o.malam}</td><td class="px-3 py-2 text-center">${o.siang}</td><td class="px-3 py-2 text-center">${o.malam}</td><td class="px-3 py-2 text-center">${o.lain}</td>
+    <td class="px-3 py-2 text-center text-cyan-300">${o.lembur.length}</td>
+    <td class="px-3 py-2 whitespace-nowrap space-x-3"><button type="button" data-abcts="${esc(o.id)}" class="text-xs underline text-amber-300">Timesheet</button>${o.lembur.length ? `<button type="button" data-abctl="${esc(o.id)}" class="text-xs underline text-cyan-300">Form lembur</button>` : ''}</td></tr>`).join('');
+  return `<div class="flex flex-wrap items-end gap-2">
+      <label class="block"><span class="text-xs text-slate-400 block">Bulan</span><input type="month" id="abBln" value="${AB.bln}" class="${AB_CLS}"></label>
+      <label class="block"><span class="text-xs text-slate-400 block">Client</span><select id="abClient" class="${AB_CLS}">${abClients().map(c => `<option ${c === AB.client ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select></label>
+      <label class="block"><span class="text-xs text-slate-400 block">Driver</span><select id="abDrv" class="${AB_CLS}"><option value="">Semua driver</option>${drvs.map(([id, n]) => `<option value="${esc(id)}" ${id === AB.drv ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select></label>
+      <button type="button" id="abCetakTs" class="h-10 px-4 rounded-lg bg-red-600 hover:bg-red-500 text-white text-sm font-semibold">Cetak timesheet</button>
+      <button type="button" id="abCetakLb" class="h-10 px-4 rounded-lg border border-[#2b3150] text-slate-200 hover:bg-[#1b2033] text-sm">Cetak form lembur (${nLb})</button></div>
+    <div class="flex flex-wrap items-end gap-2">
+      <label class="block"><span class="text-xs text-slate-400 block">Penanda tangan klien di timesheet (pisahkan dengan koma, maks. 3)</span><input id="abTtdTs" value="${esc(t.ts)}" class="${AB_CLS} w-80"></label>
+      <label class="block"><span class="text-xs text-slate-400 block">Nama klien di form lembur (kolom Diketahui Oleh)</span><input id="abTtdLb" value="${esc(t.lb)}" class="${AB_CLS} w-72"></label></div>
+    <p class="text-xs text-slate-400">Timesheet diisi dari absen: centang di kolom jam kerja sesuai shift, unit dari plat yang dipakai, keterangan Izin/Sakit/Cuti/Alpa dan lembur yang disetujui. Hari tanpa absen dibiarkan kosong untuk ditulis tangan. Form lembur hanya untuk lembur yang sudah disetujui; satu form per tanggal lembur, dua salinan per lembar. Di jendela cetak pilih <b>Simpan sebagai PDF</b> atau langsung printer. Ukuran kertas: timesheet F4 (216 x 330 mm), form lembur 215 x 345 mm.</p>
+    <div class="overflow-x-auto rounded-xl border border-[#20253a]"><table class="w-full text-sm"><thead class="bg-[#141829] text-xs text-slate-400"><tr><th class="px-3 py-2 text-left">Driver</th><th class="px-3 py-2 text-left">Lokasi</th><th class="px-3 py-2">Hari kerja</th><th class="px-3 py-2">Siang</th><th class="px-3 py-2">Malam</th><th class="px-3 py-2">Izin/Sakit/Cuti/Alpa</th><th class="px-3 py-2">Lembur disetujui</th><th class="px-3 py-2">Cetak</th></tr></thead>
+    <tbody>${tr || '<tr><td colspan="8" class="px-3 py-8 text-center text-slate-400">Belum ada absen untuk client ini di bulan tersebut.</td></tr>'}</tbody></table></div>`;
+}
+
+// Buka dokumen cetak di tab baru. Tombol cetak tidak ikut tercetak.
+function abBukaCetak(judul, css, isi) {
+  const w = window.open('', '_blank');
+  if (!w) { toast('Jendela cetak diblokir browser. Izinkan pop-up untuk situs ini lalu coba lagi.', true); return; }
+  w.document.open();
+  w.document.write(`<!DOCTYPE html><html lang="id"><head><meta charset="utf-8"><title>${esc(judul)}</title><meta name="viewport" content="width=device-width, initial-scale=1">
+<style>*{box-sizing:border-box;-webkit-print-color-adjust:exact;print-color-adjust:exact}body{margin:0;background:#888;color:#000}
+.alat{position:sticky;top:0;z-index:9;background:#1b2033;color:#fff;padding:8px 12px;font:14px system-ui,sans-serif;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.alat button{background:#dc2626;color:#fff;border:0;border-radius:8px;padding:8px 14px;font-weight:600;cursor:pointer}
+.hal{background:#fff;margin:12px auto;overflow:hidden;page-break-after:always;break-after:page}.hal:last-child{page-break-after:auto;break-after:auto}
+@media print{body{background:#fff}.alat{display:none}.hal{margin:0}}${css}</style></head>
+<body><div class="alat"><button type="button" onclick="window.print()">Cetak / Simpan PDF</button><span>${esc(judul)}</span></div>${isi}
+<script>window.onload=function(){setTimeout(function(){window.print()},400)}<\/script></body></html>`);
+  w.document.close();
+}
+
+function abCetakTimesheet(id) {
+  const d = abCetakData().filter(o => !id || o.id === id);
+  if (!d.length) return toast('Tidak ada data absen untuk dicetak.', true);
+  const [y, m] = AB.bln.split('-').map(Number), nHari = new Date(Date.UTC(y, m, 0)).getUTCDate(), bulan = AB_BLN[m - 1] + ' ' + y;
+  const ttd = abTtdAmbil(AB.client).ts.split(',').map(s => s.trim()).filter(Boolean).slice(0, 3);
+  const label = ['DRIVER', ...ttd, 'CV. JMM'];
+  const V = '&#10003;';
+  const hal = d.map(o => {
+    let hk = 0;
+    const baris = Array.from({ length: 31 }, (_, i) => {
+      const n = i + 1, r = n <= nHari ? o.hari[n] : null;
+      const tgl = n <= nHari ? `${String(n).padStart(2, '0')}/${String(m).padStart(2, '0')}/${y}` : '';
+      let s1 = '', s2 = '', ket = '';
+      if (r) {
+        if (r.status === 'Hadir' && r.masuk) { hk++; if (r.shift === 'Malam') s2 = V; else if (r.shift === 'Siang') s1 = V; else ket = 'Hadir'; }
+        else if (r.status !== 'Hadir') ket = r.status;
+        if (r.lembur_status === 'Disetujui' && r.lembur_menit_setuju) ket = (ket ? ket + ', ' : '') + 'Lembur ' + abJamTxt(r.lembur_menit_setuju / 60);
+      }
+      return `<tr><td>${n}</td><td>${tgl}</td><td class="v">${s1}</td><td class="v">${s2}</td><td>${r && r.status === 'Hadir' ? esc(r.plat || '') : ''}</td><td class="ket">${esc(ket)}</td><td></td><td></td></tr>`;
+    }).join('');
+    return `<div class="hal ts"><img class="logo" src="${AB_LOGO_JMM}" alt="Logo CV. JMM">
+<table class="idt"><tr><td>BULAN</td><td>:</td><td class="isi">${esc(bulan)}</td></tr><tr><td>NAMA</td><td>:</td><td class="isi">${esc(String(o.driver).toUpperCase())}</td></tr>
+<tr><td>JABATAN</td><td>:</td><td class="isi">DRIVER</td></tr><tr><td>LOKASI</td><td>:</td><td class="isi">${esc(o.lokasi)}</td></tr></table>
+<table class="tb"><colgroup><col style="width:6%"><col style="width:13%"><col style="width:12%"><col style="width:12%"><col style="width:15%"><col style="width:18%"><col style="width:12%"><col style="width:12%"></colgroup>
+<thead><tr><th rowspan="2">NO</th><th rowspan="2">TANGGAL</th><th colspan="2">JAM KERJA</th><th rowspan="2">UNIT</th><th rowspan="2">KETERANGAN</th><th colspan="2">TANDA TANGAN</th></tr>
+<tr><th>06.00 - 18.00</th><th>18.00-06.00</th><th>DRIVER</th><th>USER</th></tr></thead>
+<tbody>${baris}<tr class="jml"><td colspan="4"><b>Jumlah Hari Kerja</b></td><td></td><td></td><td colspan="2"><b>${hk ? hk + ' ' : ''}Hari Kerja</b></td></tr></tbody></table>
+<div class="dk">Diketahui Oleh :</div><div class="ttd">${label.map(l => `<div>${esc(l)}</div>`).join('')}</div></div>`;
+  }).join('');
+  const css = `@page{size:216mm 330mm;margin:0}
+.ts{width:216mm;height:330mm;padding:10mm 14mm 8mm;font-family:'Times New Roman',Times,serif;font-size:9pt}
+.ts .logo{display:block;width:45mm;height:auto;margin:0 0 3mm 30mm}
+.ts .idt{border-collapse:collapse;margin-bottom:4mm}.ts .idt td{padding:1mm 1.5mm;font-weight:bold}.ts .idt td:first-child{width:22mm;padding-left:0}
+.ts .idt .isi{width:95mm;border-bottom:.6pt solid #000;font-weight:normal}
+.ts .tb{width:100%;border-collapse:collapse;table-layout:fixed}.ts .tb th,.ts .tb td{border:.6pt solid #000;text-align:center;padding:0 1mm;height:6.25mm;overflow:hidden;white-space:nowrap}
+.ts .tb th{font-weight:bold;height:6mm}.ts .tb .v{font-size:11pt}.ts .tb .ket{font-size:7.5pt;white-space:normal;line-height:1.05}.ts .tb .jml td{height:7mm}
+.ts .dk{margin-top:4mm;font-weight:bold}.ts .ttd{display:flex;justify-content:space-around;margin-top:20mm;font-weight:bold}.ts .ttd div{min-width:28mm;text-align:center}`;
+  const nm = d.length === 1 ? d[0].driver : 'Semua Driver';
+  abBukaCetak(`Timesheet_${nm}_${abTtdAmbil(AB.client).lb || AB.client}_${AB_BLN[m - 1].charAt(0) + AB_BLN[m - 1].slice(1).toLowerCase()}_${y}`.replace(/[\\/:*?"<>|]/g, ''), css, hal);
+}
+
+function abCetakLembur(id) {
+  const rows = abCetakData().filter(o => !id || o.id === id).flatMap(o => o.lembur);
+  if (!rows.length) return toast('Belum ada lembur yang disetujui untuk dicetak.', true);
+  const lb = abTtdAmbil(AB.client).lb || AB.client;
+  // satu form per tanggal lembur (tanggal jam mulai lembur, WIB); maksimal 5 driver per form
+  const grup = {};
+  rows.forEach(r => { (grup[abTglWib(r.lembur_mulai)] = grup[abTglWib(r.lembur_mulai)] || []).push(r); });
+  const form = [];
+  Object.keys(grup).sort().forEach(t => { const g = grup[t].sort((a, b) => String(a.driver).localeCompare(String(b.driver))); for (let i = 0; i < g.length; i += 5) form.push([t, g.slice(i, i + 5)]); });
+  const kop = `<div class="kop"><img src="${AB_LOGO_JMM}" alt="Logo CV. JMM"><div class="tx"><div class="nm">CV. JAWARA MATA MERAH</div>
+<div>Perdagangan , Kontruksi , Penyedia barang dan jasa</div><div>JL. Lintas Timur Palembang – Jambi</div>
+<div>RT 03 Desa Tampang Baru Kecamatan Bayung Lencir Kabupaten Musi Banyuasin, Sumatera Selatan</div><div>Telp : +6282213987845</div><div>Email : Jawaramatamerah@gmail.com</div></div></div>`;
+  const salinan = (t, g) => `<div class="sl">${kop}<div class="banner">FORM LEMBUR DRIVER<br>CV. JAWARA MATA MERAH</div>
+<div class="tgl">Tanggal Lembur : <b>${esc(abTglPanjang(t))}</b></div>
+<table class="tb"><colgroup><col style="width:7%"><col style="width:22%"><col style="width:33%"><col style="width:12%"><col style="width:12%"><col style="width:14%"></colgroup>
+<thead><tr><th rowspan="2">No</th><th rowspan="2">Nama</th><th rowspan="2">Tugas Lembur</th><th colspan="2">Jam Lembur DRIVER</th><th rowspan="2">UNIT</th></tr><tr><th>Mulai Lembur</th><th>Selesai Lembur</th></tr></thead>
+<tbody>${g.map((r, i) => `<tr class="${g.length === 1 ? 'satu' : ''}"><td>${i + 1}</td><td>${esc(r.driver)}</td><td class="kiri">${esc(r.lembur_tugas || '')}</td><td>${abJam(r.lembur_mulai)}</td><td>${abSelesaiLembur(r)}</td><td>${esc(r.plat || '')}</td></tr>`).join('')}</tbody></table>
+<div class="ttd"><div><div>Diajukan Oleh</div><div class="gr">………………………………..</div><b>Driver</b></div><div><div>Diketahui Oleh</div><div class="gr">………………………………..</div><b>${esc(lb)}</b></div><div><div>Disetujui</div><div class="gr">………………………………..</div><b>CV. JMM</b></div></div></div>`;
+  const hal = form.map(([t, g]) => `<div class="hal lb">${salinan(t, g)}${salinan(t, g)}</div>`).join('');
+  const css = `@page{size:215mm 345mm;margin:0}
+.lb{width:215mm;height:345mm;font-family:Calibri,Carlito,Arial,sans-serif;font-size:10pt}
+.lb .sl{height:172.5mm;padding:9mm 14mm 5mm;overflow:hidden}.lb .sl+.sl{border-top:.5pt solid #999}
+.lb .kop{display:flex;align-items:center;gap:4mm;border-bottom:2.5pt solid #000;padding-bottom:2mm}.lb .kop img{width:38mm;height:auto;flex:none}
+.lb .kop .tx{flex:1;text-align:center;font-family:'Times New Roman',Times,serif;font-weight:bold;font-size:7.5pt;line-height:1.25}
+.lb .kop .nm{color:#e00000;font-size:21pt;line-height:1.1;margin-bottom:.5mm}
+.lb .banner{background:#D8E4BC;text-align:center;font-weight:bold;font-size:12pt;padding:1.5mm;margin-top:3mm;border:.6pt solid #000;line-height:1.3}
+.lb .tgl{margin:3mm 0 2mm}
+.lb .tb{width:100%;border-collapse:collapse;table-layout:fixed}.lb .tb th,.lb .tb td{border:.6pt solid #000;text-align:center;padding:1mm 1.5mm;vertical-align:middle}
+.lb .tb th{background:#D8E4BC;font-weight:bold}.lb .tb td{height:9mm}.lb .tb tr.satu td{height:20mm}.lb .tb .kiri{text-align:left}
+.lb .ttd{display:flex;justify-content:space-between;margin-top:5mm;text-align:center}.lb .ttd>div{width:31%}.lb .ttd .gr{margin-top:16mm}`;
+  const tg = Object.keys(grup).sort();
+  abBukaCetak(`Form_Lembur_${lb}_${tg.length === 1 ? fd(tg[0]).replace(/\//g, '-') : AB.bln}`.replace(/[\\/:*?"<>|]/g, ''), css, hal);
+}
+
 function abLokasiHtml() {
   const tr = AB.lok.slice().sort((a, b) => String(a.client).localeCompare(String(b.client)) || String(a.nama).localeCompare(String(b.nama))).map(l => {
     const n = AB.akun.filter(a => a.lokasi_id === l.id).length;
@@ -4822,6 +4966,13 @@ function abPasang() {
   v.querySelectorAll('[data-ablset]').forEach(b => b.onclick = () => abLemburForm(b.dataset.ablset, true));
   v.querySelectorAll('[data-abltolak]').forEach(b => b.onclick = () => abLemburForm(b.dataset.abltolak, false));
   on('#abLokBaru', 'onclick', () => abLokForm(null));
+  on('#abDrv', 'onchange', e => { AB.drv = e.target.value; renderAbsensi(false); });
+  on('#abCetakTs', 'onclick', () => abCetakTimesheet(''));
+  on('#abCetakLb', 'onclick', () => abCetakLembur(''));
+  on('#abTtdTs', 'onchange', e => abTtdSimpan(AB.client, 'ts', e.target.value.trim()));
+  on('#abTtdLb', 'onchange', e => abTtdSimpan(AB.client, 'lb', e.target.value.trim()));
+  v.querySelectorAll('[data-abcts]').forEach(b => b.onclick = () => abCetakTimesheet(b.dataset.abcts));
+  v.querySelectorAll('[data-abctl]').forEach(b => b.onclick = () => abCetakLembur(b.dataset.abctl));
   on('#abSalinLink', 'onclick', e => { try { navigator.clipboard.writeText(e.target.dataset.link); toast('Link disalin.'); } catch (x) { toast('Salin manual link di atas.', true); } });
   v.querySelectorAll('[data-abisi]').forEach(b => b.onclick = () => abForm(null, b.dataset.abisi));
   v.querySelectorAll('[data-abedit]').forEach(b => b.onclick = () => abForm(AB.rows.find(r => r.id === b.dataset.abedit), ''));
