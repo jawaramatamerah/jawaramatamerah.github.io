@@ -35,6 +35,7 @@
   .b-pulang { background: var(--oranye); }
   .b-utama { background: var(--merah); }
   .b-dua { background: #24304f; font-size: 18px; padding: 14px; }
+  .b-wa { display: block; text-align: center; text-decoration: none; background: #1fa855; color: #fff; font-weight: 800; font-size: 19px; padding: 15px; border-radius: 14px; margin-top: 14px; }
   .b-teks { background: none; color: var(--redup); font-size: 16px; font-weight: 600; text-decoration: underline; padding: 10px; }
   .galat { background: rgba(229,51,59,.15); color: #fecaca; border: 1px solid rgba(229,51,59,.5); padding: 12px; border-radius: 12px; margin-top: 12px; font-weight: 600; }
   .info { background: rgba(79,124,255,.12); color: #c7d4ff; padding: 12px; border-radius: 12px; margin-top: 12px; }
@@ -171,6 +172,7 @@
       <div class="besar" id="suksesJudul"></div>
       <div class="jam" id="suksesJam"></div>
       <div id="suksesInfo" class="redup"></div>
+      <a class="b-wa" id="btnWa" href="#" target="_blank" rel="noopener">📲 Kirim laporan ke grup WA</a>
       <button class="b-dua" id="btnSelesai">Kembali</button>
     </div>
   </section>
@@ -594,10 +596,31 @@ function tampilSukses(d) {
   }
   if (d.luar) info.push('Ditandai di luar lokasi.');
   $('suksesInfo').textContent = info.join(' ');
+  $('btnWa').href = 'https://wa.me/?text=' + encodeURIComponent(teksWa(d, masuk));
   absen = null;
   ke('layarSukses');
 }
 $('btnSelesai').onclick = muatStatus;
+
+// Teks laporan untuk grup WhatsApp. Driver memilih grup sendiri; foto bisa dilampirkan manual.
+function teksWa(d, masuk) {
+  const a = ST.absen || {}, ang = n => Number(n).toLocaleString('id-ID');
+  const shift = masuk ? d.shift : a.shift, plat = masuk ? d.plat : a.plat;
+  const jamShift = shift === 'Siang' ? ST.jam_siang + '–' + ST.jam_malam : ST.jam_malam + '–' + ST.jam_siang;
+  const t = [masuk ? '✅ *ABSEN MASUK*' : '🏁 *ABSEN PULANG*',
+    '👤 ' + (ST.nama || '') + (ST.client ? ' (' + ST.client + ')' : ''),
+    '📅 ' + fTgl(masuk ? d.masuk : d.pulang) + ' · ' + fJam(masuk ? d.masuk : d.pulang) + ' WIB',
+    (shift === 'Malam' ? '🌙' : '☀️') + ' Shift ' + (shift || '-') + ' (' + jamShift + ')' + (masuk && d.dobel ? ' · SHIFT DOBEL' : ''),
+    '🚗 ' + (plat || '-')];
+  const km = Number($('km').value);
+  if (masuk) t.push('🔢 KM ' + ang(km));
+  else t.push('🔢 KM ' + (a.km_masuk != null ? ang(a.km_masuk) : '-') + ' → ' + ang(km) + ' (' + ang(d.km) + ' km)', '⏱️ Lama kerja ' + String(d.jam).replace('.', ',') + ' jam');
+  if (masuk && d.telat > 0) t.push('⏰ Telat ' + d.telat + ' menit');
+  if (!masuk && d.lembur_menit > 0) t.push('⏳ Lembur ' + d.lembur_menit + ' menit: ' + $('lemburTugas').value.trim() + ' (menunggu persetujuan)');
+  const lok = ST.lokasi ? ST.lokasi.nama : '';
+  t.push(d.luar ? '⚠️ Di luar lokasi ' + (d.jarak != null ? ang(d.jarak) + ' m dari ' : '') + lok + ($('alasan').value.trim() ? ': ' + $('alasan').value.trim() : '') : '📍 ' + (lok || 'Lokasi') + ' (dalam radius)');
+  return t.join('\n');
+}
 
 if ('serviceWorker' in navigator && location.protocol === 'https:') {
   window.addEventListener('load', () => { navigator.serviceWorker.register('../sw.js', { scope: '../' }).catch(() => {}); });
