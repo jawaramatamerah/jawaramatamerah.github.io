@@ -4550,7 +4550,9 @@ const abLokal = ts => ts ? new Date(new Date(ts).getTime() + 7 * 36e5).toISOStri
 const abIso = v => v ? v + ':00+07:00' : null;
 const abDurasi = r => r.masuk && r.pulang ? Math.max(0, (new Date(r.pulang) - new Date(r.masuk)) / 36e5) : 0;
 const abLok = id => AB.lok.find(l => l.id === id);
-const abLembur = r => { const l = abLok(r.lokasi_id), batas = l ? Number(l.jam_kerja) || 8 : 8; return Math.max(0, abDurasi(r) - batas); };
+const abLembur = r => r.lembur_status === 'Disetujui' ? (Number(r.lembur_menit_setuju) || 0) / 60 : 0; // jam lembur yang sudah disetujui
+const abLemburBadge = r => !r.lembur_status ? '' : badge('Lembur ' + abJamTxt((r.lembur_status === 'Disetujui' ? r.lembur_menit_setuju : r.lembur_menit) / 60) + ' ' + r.lembur_status.toLowerCase(), r.lembur_status === 'Disetujui' ? 'bg-cyan-500/15 text-cyan-300' : r.lembur_status === 'Ditolak' ? 'bg-red-600/20 text-red-300' : 'bg-amber-500/20 text-amber-300');
+const abKm = r => r.km_masuk != null && r.km_pulang != null ? Math.max(0, Number(r.km_pulang) - Number(r.km_masuk)) : null;
 const abAngka = n => (Math.round(n * 100) / 100).toFixed(2).replace('.', ',');
 const abJamTxt = n => { const m = Math.round(n * 60); return Math.floor(m / 60) + 'j ' + String(m % 60).padStart(2, '0') + 'm'; };
 const abNamaDrv = id => ((DB.drivers || []).find(d => d.id === id) || {}).name || '';
@@ -4572,7 +4574,11 @@ async function abMuatDasar() {
 async function abMuatRows() {
   if (AB.v === 'harian') AB.rows = await abAll('absensi', q => q.eq('tanggal', AB.tgl));
   else if (AB.v === 'rekap') AB.rows = await abAll('absensi', q => q.gte('tanggal', AB.bln + '-01').lte('tanggal', abAkhirBulan(AB.bln)));
+  else if (AB.v === 'lembur') AB.rows = await abAll('absensi', q => q.not('lembur_status', 'is', null).gte('tanggal', AB.bln + '-01').lte('tanggal', abAkhirBulan(AB.bln)));
   else AB.rows = [];
+}
+async function abMuatMenunggu() { // jumlah lembur menunggu (semua bulan) untuk angka di tab
+  try { const r = await abSb().from('absensi').select('id', { count: 'exact', head: true }).eq('lembur_status', 'Menunggu'); AB.nMenunggu = r.count || 0; } catch (e) { AB.nMenunggu = 0; }
 }
 async function renderAbsensi(muatUlang) {
   if (!AB.tgl) AB.tgl = today();
@@ -4580,13 +4586,13 @@ async function renderAbsensi(muatUlang) {
   $('count').textContent = '';
   if (muatUlang !== false) {
     $('view').innerHTML = '<p class="p-8 text-slate-400">Memuat data absensi...</p>';
-    try { await abMuatDasar(); await abMuatRows(); }
+    try { await Promise.all([abMuatDasar(), abMuatMenunggu()]); await abMuatRows(); }
     catch (e) { if (cur === 'absensi') $('view').innerHTML = `<p class="p-8 text-red-300">${esc(e.message || e)}</p>`; return; }
   }
   if (cur !== 'absensi') return;
   const tab = (k, l) => `<button type="button" data-abv="${k}" class="px-3.5 py-2 rounded-lg text-sm font-semibold ${AB.v === k ? 'bg-red-600 text-white' : 'border border-[#2b3150] text-slate-300 hover:bg-[#1b2033]'}">${l}</button>`;
-  const body = AB.v === 'harian' ? abHarianHtml() : AB.v === 'rekap' ? abRekapHtml() : AB.v === 'akun' ? abAkunHtml() : abLokasiHtml();
-  $('view').innerHTML = `<div class="p-4 sm:p-6 space-y-4"><div class="flex flex-wrap gap-2">${tab('harian', 'Harian')}${tab('rekap', 'Rekap Bulanan')}${tab('akun', 'Akun Driver')}${tab('lokasi', 'Lokasi Absen')}</div>${body}</div>`;
+  const body = AB.v === 'harian' ? abHarianHtml() : AB.v === 'rekap' ? abRekapHtml() : AB.v === 'lembur' ? abLemburHtml() : AB.v === 'akun' ? abAkunHtml() : abLokasiHtml();
+  $('view').innerHTML = `<div class="p-4 sm:p-6 space-y-4"><div class="flex flex-wrap gap-2">${tab('harian', 'Harian')}${tab('lembur', 'Persetujuan Lembur' + (AB.nMenunggu ? ` <span class="ml-1 px-1.5 rounded-full bg-amber-400 text-black text-xs">${AB.nMenunggu}</span>` : ''))}${tab('rekap', 'Rekap Bulanan')}${tab('akun', 'Akun Driver')}${tab('lokasi', 'Lokasi Absen')}</div>${body}</div>`;
   abPasang();
 }
 const abClients = () => [...new Set((DB.clients || []).map(c => c.nama).concat(AB.rows.map(r => r.client), AB.lok.map(l => l.client)).filter(Boolean))].sort();
@@ -4594,21 +4600,22 @@ const abClientSel = (name, v, kosong) => `<select name="${name}" class="${AB_CLS
 const abCocok = r => (!AB.client || r.client === AB.client) && (!AB.q || String(r.driver || r.name || '').toLowerCase().includes(AB.q.toLowerCase()));
 
 function abHarianHtml() {
-  const rows = AB.rows.filter(abCocok).filter(r => !AB.st || (AB.st === 'Belum pulang' ? r.status === 'Hadir' && r.masuk && !r.pulang : AB.st === 'Telat' ? r.telat_menit > 0 : AB.st === 'Luar lokasi' ? r.masuk_luar || r.pulang_luar : r.status === AB.st))
+  const rows = AB.rows.filter(abCocok).filter(r => !AB.st || (AB.st === 'Belum pulang' ? r.status === 'Hadir' && r.masuk && !r.pulang : AB.st === 'Telat' ? r.telat_menit > 0 : AB.st === 'Luar lokasi' ? r.masuk_luar || r.pulang_luar : AB.st === 'Beda penugasan' ? r.beda_rencana : r.status === AB.st))
     .sort((a, b) => String(a.driver).localeCompare(String(b.driver)));
   const sudah = new Set(AB.rows.map(r => r.driver_id));
   const belum = AB.akun.filter(a => a.aktif && !sudah.has(a.driver_id)).map(a => (DB.drivers || []).find(d => d.id === a.driver_id) || { id: a.driver_id, name: a.driver_id, client: '' }).filter(abCocok);
   const foto = p => p ? `<button type="button" data-abfoto="${esc(p)}" class="text-sky-400 underline">foto</button>` : '';
-  const sel = ['', 'Hadir', 'Belum pulang', 'Telat', 'Luar lokasi', 'Izin', 'Sakit', 'Cuti', 'Alpa'].map(s => `<option value="${s}" ${s === AB.st ? 'selected' : ''}>${s || 'Semua status'}</option>`).join('');
+  const sel = ['', 'Hadir', 'Belum pulang', 'Telat', 'Luar lokasi', 'Beda penugasan', 'Izin', 'Sakit', 'Cuti', 'Alpa'].map(s => `<option value="${s}" ${s === AB.st ? 'selected' : ''}>${s || 'Semua status'}</option>`).join('');
   const tr = rows.map(r => {
     const luar = (j, alasan, jarak) => j ? `<div class="text-[11px] text-amber-300">Di luar lokasi ${jarak != null ? jarak + ' m' : ''}${alasan ? ': ' + esc(alasan) : ''}</div>` : '';
     return `<tr class="border-t border-[#20253a] align-top">
       <td class="px-3 py-2"><b>${esc(r.driver)}</b><div class="text-[11px] text-slate-400">${esc(r.client || '')}${r.lokasi_id && abLok(r.lokasi_id) ? ' - ' + esc(abLok(r.lokasi_id).nama) : ''}</div></td>
-      <td class="px-3 py-2">${esc(r.shift || '-')}</td>
+      <td class="px-3 py-2 whitespace-nowrap"><b>${esc(r.plat || '-')}</b><div class="text-[11px] text-slate-400">${esc(r.shift || '-')}</div>${r.beda_rencana ? `<div class="text-[11px] text-amber-300" title="Penugasan dari Papan / Rekap Harian">tugas: ${esc([r.plat_rencana, r.shift_rencana].filter(Boolean).join(' ') || '-')}</div>` : ''}</td>
+      <td class="px-3 py-2 whitespace-nowrap text-xs">${r.km_masuk != null ? Number(r.km_masuk).toLocaleString('id-ID') : '-'} → ${r.km_pulang != null ? Number(r.km_pulang).toLocaleString('id-ID') : '-'}${abKm(r) != null ? `<div class="text-slate-300 font-semibold">${abKm(r).toLocaleString('id-ID')} km</div>` : ''}<div class="space-x-2">${r.masuk_foto_km ? `<button type="button" data-abfoto="${esc(r.masuk_foto_km)}" class="text-sky-400 underline">km masuk</button>` : ''}${r.pulang_foto_km ? `<button type="button" data-abfoto="${esc(r.pulang_foto_km)}" class="text-sky-400 underline">km pulang</button>` : ''}</div>${r.km_mundur ? '<div class="text-amber-300">KM lebih kecil dari catatan terakhir unit ini</div>' : ''}</td>
       <td class="px-3 py-2">${abStatusBadge(r)}${r.manual ? ' ' + badge('Koreksi', 'bg-violet-500/15 text-violet-300') : ''}</td>
       <td class="px-3 py-2 whitespace-nowrap">${r.masuk ? abTglJam(r.masuk) : '-'} ${r.telat_menit > 0 ? badge('telat ' + r.telat_menit + ' mnt', 'bg-red-600/20 text-red-300') : ''}<div class="text-[11px] space-x-2">${foto(r.masuk_foto)}${abMaps(r.masuk_lat, r.masuk_lng)}</div>${luar(r.masuk_luar, r.masuk_alasan, r.masuk_jarak)}</td>
       <td class="px-3 py-2 whitespace-nowrap">${r.pulang ? abTglJam(r.pulang) : '-'}<div class="text-[11px] space-x-2">${foto(r.pulang_foto)}${abMaps(r.pulang_lat, r.pulang_lng)}</div>${luar(r.pulang_luar, r.pulang_alasan, r.pulang_jarak)}</td>
-      <td class="px-3 py-2 whitespace-nowrap">${r.pulang ? abJamTxt(abDurasi(r)) : '-'}${abLembur(r) > 0 ? `<div class="text-[11px] text-cyan-300">lembur ${abJamTxt(abLembur(r))}</div>` : ''}</td>
+      <td class="px-3 py-2 whitespace-nowrap">${r.pulang ? abJamTxt(abDurasi(r)) : '-'}${r.lembur_status ? `<div class="mt-1">${abLemburBadge(r)}</div>` : ''}</td>
       <td class="px-3 py-2 text-xs text-slate-300 max-w-[220px]">${esc(r.catatan || '')}</td>
       <td class="px-3 py-2 whitespace-nowrap"><button type="button" data-abedit="${esc(r.id)}" class="text-amber-300 underline text-xs">Koreksi</button>${CANDEL() ? ` <button type="button" data-abdel="${esc(r.id)}" class="text-red-300 underline text-xs ml-2">Hapus</button>` : ''}</td></tr>`;
   }).join('');
@@ -4621,19 +4628,21 @@ function abHarianHtml() {
       <button type="button" id="abCsvHarian" class="h-10 px-4 rounded-lg border border-[#2b3150] text-slate-200 hover:bg-[#1b2033] text-sm">Unduh CSV</button>
       <button type="button" id="abMuat" class="h-10 px-4 rounded-lg border border-[#2b3150] text-slate-200 hover:bg-[#1b2033] text-sm">Muat ulang</button></div>
     <p class="text-sm text-slate-300">${fd(AB.tgl)}: <b>${rows.length}</b> catatan, <b class="${belum.length ? 'text-amber-300' : ''}">${belum.length}</b> driver ber-akun belum absen.</p>
-    <div class="overflow-x-auto rounded-xl border border-[#20253a]"><table class="w-full text-sm"><thead class="bg-[#141829] text-left text-xs text-slate-400"><tr><th class="px-3 py-2">Driver</th><th class="px-3 py-2">Shift</th><th class="px-3 py-2">Status</th><th class="px-3 py-2">Masuk</th><th class="px-3 py-2">Pulang</th><th class="px-3 py-2">Jam kerja</th><th class="px-3 py-2">Catatan admin</th><th class="px-3 py-2"></th></tr></thead>
-    <tbody>${tr || '<tr><td colspan="8" class="px-3 py-8 text-center text-slate-400">Belum ada absen di tanggal ini.</td></tr>'}</tbody></table></div>
+    <div class="overflow-x-auto rounded-xl border border-[#20253a]"><table class="w-full text-sm"><thead class="bg-[#141829] text-left text-xs text-slate-400"><tr><th class="px-3 py-2">Driver</th><th class="px-3 py-2">Plat / Shift</th><th class="px-3 py-2">KM</th><th class="px-3 py-2">Status</th><th class="px-3 py-2">Masuk</th><th class="px-3 py-2">Pulang</th><th class="px-3 py-2">Jam kerja</th><th class="px-3 py-2">Catatan admin</th><th class="px-3 py-2"></th></tr></thead>
+    <tbody>${tr || '<tr><td colspan="9" class="px-3 py-8 text-center text-slate-400">Belum ada absen di tanggal ini.</td></tr>'}</tbody></table></div>
     ${belum.length ? `<div class="rounded-xl border border-amber-500/30 bg-amber-500/5 p-4"><p class="font-semibold text-amber-300 mb-2">Belum absen (${belum.length})</p><div class="flex flex-wrap gap-2">${belum.map(d => `<button type="button" data-abisi="${esc(d.id)}" title="Isi manual (izin, sakit, cuti, alpa, atau lupa absen)" class="px-2.5 py-1 rounded-lg bg-[#141829] border border-[#2b3150] text-xs hover:bg-[#1b2033]">${esc(d.name)}${d.client ? ' <span class="text-slate-400">' + esc(d.client) + '</span>' : ''}</button>`).join('')}</div><p class="text-[11px] text-slate-400 mt-2">Klik nama untuk mengisi Izin, Sakit, Cuti, Alpa, atau absen yang terlupa.</p></div>` : ''}`;
 }
 
 function abRekapData() {
   const by = {};
   AB.rows.filter(abCocok).forEach(r => {
-    const o = by[r.driver_id] = by[r.driver_id] || { driver_id: r.driver_id, driver: r.driver, client: r.client, hadir: 0, telat: 0, telatMnt: 0, izin: 0, sakit: 0, cuti: 0, alpa: 0, belumPulang: 0, jam: 0, lembur: 0, luar: 0, manual: 0 };
+    const o = by[r.driver_id] = by[r.driver_id] || { driver_id: r.driver_id, driver: r.driver, client: r.client, hadir: 0, telat: 0, telatMnt: 0, izin: 0, sakit: 0, cuti: 0, alpa: 0, belumPulang: 0, jam: 0, lembur: 0, lemburTunggu: 0, km: 0, beda: 0, luar: 0, manual: 0 };
     if (r.status === 'Hadir') { if (r.masuk) o.hadir++; if (r.masuk && !r.pulang) o.belumPulang++; }
     else o[r.status.toLowerCase()]++;
     if (r.telat_menit > 0) { o.telat++; o.telatMnt += r.telat_menit; }
-    o.jam += abDurasi(r); o.lembur += abLembur(r);
+    o.jam += abDurasi(r); o.lembur += abLembur(r); o.km += abKm(r) || 0;
+    if (r.lembur_status === 'Menunggu') o.lemburTunggu += (Number(r.lembur_menit) || 0) / 60;
+    if (r.beda_rencana) o.beda++;
     if (r.masuk_luar || r.pulang_luar) o.luar++;
     if (r.manual) o.manual++;
   });
@@ -4645,7 +4654,7 @@ function abRekapHtml() {
     <td class="px-3 py-2 text-center">${n(o.hadir)}</td><td class="px-3 py-2 text-center">${o.telat ? `<span class="text-red-300">${o.telat}x (${o.telatMnt} mnt)</span>` : n(0)}</td>
     <td class="px-3 py-2 text-center">${n(o.izin)}</td><td class="px-3 py-2 text-center">${n(o.sakit)}</td><td class="px-3 py-2 text-center">${n(o.cuti)}</td><td class="px-3 py-2 text-center">${o.alpa ? `<span class="text-red-300">${o.alpa}</span>` : n(0)}</td>
     <td class="px-3 py-2 text-center">${o.belumPulang ? `<span class="text-amber-300">${o.belumPulang}</span>` : n(0)}</td>
-    <td class="px-3 py-2 text-right whitespace-nowrap">${abJamTxt(o.jam)}</td><td class="px-3 py-2 text-right whitespace-nowrap text-cyan-300">${o.lembur ? abJamTxt(o.lembur) : n(0)}</td>
+    <td class="px-3 py-2 text-right whitespace-nowrap">${abJamTxt(o.jam)}</td><td class="px-3 py-2 text-right whitespace-nowrap text-cyan-300">${o.lembur ? abJamTxt(o.lembur) : n(0)}${o.lemburTunggu ? `<div class="text-[11px] text-amber-300">+${abJamTxt(o.lemburTunggu)} menunggu</div>` : ''}</td><td class="px-3 py-2 text-right whitespace-nowrap">${o.km ? o.km.toLocaleString('id-ID') : n(0)}</td><td class="px-3 py-2 text-center">${o.beda ? `<span class="text-amber-300">${o.beda}</span>` : n(0)}</td>
     <td class="px-3 py-2 text-center">${o.luar ? `<span class="text-amber-300">${o.luar}</span>` : n(0)}</td><td class="px-3 py-2 text-center">${n(o.manual)}</td></tr>`).join('');
   return `<div class="flex flex-wrap items-end gap-2">
       <label class="block"><span class="text-xs text-slate-400 block">Bulan</span><input type="month" id="abBln" value="${AB.bln}" class="${AB_CLS}"></label>
@@ -4653,28 +4662,105 @@ function abRekapHtml() {
       <label class="block"><span class="text-xs text-slate-400 block">Cari driver</span><input id="abQ" value="${esc(AB.q)}" placeholder="Nama driver" class="${AB_CLS}"></label>
       <button type="button" id="abCsvRekap" class="h-10 px-4 rounded-lg bg-red-600 hover:bg-red-500 text-white text-sm font-semibold">Unduh rekap (CSV)</button>
       <button type="button" id="abCsvDetail" class="h-10 px-4 rounded-lg border border-[#2b3150] text-slate-200 hover:bg-[#1b2033] text-sm">Unduh detail timesheet (CSV)</button>
-      <button type="button" id="abCsvLembur" class="h-10 px-4 rounded-lg border border-[#2b3150] text-slate-200 hover:bg-[#1b2033] text-sm">Unduh detail lembur (CSV)</button></div>
-    <p class="text-xs text-slate-400">Jam kerja dihitung dari absen masuk sampai pulang. Lembur = jam kerja di atas batas jam kerja lokasi (bawaan 8 jam). Hari yang belum absen pulang tidak dihitung jamnya; koreksi dulu di tab Harian.</p>
-    <div class="overflow-x-auto rounded-xl border border-[#20253a]"><table class="w-full text-sm"><thead class="bg-[#141829] text-xs text-slate-400"><tr><th class="px-3 py-2 text-left">Driver</th><th class="px-3 py-2 text-left">Client</th><th class="px-3 py-2">Hadir</th><th class="px-3 py-2">Telat</th><th class="px-3 py-2">Izin</th><th class="px-3 py-2">Sakit</th><th class="px-3 py-2">Cuti</th><th class="px-3 py-2">Alpa</th><th class="px-3 py-2">Belum pulang</th><th class="px-3 py-2 text-right">Total jam</th><th class="px-3 py-2 text-right">Lembur</th><th class="px-3 py-2">Luar lokasi</th><th class="px-3 py-2">Koreksi</th></tr></thead>
-    <tbody>${tr || '<tr><td colspan="13" class="px-3 py-8 text-center text-slate-400">Belum ada absen di bulan ini.</td></tr>'}</tbody></table></div>`;
+      <button type="button" id="abCsvLembur" class="h-10 px-4 rounded-lg border border-[#2b3150] text-slate-200 hover:bg-[#1b2033] text-sm">Unduh detail lembur (CSV)</button>
+      <button type="button" id="abCsvKm" class="h-10 px-4 rounded-lg border border-[#2b3150] text-slate-200 hover:bg-[#1b2033] text-sm">Unduh rekap KM per unit (CSV)</button></div>
+    <p class="text-xs text-slate-400">Jam kerja dihitung dari absen masuk sampai pulang. Lembur yang dihitung hanya yang sudah disetujui di tab Persetujuan Lembur. Hari yang belum absen pulang tidak dihitung jamnya; koreksi dulu di tab Harian.</p>
+    <div class="overflow-x-auto rounded-xl border border-[#20253a]"><table class="w-full text-sm"><thead class="bg-[#141829] text-xs text-slate-400"><tr><th class="px-3 py-2 text-left">Driver</th><th class="px-3 py-2 text-left">Client</th><th class="px-3 py-2">Hadir</th><th class="px-3 py-2">Telat</th><th class="px-3 py-2">Izin</th><th class="px-3 py-2">Sakit</th><th class="px-3 py-2">Cuti</th><th class="px-3 py-2">Alpa</th><th class="px-3 py-2">Belum pulang</th><th class="px-3 py-2 text-right">Total jam</th><th class="px-3 py-2 text-right">Lembur disetujui</th><th class="px-3 py-2 text-right">KM</th><th class="px-3 py-2">Beda tugas</th><th class="px-3 py-2">Luar lokasi</th><th class="px-3 py-2">Koreksi</th></tr></thead>
+    <tbody>${tr || '<tr><td colspan="15" class="px-3 py-8 text-center text-slate-400">Belum ada absen di bulan ini.</td></tr>'}</tbody></table></div>`;
 }
 function abCsvRekap() {
-  const d = abRekapData(), head = ['Bulan', 'Nama Driver', 'Client', 'Hadir', 'Telat (kali)', 'Telat (menit)', 'Izin', 'Sakit', 'Cuti', 'Alpa', 'Belum Pulang', 'Total Jam', 'Lembur (jam)', 'Di Luar Lokasi', 'Dikoreksi Admin'];
+  const d = abRekapData(), head = ['Bulan', 'Nama Driver', 'Client', 'Hadir', 'Telat (kali)', 'Telat (menit)', 'Izin', 'Sakit', 'Cuti', 'Alpa', 'Belum Pulang', 'Total Jam', 'Lembur Disetujui (jam)', 'Lembur Menunggu (jam)', 'Total KM', 'Beda Penugasan', 'Di Luar Lokasi', 'Dikoreksi Admin'];
   const [y, m] = AB.bln.split('-');
-  abSaveCsv([head, ...d.map(o => [m + '/' + y, o.driver, o.client, o.hadir, o.telat, o.telatMnt, o.izin, o.sakit, o.cuti, o.alpa, o.belumPulang, abAngka(o.jam), abAngka(o.lembur), o.luar, o.manual])], `Rekap Absensi Driver ${AB.bln}${AB.client ? ' ' + AB.client : ''}.csv`);
+  abSaveCsv([head, ...d.map(o => [m + '/' + y, o.driver, o.client, o.hadir, o.telat, o.telatMnt, o.izin, o.sakit, o.cuti, o.alpa, o.belumPulang, abAngka(o.jam), abAngka(o.lembur), abAngka(o.lemburTunggu), o.km, o.beda, o.luar, o.manual])], `Rekap Absensi Driver ${AB.bln}${AB.client ? ' ' + AB.client : ''}.csv`);
 }
 function abCsvDetail(hanyaLembur) {
   const rows = AB.rows.filter(abCocok).filter(r => !hanyaLembur || abLembur(r) > 0)
     .sort((a, b) => String(a.driver).localeCompare(String(b.driver)) || String(a.tanggal).localeCompare(String(b.tanggal)));
-  const head = ['Tanggal', 'Hari', 'Nama Driver', 'Client', 'Shift', 'Status', 'Jam Masuk', 'Jam Pulang', 'Jam Kerja', 'Lembur (jam)', 'Lembur Mulai', 'Telat (menit)', 'Di Luar Lokasi', 'Alasan Luar Lokasi', 'Catatan Admin'];
+  const head = ['Tanggal', 'Hari', 'Nama Driver', 'Client', 'Plat', 'Shift', 'Status', 'Jam Masuk', 'Jam Pulang', 'Jam Kerja', 'Lembur Mulai', 'Lembur Selesai', 'Lembur (jam)', 'Tugas Lembur', 'Status Lembur', 'KM Masuk', 'KM Pulang', 'Jarak (km)', 'Telat (menit)', 'Beda Penugasan', 'Di Luar Lokasi', 'Alasan Luar Lokasi', 'Catatan Admin'];
   const hari = t => ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'][new Date(t + 'T00:00:00Z').getUTCDay()];
   const out = rows.map(r => {
-    const l = abLok(r.lokasi_id), batas = l ? Number(l.jam_kerja) || 8 : 8, lb = abLembur(r);
-    const mulai = lb > 0 ? abJam(new Date(new Date(r.masuk).getTime() + batas * 36e5).toISOString()) : '';
-    return [fd(r.tanggal), hari(r.tanggal), r.driver, r.client, r.shift, r.status, abJam(r.masuk), r.pulang ? (abTglJam(r.pulang).slice(0, 10) !== fd(r.tanggal) ? abTglJam(r.pulang) : abJam(r.pulang)) : '', r.pulang ? abAngka(abDurasi(r)) : '', lb ? abAngka(lb) : '', mulai, r.telat_menit || '', r.masuk_luar || r.pulang_luar ? 'Ya' : '', [r.masuk_alasan, r.pulang_alasan].filter(Boolean).join(' / '), r.catatan];
+    const lb = abLembur(r), mnt = r.lembur_status === 'Disetujui' ? r.lembur_menit_setuju : r.lembur_menit;
+    const lm = r.lembur_mulai ? abJam(r.lembur_mulai) : '', ls = r.lembur_mulai && mnt ? abJam(new Date(new Date(r.lembur_mulai).getTime() + mnt * 6e4).toISOString()) : '';
+    return [fd(r.tanggal), hari(r.tanggal), r.driver, r.client, r.plat, r.shift, r.status, abJam(r.masuk), r.pulang ? (abTglJam(r.pulang).slice(0, 10) !== fd(r.tanggal) ? abTglJam(r.pulang) : abJam(r.pulang)) : '', r.pulang ? abAngka(abDurasi(r)) : '',
+      lm, ls, lb ? abAngka(lb) : '', r.lembur_tugas, r.lembur_status, r.km_masuk, r.km_pulang, abKm(r), r.telat_menit || '', r.beda_rencana ? 'Ya' : '', r.masuk_luar || r.pulang_luar ? 'Ya' : '', [r.masuk_alasan, r.pulang_alasan].filter(Boolean).join(' / '), r.catatan];
   });
   const nm = AB.v === 'harian' ? `Absensi Driver ${AB.tgl}` : `${hanyaLembur ? 'Lembur' : 'Timesheet'} Absensi Driver ${AB.bln}`;
   abSaveCsv([head, ...out], `${nm}${AB.client ? ' ' + AB.client : ''}.csv`);
+}
+
+function abCsvKm() {
+  const by = {};
+  AB.rows.filter(abCocok).filter(r => r.plat).forEach(r => {
+    const o = by[r.plat] = by[r.plat] || { plat: r.plat, client: r.client, hari: 0, km: 0, awal: null, akhir: null, driver: new Set() };
+    o.hari++; o.km += abKm(r) || 0; o.driver.add(r.driver);
+    if (r.km_masuk != null && (o.awal == null || Number(r.km_masuk) < o.awal)) o.awal = Number(r.km_masuk);
+    const ak = r.km_pulang != null ? Number(r.km_pulang) : r.km_masuk != null ? Number(r.km_masuk) : null;
+    if (ak != null && (o.akhir == null || ak > o.akhir)) o.akhir = ak;
+  });
+  const [y, m] = AB.bln.split('-');
+  abSaveCsv([['Bulan', 'Plat', 'Client', 'Hari Dipakai', 'KM Awal', 'KM Akhir', 'Jarak Tercatat (km)', 'Driver'],
+    ...Object.values(by).sort((a, b) => String(a.plat).localeCompare(String(b.plat))).map(o => [m + '/' + y, o.plat, o.client, o.hari, o.awal, o.akhir, o.km, [...o.driver].join(', ')])],
+    `Rekap KM Unit ${AB.bln}${AB.client ? ' ' + AB.client : ''}.csv`);
+}
+
+// ---------- Persetujuan lembur ----------
+function abLemburHtml() {
+  const st = AB.st || 'Menunggu';
+  const rows = AB.rows.filter(abCocok).filter(r => st === 'Semua' || r.lembur_status === st).sort((a, b) => String(a.tanggal).localeCompare(String(b.tanggal)) || String(a.driver).localeCompare(String(b.driver)));
+  const opsi = ['Menunggu', 'Disetujui', 'Ditolak', 'Semua'].map(x => `<option ${x === st ? 'selected' : ''}>${x}</option>`).join('');
+  const tr = rows.map(r => `<tr class="border-t border-[#20253a] align-top">
+    <td class="px-3 py-2">${r.lembur_status === 'Menunggu' ? `<input type="checkbox" data-ablc="${esc(r.id)}" class="w-4 h-4">` : ''}</td>
+    <td class="px-3 py-2 whitespace-nowrap">${fd(r.tanggal)}<div class="text-[11px] text-slate-400">${esc(r.shift || '')}</div></td>
+    <td class="px-3 py-2"><b>${esc(r.driver)}</b><div class="text-[11px] text-slate-400">${esc(r.client || '')} · ${esc(r.plat || '-')}</div></td>
+    <td class="px-3 py-2 whitespace-nowrap text-xs">Masuk ${abJam(r.masuk)} · Pulang ${r.pulang ? abTglJam(r.pulang) : '-'}<div>Kerja ${abJamTxt(abDurasi(r))}</div><div class="space-x-2">${r.pulang_foto ? `<button type="button" data-abfoto="${esc(r.pulang_foto)}" class="text-sky-400 underline">selfie</button>` : ''}${r.pulang_foto_km ? `<button type="button" data-abfoto="${esc(r.pulang_foto_km)}" class="text-sky-400 underline">km</button>` : ''}${abMaps(r.pulang_lat, r.pulang_lng)}</div></td>
+    <td class="px-3 py-2 whitespace-nowrap"><b class="text-cyan-300">${abJamTxt((r.lembur_menit || 0) / 60)}</b><div class="text-[11px] text-slate-400">${r.lembur_mulai ? abJam(r.lembur_mulai) + ' - ' + abJam(r.pulang) : ''}</div></td>
+    <td class="px-3 py-2 text-sm max-w-[260px]">${esc(r.lembur_tugas || '')}</td>
+    <td class="px-3 py-2">${abLemburBadge(r)}${r.lembur_oleh ? `<div class="text-[11px] text-slate-400">${esc(r.lembur_oleh)}${r.lembur_waktu ? ', ' + abTglJam(r.lembur_waktu) : ''}</div>` : ''}${r.lembur_alasan ? `<div class="text-[11px] text-slate-300">${esc(r.lembur_alasan)}</div>` : ''}</td>
+    <td class="px-3 py-2 whitespace-nowrap space-x-3"><button type="button" data-ablset="${esc(r.id)}" class="text-xs underline text-emerald-300">Setujui</button><button type="button" data-abltolak="${esc(r.id)}" class="text-xs underline text-red-300">Tolak</button></td></tr>`).join('');
+  return `<div class="flex flex-wrap items-end gap-2">
+      <label class="block"><span class="text-xs text-slate-400 block">Bulan</span><input type="month" id="abBln" value="${AB.bln}" class="${AB_CLS}"></label>
+      <label class="block"><span class="text-xs text-slate-400 block">Status</span><select id="abSt" class="${AB_CLS}">${opsi}</select></label>
+      <label class="block"><span class="text-xs text-slate-400 block">Client</span><select id="abClient" class="${AB_CLS}"><option value="">Semua client</option>${abClients().map(c => `<option ${c === AB.client ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select></label>
+      <label class="block"><span class="text-xs text-slate-400 block">Cari driver</span><input id="abQ" value="${esc(AB.q)}" placeholder="Nama driver" class="${AB_CLS}"></label>
+      <button type="button" id="abSetujuSemua" class="h-10 px-4 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-semibold">Setujui yang dicentang</button></div>
+    ${AB.nMenunggu ? `<p class="text-sm text-amber-300">${AB.nMenunggu} lembur menunggu persetujuan (semua bulan).</p>` : ''}
+    <p class="text-xs text-slate-400">Lembur dihitung otomatis: kerja lewat jam kerja lokasi (12 jam) dihitung dari jam mulai shift (atau jam masuk bila datang terlambat). Lembur yang disetujui masuk ke data lembur (sumber Absensi) dan Slip Gaji bulan itu diperbarui. Keputusan bisa diubah; data lembur ikut diperbarui.</p>
+    <div class="overflow-x-auto rounded-xl border border-[#20253a]"><table class="w-full text-sm"><thead class="bg-[#141829] text-left text-xs text-slate-400"><tr><th class="px-3 py-2"><input type="checkbox" id="abLcAll" class="w-4 h-4"></th><th class="px-3 py-2">Tanggal</th><th class="px-3 py-2">Driver</th><th class="px-3 py-2">Absen</th><th class="px-3 py-2">Lembur</th><th class="px-3 py-2">Tugas</th><th class="px-3 py-2">Status</th><th class="px-3 py-2"></th></tr></thead>
+    <tbody>${tr || `<tr><td colspan="8" class="px-3 py-8 text-center text-slate-400">Tidak ada lembur berstatus ${esc(st.toLowerCase())} di bulan ini.</td></tr>`}</tbody></table></div>`;
+}
+async function abPutus(id, setuju, menit, alasan) {
+  const r = await abSb().rpc('absen_lembur_putus', { p_id: id, p_setuju: setuju, p_menit: menit == null ? null : menit, p_alasan: alasan || null });
+  if (r.error) throw new Error(/absen_lembur_putus/.test(r.error.message) && /function|schema cache/i.test(r.error.message) ? 'Jalankan SQL tahap 2 (20261207000000_absensi_plat_km_lembur.sql) di Supabase dulu.' : r.error.message);
+  return r.data;
+}
+const abInfoSlip = d => d && d.status === 'Disetujui' && !d.slip ? ' Slip gaji belum diperbarui (akun ini tidak punya akses Timesheet/Slip); minta admin slip menerapkan lembur.' : '';
+function abLemburForm(id, setuju) {
+  const r = AB.rows.find(x => x.id === id); if (!r) return;
+  const cls = 'w-full mt-1 ' + AB_CLS, maks = Number(r.lembur_menit) || 0;
+  const html = `<p class="text-sm text-slate-300 mb-3"><b>${esc(r.driver)}</b> · ${fd(r.tanggal)} · ${esc(r.plat || '')}<br>Diajukan: <b>${abJamTxt(maks / 60)}</b> (${maks} menit)${r.lembur_mulai ? ', ' + abJam(r.lembur_mulai) + ' - ' + abJam(r.pulang) : ''}<br>Tugas: ${esc(r.lembur_tugas || '-')}</p>
+    ${setuju ? `<label class="block"><span class="text-xs text-slate-400">Menit lembur yang disetujui (maks. ${maks})</span><input type="number" name="menit" min="1" max="${maks}" value="${r.lembur_status === 'Disetujui' && r.lembur_menit_setuju ? r.lembur_menit_setuju : maks}" class="${cls}"></label>` : ''}
+    <label class="block mt-3"><span class="text-xs text-slate-400">${setuju ? 'Alasan (wajib bila menit dikurangi)' : 'Alasan penolakan *'}</span><textarea name="alasan" ${setuju ? '' : 'required'} rows="2" class="${cls}" placeholder="${setuju ? 'Contoh: sesuai SPK, maks. 1 jam' : 'Contoh: tidak ada perintah lembur'}"></textarea></label>
+    <p class="text-[11px] text-slate-400 mt-2">Driver bisa melihat status dan alasan ini di HP-nya.</p>`;
+  openModal(setuju ? 'Setujui lembur' : 'Tolak lembur', html, async o => {
+    const menit = setuju ? parseInt(o.menit, 10) : null;
+    if (setuju && !(menit >= 1 && menit <= maks)) throw new Error('Menit lembur harus antara 1 dan ' + maks + '.');
+    if (setuju && menit < maks && !String(o.alasan || '').trim()) throw new Error('Tulis alasan memotong jam lembur.');
+    const d = await abPutus(id, setuju, menit, String(o.alasan || '').trim());
+    closeM(); toast((setuju ? 'Lembur disetujui.' : 'Lembur ditolak.') + abInfoSlip(d), !!abInfoSlip(d)); renderAbsensi();
+  });
+  $('ms').textContent = setuju ? 'Setujui' : 'Tolak';
+}
+async function abSetujuSemua() {
+  const ids = [...$('view').querySelectorAll('[data-ablc]:checked')].map(x => x.dataset.ablc);
+  if (!ids.length) return toast('Centang dulu lembur yang mau disetujui.', true);
+  if (!confirm(`Setujui ${ids.length} lembur sesuai jam yang diajukan?`)) return;
+  let ok = 0, slipGagal = 0; const gagal = [];
+  for (const id of ids) {
+    try { const d = await abPutus(id, true, null, null); ok++; if (abInfoSlip(d)) slipGagal++; }
+    catch (e) { const r = AB.rows.find(x => x.id === id); gagal.push((r ? r.driver + ' ' + fd(r.tanggal) : id) + ': ' + (e.message || e)); }
+  }
+  toast(`${ok} lembur disetujui.` + (gagal.length ? ' Gagal: ' + gagal.join('; ') : '') + (slipGagal ? ' Slip gaji belum diperbarui; minta admin slip menerapkan lembur.' : ''), gagal.length > 0 || slipGagal > 0);
+  renderAbsensi();
 }
 
 function abAkunHtml() {
@@ -4718,7 +4804,7 @@ function abLokasiHtml() {
 
 function abPasang() {
   const v = $('view'), on = (sel, ev, fn) => { const el = v.querySelector(sel); if (el) el[ev] = fn; };
-  v.querySelectorAll('[data-abv]').forEach(b => b.onclick = () => { AB.v = b.dataset.abv; AB.st = ''; renderAbsensi(); });
+  v.querySelectorAll('[data-abv]').forEach(b => b.onclick = () => { AB.v = b.dataset.abv; AB.st = AB.v === 'lembur' ? 'Menunggu' : ''; renderAbsensi(); });
   on('#abTgl', 'onchange', e => { if (e.target.value) { AB.tgl = e.target.value; renderAbsensi(); } });
   on('#abBln', 'onchange', e => { if (e.target.value) { AB.bln = e.target.value; renderAbsensi(); } });
   on('#abClient', 'onchange', e => { AB.client = e.target.value; renderAbsensi(false); });
@@ -4730,6 +4816,11 @@ function abPasang() {
   on('#abCsvRekap', 'onclick', abCsvRekap);
   on('#abCsvDetail', 'onclick', () => abCsvDetail(false));
   on('#abCsvLembur', 'onclick', () => abCsvDetail(true));
+  on('#abCsvKm', 'onclick', abCsvKm);
+  on('#abSetujuSemua', 'onclick', abSetujuSemua);
+  on('#abLcAll', 'onchange', e => v.querySelectorAll('[data-ablc]').forEach(x => { x.checked = e.target.checked; }));
+  v.querySelectorAll('[data-ablset]').forEach(b => b.onclick = () => abLemburForm(b.dataset.ablset, true));
+  v.querySelectorAll('[data-abltolak]').forEach(b => b.onclick = () => abLemburForm(b.dataset.abltolak, false));
   on('#abLokBaru', 'onclick', () => abLokForm(null));
   on('#abSalinLink', 'onclick', e => { try { navigator.clipboard.writeText(e.target.dataset.link); toast('Link disalin.'); } catch (x) { toast('Salin manual link di atas.', true); } });
   v.querySelectorAll('[data-abisi]').forEach(b => b.onclick = () => abForm(null, b.dataset.abisi));
@@ -4765,17 +4856,21 @@ function abForm(r, driverId) {
     <label class="block"><span class="text-xs text-slate-400">Status *</span><select name="status" class="${cls}">${opt(['Hadir', 'Izin', 'Sakit', 'Cuti', 'Alpa'], r ? r.status : 'Hadir')}</select></label>
     <label class="block"><span class="text-xs text-slate-400">Shift</span><select name="shift" class="${cls}"><option value="">-</option>${opt(['Siang', 'Malam'], r ? r.shift : '')}</select></label>
     <label class="block"><span class="text-xs text-slate-400">Telat (menit)</span><input type="number" min="0" name="telat_menit" value="${r ? r.telat_menit || 0 : 0}" class="${cls}"></label>
+    <label class="block"><span class="text-xs text-slate-400">Plat</span><input name="plat" list="abPlatList" value="${esc(r ? r.plat || '' : '')}" placeholder="BG 1234 XX" class="${cls}"><datalist id="abPlatList">${[...new Set((DB.units || []).map(u => u.plat).filter(Boolean))].sort().map(x => `<option value="${esc(x)}">`).join('')}</datalist></label>
+    <label class="block"><span class="text-xs text-slate-400">KM masuk / KM pulang</span><div class="flex gap-2"><input type="number" min="0" name="km_masuk" value="${r && r.km_masuk != null ? r.km_masuk : ''}" placeholder="masuk" class="${cls}"><input type="number" min="0" name="km_pulang" value="${r && r.km_pulang != null ? r.km_pulang : ''}" placeholder="pulang" class="${cls}"></div></label>
     <label class="block"><span class="text-xs text-slate-400">Jam masuk (WIB)</span><input type="datetime-local" name="masuk" value="${r ? abLokal(r.masuk) : ''}" class="${cls}"></label>
     <label class="block"><span class="text-xs text-slate-400">Jam pulang (WIB)</span><input type="datetime-local" name="pulang" value="${r ? abLokal(r.pulang) : ''}" class="${cls}"></label>
     <label class="block sm:col-span-2"><span class="text-xs text-slate-400">Alasan ${baru ? 'pengisian' : 'koreksi'} * (tercatat di log)</span><textarea name="catatan" required rows="2" placeholder="Contoh: HP driver rusak, absen lewat telepon ke korlap" class="${cls}"></textarea>${r && r.catatan ? `<span class="text-[11px] text-slate-400">Catatan sebelumnya: ${esc(r.catatan)}</span>` : ''}</label></div>
-    <p class="text-[11px] text-slate-400 mt-2">Untuk Izin, Sakit, Cuti, atau Alpa, jam masuk dan pulang boleh dikosongkan. Data ini ditandai "Koreksi" di laporan.</p>`;
+    <p class="text-[11px] text-slate-400 mt-2">Untuk Izin, Sakit, Cuti, atau Alpa, jam masuk dan pulang boleh dikosongkan. Data ini ditandai "Koreksi" di laporan. Lembur tidak diubah di sini; pakai tab Persetujuan Lembur.</p>`;
   openModal(baru ? 'Isi absen manual' : 'Koreksi absen', html, async o => {
     const d = (DB.drivers || []).find(x => x.id === o.driver_id);
     if (!d && baru) throw new Error('Driver belum dipilih.');
     const masuk = abIso(o.masuk), pulang = abIso(o.pulang);
     if (masuk && pulang && new Date(pulang) <= new Date(masuk)) throw new Error('Jam pulang harus setelah jam masuk.');
     if (o.status === 'Hadir' && !masuk) throw new Error('Status Hadir butuh jam masuk.');
-    const data = { status: o.status, shift: o.shift || null, telat_menit: Math.max(0, parseInt(o.telat_menit, 10) || 0), masuk, pulang, catatan: o.catatan.trim() };
+    const kmM = o.km_masuk === '' ? null : Number(o.km_masuk), kmP = o.km_pulang === '' ? null : Number(o.km_pulang);
+    if (kmM != null && kmP != null && kmP < kmM) throw new Error('KM pulang tidak boleh lebih kecil dari KM masuk.');
+    const data = { status: o.status, shift: o.shift || null, telat_menit: Math.max(0, parseInt(o.telat_menit, 10) || 0), masuk, pulang, catatan: o.catatan.trim(), plat: String(o.plat || '').trim().toUpperCase() || null, km_masuk: kmM, km_pulang: kmP };
     if (o.status !== 'Hadir') { data.telat_menit = 0; }
     if (baru) {
       if (AB.rows.some(x => x.driver_id === o.driver_id && x.tanggal === o.tanggal)) throw new Error('Driver ini sudah punya catatan di tanggal itu. Pakai Koreksi.');
@@ -4853,16 +4948,16 @@ function abLokForm(l) {
     <label class="block sm:col-span-2"><span class="text-xs text-slate-400">Koordinat (lintang, bujur) *</span><input name="koor" required value="${l ? l.lat + ', ' + l.lng : ''}" placeholder="-2.4960, 103.6980" class="${cls}"></label>
     <label class="block"><span class="text-xs text-slate-400">Radius (meter) *</span><input type="number" name="radius_m" min="50" max="5000" required value="${l ? l.radius_m : 300}" class="${cls}"></label>
     <label class="block"><span class="text-xs text-slate-400">Status</span><select name="aktif" class="${cls}"><option value="1">Aktif</option><option value="0" ${l && !l.aktif ? 'selected' : ''}>Nonaktif</option></select></label>
-    <label class="block"><span class="text-xs text-slate-400">Jam masuk shift siang</span><input type="time" name="jam_siang" value="${l ? jam(l.jam_siang) : '07:00'}" class="${cls}"></label>
-    <label class="block"><span class="text-xs text-slate-400">Jam masuk shift malam</span><input type="time" name="jam_malam" value="${l ? jam(l.jam_malam) : '19:00'}" class="${cls}"></label>
+    <label class="block"><span class="text-xs text-slate-400">Jam masuk shift siang</span><input type="time" name="jam_siang" value="${l ? jam(l.jam_siang) : '06:00'}" class="${cls}"></label>
+    <label class="block"><span class="text-xs text-slate-400">Jam masuk shift malam</span><input type="time" name="jam_malam" value="${l ? jam(l.jam_malam) : '18:00'}" class="${cls}"></label>
     <label class="block"><span class="text-xs text-slate-400">Toleransi telat (menit)</span><input type="number" name="toleransi_menit" min="0" max="240" value="${l ? l.toleransi_menit : 15}" class="${cls}"></label>
-    <label class="block"><span class="text-xs text-slate-400">Jam kerja normal (di atasnya lembur)</span><input type="number" name="jam_kerja" min="1" max="24" step="0.5" value="${l ? Number(l.jam_kerja) : 8}" class="${cls}"></label></div>`;
+    <label class="block"><span class="text-xs text-slate-400">Jam kerja normal (di atasnya lembur)</span><input type="number" name="jam_kerja" min="1" max="24" step="0.5" value="${l ? Number(l.jam_kerja) : 12}" class="${cls}"></label></div>`;
   openModal(l ? 'Ubah lokasi absen' : 'Tambah lokasi absen', html, async o => {
     const m = String(o.koor).match(/(-?\d+(?:\.\d+)?)\s*[,;\s]\s*(-?\d+(?:\.\d+)?)/);
     if (!m) throw new Error('Koordinat tidak terbaca. Contoh: -2.4960, 103.6980');
     const lat = Number(m[1]), lng = Number(m[2]);
     if (Math.abs(lat) > 90 || Math.abs(lng) > 180) throw new Error('Koordinat di luar jangkauan. Pastikan urutannya lintang dulu, lalu bujur.');
-    const data = { client: o.client, nama: o.nama.trim(), lat, lng, radius_m: parseInt(o.radius_m, 10) || 300, aktif: o.aktif === '1', jam_siang: o.jam_siang || '07:00', jam_malam: o.jam_malam || '19:00', toleransi_menit: parseInt(o.toleransi_menit, 10) || 0, jam_kerja: Number(o.jam_kerja) || 8 };
+    const data = { client: o.client, nama: o.nama.trim(), lat, lng, radius_m: parseInt(o.radius_m, 10) || 300, aktif: o.aktif === '1', jam_siang: o.jam_siang || '06:00', jam_malam: o.jam_malam || '18:00', toleransi_menit: parseInt(o.toleransi_menit, 10) || 0, jam_kerja: Number(o.jam_kerja) || 12 };
     if (l) abMust(await abSb().from('lokasi_absen').update(data).eq('id', l.id)); else abMust(await abSb().from('lokasi_absen').insert(data));
     closeM(); toast('Lokasi disimpan.'); renderAbsensi();
   });

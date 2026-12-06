@@ -43,7 +43,15 @@
   .sukses .ikon { font-size: 64px; line-height: 1; }
   .sukses .besar { font-size: 26px; font-weight: 800; margin-top: 8px; }
   video, #foto { width: 100%; border-radius: 14px; background: #000; display: block; transform: scaleX(-1); max-height: 60vh; object-fit: cover; }
-  #foto { transform: none; }
+  .foto-img { width: 100%; border-radius: 14px; display: block; max-height: 60vh; object-fit: cover; }
+  .video-km { transform: none; }
+  select { width: 100%; font: inherit; font-size: 20px; padding: 14px; border-radius: 12px; border: 2px solid var(--garis); background: #0d1530; color: var(--teks); }
+  .pilih2 { display: flex; gap: 10px; }
+  .pilih2 button { margin-top: 0; background: #24304f; font-size: 20px; padding: 16px; }
+  .pilih2 button.aktif { background: #2563eb; outline: 3px solid #93c5fd; }
+  .langkah { border-top: 1px solid var(--garis); margin-top: 16px; padding-top: 6px; }
+  .langkah > label:first-child { font-size: 19px; }
+  .ok-tanda { color: #86efac; }
   table { width: 100%; border-collapse: collapse; font-size: 15px; }
   td { padding: 8px 4px; border-top: 1px solid var(--garis); }
   td:last-child { text-align: right; }
@@ -97,7 +105,23 @@
   <section id="layarAbsen" class="sembunyi">
     <div class="kartu">
       <div class="nama" id="judulAbsen"></div>
-      <div id="langkahGps">
+
+      <div id="langkahUnit">
+        <div id="unitMasuk">
+          <label for="plat">1. Plat kendaraan</label>
+          <select id="plat"></select>
+          <label>2. Shift</label>
+          <div class="pilih2"><button type="button" data-shift="Siang">☀️ Siang</button><button type="button" data-shift="Malam">🌙 Malam</button></div>
+          <div class="redup" id="infoJadwal"></div>
+          <div id="infoBeda" class="peringatan sembunyi"></div>
+        </div>
+        <div id="unitPulang" class="info sembunyi"></div>
+        <label for="km" id="lblKm">3. Angka KM (odometer)</label>
+        <input id="km" type="number" inputmode="numeric" min="0" step="1" placeholder="Contoh: 125430">
+        <div id="infoKm" class="redup"></div>
+      </div>
+
+      <div class="langkah">
         <div class="info" id="infoGps">Mengambil lokasi GPS…</div>
         <div id="alasanBox" class="sembunyi">
           <div class="peringatan" id="infoLuar"></div>
@@ -106,14 +130,34 @@
         </div>
         <button class="b-dua sembunyi" id="btnUlangGps">Coba ambil lokasi lagi</button>
       </div>
-      <div id="langkahFoto" class="sembunyi">
-        <label>Foto selfie</label>
-        <video id="kamera" autoplay playsinline muted></video>
-        <img id="foto" class="sembunyi" alt="Foto selfie">
-        <input id="fileFoto" type="file" accept="image/*" capture="user" class="sembunyi">
-        <button class="b-dua" id="btnJepret">📷 Ambil foto</button>
-        <button class="b-dua sembunyi" id="btnUlangFoto">Ulangi foto</button>
+
+      <div class="langkah" id="slotKm">
+        <label id="lblFotoKm">4. Foto odometer (KM)</label>
+        <div class="redup">Arahkan kamera belakang ke angka KM di dashboard mobil. Angka harus terbaca.</div>
+        <video autoplay playsinline muted class="video-km sembunyi"></video>
+        <img class="foto-img sembunyi" alt="Foto odometer">
+        <input type="file" accept="image/*" capture="environment" class="sembunyi">
+        <button class="b-dua" data-aksi="jepret">📷 Foto odometer</button>
+        <button class="b-dua sembunyi" data-aksi="ulang">Ulangi foto odometer</button>
       </div>
+
+      <div class="langkah" id="slotSelfie">
+        <label id="lblSelfie">5. Foto selfie</label>
+        <video autoplay playsinline muted class="sembunyi"></video>
+        <img class="foto-img sembunyi" alt="Foto selfie">
+        <input type="file" accept="image/*" capture="user" class="sembunyi">
+        <button class="b-dua" data-aksi="jepret">🤳 Foto selfie</button>
+        <button class="b-dua sembunyi" data-aksi="ulang">Ulangi selfie</button>
+      </div>
+
+      <div class="langkah sembunyi" id="lemburBox">
+        <div class="peringatan" id="infoLembur"></div>
+        <label for="lemburTugas">Tugas lembur (wajib)</label>
+        <textarea id="lemburTugas" maxlength="300" placeholder="Contoh: antar tamu ke bandara Palembang"></textarea>
+        <div class="redup">Lembur akan diperiksa dan disetujui admin.</div>
+      </div>
+
+      <div id="sisaLangkah" class="redup" style="margin-top:12px"></div>
       <button class="b-utama" id="btnKirim" disabled>KIRIM ABSEN</button>
       <div id="galatAbsen" class="galat sembunyi"></div>
       <button class="b-teks" id="btnBatal">Batal</button>
@@ -231,8 +275,8 @@ function tampilUtama() {
   const st = $('statusHari');
   st.className = 'status';
   if (!a) st.textContent = 'Belum absen hari ini';
-  else if (!a.pulang) { st.className = 'status jalan'; st.textContent = 'Sudah masuk jam ' + fJam(a.masuk) + (a.telat > 0 ? ' (telat ' + a.telat + ' menit)' : '') + ' · belum pulang'; }
-  else { st.className = 'status ok'; st.textContent = 'Sudah pulang · masuk ' + fJam(a.masuk) + ', pulang ' + fJam(a.pulang); }
+  else if (!a.pulang) { st.className = 'status jalan'; st.textContent = 'Sudah masuk jam ' + fJam(a.masuk) + (a.telat > 0 ? ' (telat ' + a.telat + ' menit)' : '') + (a.plat ? ' · ' + a.plat : '') + ' · belum pulang'; }
+  else { st.className = 'status ok'; st.textContent = 'Sudah pulang · masuk ' + fJam(a.masuk) + ', pulang ' + fJam(a.pulang) + (a.lembur_status ? ' · lembur ' + a.lembur_status.toLowerCase() : ''); }
   $('btnMasuk').disabled = !!a;
   $('btnPulang').disabled = !(a && !a.pulang);
 
@@ -240,7 +284,14 @@ function tampilUtama() {
   (ST.riwayat || []).forEach(r => {
     const tr = tb.insertRow();
     tr.insertCell().textContent = fTglPendek(r.tanggal);
-    tr.insertCell().textContent = r.status !== 'Hadir' ? r.status : (r.masuk ? fJam(r.masuk) : '-') + ' – ' + (r.pulang ? fJam(r.pulang) : '…') + (r.telat > 0 ? ' ⚠' : '');
+    const ikonL = { Menunggu: ' ⏳', Disetujui: ' ✅', Ditolak: ' ❌' }[r.lembur_status] || '';
+    const c = tr.insertCell();
+    c.textContent = r.status !== 'Hadir' ? r.status : (r.masuk ? fJam(r.masuk) : '-') + ' – ' + (r.pulang ? fJam(r.pulang) : '…') + (r.telat > 0 ? ' ⚠' : '');
+    if (r.lembur_status) {
+      const d = document.createElement('div'); d.className = 'redup';
+      d.textContent = 'Lembur ' + r.lembur_menit + ' mnt' + ikonL + (r.lembur_status === 'Ditolak' && r.lembur_alasan ? ' (' + r.lembur_alasan + ')' : '');
+      c.append(d);
+    }
   });
   if (!(ST.riwayat || []).length) { const tr = tb.insertRow(); const td = tr.insertCell(); td.colSpan = 2; td.textContent = 'Belum ada.'; td.className = 'redup'; }
 
@@ -255,7 +306,7 @@ $('btnKeluar').onclick = async () => {
   await sb.auth.signOut(); ST = null; ke('layarLogin');
 };
 
-/* ---------- Proses absen: GPS -> selfie -> kirim ---------- */
+/* ---------- Proses absen: unit & KM -> GPS -> foto odometer -> selfie -> kirim ---------- */
 $('btnMasuk').onclick = () => mulaiAbsen('masuk');
 $('btnPulang').onclick = () => {
   const a = ST && ST.absen;
@@ -266,14 +317,96 @@ $('btnPulang').onclick = () => {
   mulaiAbsen('pulang');
 };
 
+const kunciPlat = p => String(p || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+const SLOT = {
+  km: { el: 'slotKm', kamera: 'environment', cermin: false },
+  selfie: { el: 'slotSelfie', kamera: 'user', cermin: true }
+};
+const slotEl = (k, sel) => $(SLOT[k].el).querySelector(sel);
+
 function mulaiAbsen(jenis) {
-  absen = { jenis, lat: null, lng: null, akurasi: null, luar: false, blob: null, path: null };
-  $('judulAbsen').textContent = jenis === 'masuk' ? 'Absen Masuk' : 'Absen Pulang';
-  $('alasan').value = '';
-  tampil('alasanBox', false); tampil('btnUlangGps', false); tampil('langkahFoto', false); tampil('galatAbsen', false);
-  $('btnKirim').disabled = true; $('btnKirim').textContent = 'KIRIM ABSEN';
+  tutupKamera();
+  absen = { jenis, lat: null, lng: null, akurasi: null, luar: false, shift: null, foto: { km: null, selfie: null }, path: { km: null, selfie: null } };
+  const masuk = jenis === 'masuk';
+  $('judulAbsen').textContent = masuk ? 'Absen Masuk' : 'Absen Pulang';
+  $('alasan').value = ''; $('km').value = ''; $('lemburTugas').value = '';
+  tampil('alasanBox', false); tampil('btnUlangGps', false); tampil('galatAbsen', false); tampil('lemburBox', false);
+  tampil('unitMasuk', masuk); tampil('unitPulang', !masuk);
+  $('lblKm').textContent = (masuk ? '3' : '1') + '. Angka KM (odometer)';
+  $('lblFotoKm').textContent = (masuk ? '4' : '2') + '. Foto odometer (KM)';
+  $('lblSelfie').textContent = (masuk ? '5' : '3') + '. Foto selfie';
+  $('infoKm').textContent = '';
+  if (masuk) isiPilihanUnit();
+  else {
+    const a = ST.absen || {};
+    $('unitPulang').textContent = 'Plat ' + (a.plat || '-') + ' · shift ' + (a.shift || '-') + ' · masuk ' + (a.masuk ? fJam(a.masuk) : '-') + (a.km_masuk != null ? ' · KM masuk ' + a.km_masuk : '');
+  }
+  Object.keys(SLOT).forEach(k => resetSlot(k));
+  $('btnKirim').textContent = 'KIRIM ABSEN';
   ke('layarAbsen');
   ambilGps();
+  cekSiap();
+}
+
+function isiPilihanUnit() {
+  const u = ST.usul || {}, list = ST.plat_list || [], sel = $('plat');
+  sel.innerHTML = '';
+  const kosong = document.createElement('option'); kosong.value = ''; kosong.textContent = '- pilih plat -'; sel.append(kosong);
+  const grup = {};
+  list.forEach(x => { const g = x.client === ST.client ? 'Unit ' + (ST.client || '') : 'Unit client lain'; (grup[g] = grup[g] || []).push(x); });
+  Object.keys(grup).forEach(g => {
+    const og = document.createElement('optgroup'); og.label = g;
+    grup[g].forEach(x => { const o = document.createElement('option'); o.value = x.plat; o.textContent = x.plat + (x.client !== ST.client && x.client ? ' (' + x.client + ')' : ''); og.append(o); });
+    sel.append(og);
+  });
+  const cocok = list.find(x => kunciPlat(x.plat) === kunciPlat(u.plat));
+  sel.value = cocok ? cocok.plat : '';
+  pilihShift(u.shift || null);
+}
+function pilihShift(sh) {
+  absen.shift = sh;
+  document.querySelectorAll('[data-shift]').forEach(b => b.classList.toggle('aktif', b.dataset.shift === sh));
+  $('infoJadwal').textContent = sh ? 'Jadwal shift ' + sh + ': ' + (sh === 'Siang' ? ST.jam_siang + '–' + ST.jam_malam : ST.jam_malam + '–' + ST.jam_siang) + ' WIB' : 'Pilih shift kamu hari ini.';
+  cekBeda(); cekSiap();
+}
+document.querySelectorAll('[data-shift]').forEach(b => b.onclick = () => pilihShift(b.dataset.shift));
+$('plat').onchange = () => { cekBeda(); cekSiap(); };
+$('km').addEventListener('input', () => { cekKm(); cekSiap(); });
+$('lemburTugas').addEventListener('input', cekSiap);
+
+function cekBeda() {
+  const u = ST.usul || {}, beda = [];
+  if (!u.dari_papan) { tampil('infoBeda', false); return; }
+  if (u.plat && $('plat').value && kunciPlat(u.plat) !== kunciPlat($('plat').value)) beda.push('plat ' + u.plat);
+  if (u.shift && absen.shift && u.shift !== absen.shift) beda.push('shift ' + u.shift);
+  $('infoBeda').textContent = beda.length ? 'Berbeda dari penugasan admin hari ini (' + beda.join(', ') + '). Absen tetap bisa, tapi akan ditandai.' : '';
+  tampil('infoBeda', beda.length > 0);
+}
+function cekKm() {
+  const v = $('km').value.trim(), a = ST.absen;
+  let t = '';
+  if (absen.jenis === 'pulang' && a && a.km_masuk != null && v !== '') {
+    const n = Number(v) - Number(a.km_masuk);
+    t = n < 0 ? '⚠ Lebih kecil dari KM masuk (' + a.km_masuk + '). Periksa lagi.' : 'Jarak tempuh hari ini: ' + n + ' km';
+  }
+  $('infoKm').textContent = t;
+}
+// Perkiraan lembur (server tetap yang menentukan): mulai shift atau jam masuk (mana yang lebih akhir) + jam kerja
+function menitLembur() {
+  const a = ST.absen; if (!a || !a.masuk) return 0;
+  const jm = a.shift === 'Siang' ? ST.jam_siang : ST.jam_malam;
+  const mulaiShift = new Date(a.tanggal + 'T' + (jm || '06:00') + ':00+07:00');
+  const mulai = Math.max(new Date(a.masuk).getTime(), mulaiShift.getTime());
+  return Math.floor((sekarang().getTime() - (mulai + Number(ST.jam_kerja || 12) * 36e5)) / 60000);
+}
+function cekLembur(paksa) {
+  if (absen.jenis !== 'pulang') return;
+  const m = menitLembur();
+  if (m > 0 || paksa) {
+    const jam = Math.floor(Math.max(m, 0) / 60), mnt = Math.max(m, 0) % 60;
+    $('infoLembur').textContent = 'Kamu sudah bekerja lebih dari ' + (ST.jam_kerja || 12) + ' jam' + (m > 0 ? ' (lembur ±' + (jam ? jam + ' jam ' : '') + mnt + ' menit)' : '') + '. Isi tugas lemburnya.';
+    tampil('lemburBox', true);
+  }
 }
 
 function ambilGps() {
@@ -281,6 +414,7 @@ function ambilGps() {
   info.className = 'info'; info.textContent = 'Mengambil lokasi GPS…'; tampil('btnUlangGps', false);
   if (!('geolocation' in navigator)) { info.className = 'galat'; info.textContent = 'HP ini tidak mendukung GPS di browser.'; return; }
   navigator.geolocation.getCurrentPosition(pos => {
+    if (!absen) return;
     absen.lat = pos.coords.latitude; absen.lng = pos.coords.longitude; absen.akurasi = Math.round(pos.coords.accuracy);
     let teks = 'Lokasi didapat (akurasi ±' + absen.akurasi + ' m).';
     if (ST.lokasi) {
@@ -294,8 +428,6 @@ function ambilGps() {
     }
     info.className = 'info'; info.textContent = teks;
     if (absen.akurasi > 150) { info.className = 'peringatan'; info.textContent = teks + ' Sinyal GPS lemah; kalau bisa, pindah ke tempat terbuka lalu ambil lokasi lagi.'; tampil('btnUlangGps', true); }
-    tampil('langkahFoto', true);
-    if (!absen.blob) bukaKamera();
     cekSiap();
   }, err => {
     info.className = 'galat';
@@ -308,86 +440,131 @@ function ambilGps() {
 $('btnUlangGps').onclick = ambilGps;
 $('alasan').addEventListener('input', cekSiap);
 
-async function bukaKamera() {
-  tampil('foto', false); tampil('btnUlangFoto', false); tampil('btnJepret', true);
-  if (!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia)) { tampil('kamera', false); return; }
+/* ---------- Kamera: dua slot foto (odometer = kamera belakang, selfie = kamera depan) ---------- */
+let slotAktif = null;
+function resetSlot(k) {
+  absen.foto[k] = null; absen.path[k] = null;
+  tampil_(slotEl(k, 'video'), false); tampil_(slotEl(k, 'img'), false);
+  tampil_(slotEl(k, '[data-aksi=jepret]'), true); tampil_(slotEl(k, '[data-aksi=ulang]'), false);
+}
+const tampil_ = (el, ya) => el.classList.toggle('sembunyi', !ya);
+
+async function bukaKamera(k) {
+  tutupKamera();
+  slotAktif = k;
+  const v = slotEl(k, 'video');
+  if (!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia)) { slotEl(k, 'input').click(); return; }
   try {
-    streamKamera = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: { ideal: 720 }, height: { ideal: 960 } }, audio: false });
-    $('kamera').srcObject = streamKamera; tampil('kamera', true);
+    streamKamera = await navigator.mediaDevices.getUserMedia({ video: { facingMode: SLOT[k].kamera, width: { ideal: 960 }, height: { ideal: 1280 } }, audio: false });
+    v.srcObject = streamKamera; tampil_(v, true);
+    slotEl(k, '[data-aksi=jepret]').textContent = '📸 JEPRET';
+    v.scrollIntoView({ block: 'center', behavior: 'smooth' });
   } catch (e) {
-    tampil('kamera', false);  // tanpa izin kamera: pakai kamera bawaan HP lewat input file
+    slotAktif = null;
+    slotEl(k, 'input').click();   // tanpa izin kamera: pakai kamera bawaan HP lewat input file
   }
 }
-function tutupKamera() { if (streamKamera) { streamKamera.getTracks().forEach(t => t.stop()); streamKamera = null; } }
+function tutupKamera() {
+  if (streamKamera) { streamKamera.getTracks().forEach(t => t.stop()); streamKamera = null; }
+  Object.keys(SLOT).forEach(k => {
+    const v = $(SLOT[k].el).querySelector('video'); v.srcObject = null; tampil_(v, false);
+    const b = $(SLOT[k].el).querySelector('[data-aksi=jepret]'); b.textContent = k === 'km' ? '📷 Foto odometer' : '🤳 Foto selfie';
+  });
+  slotAktif = null;
+}
+Object.keys(SLOT).forEach(k => {
+  slotEl(k, '[data-aksi=jepret]').onclick = () => {
+    const v = slotEl(k, 'video');
+    if (slotAktif === k && streamKamera && v.videoWidth) { kecilkan(k, v, v.videoWidth, v.videoHeight, SLOT[k].cermin); return; }
+    bukaKamera(k);
+  };
+  slotEl(k, '[data-aksi=ulang]').onclick = () => { resetSlot(k); cekSiap(); bukaKamera(k); };
+  slotEl(k, 'input').onchange = ev => {
+    const f = ev.target.files[0]; if (!f) return;
+    const img = new Image();
+    img.onload = () => { kecilkan(k, img, img.naturalWidth, img.naturalHeight, false); URL.revokeObjectURL(img.src); };
+    img.onerror = () => galat('galatAbsen', 'Foto tidak bisa dibaca. Coba lagi.');
+    img.src = URL.createObjectURL(f);
+    ev.target.value = '';
+  };
+});
 
-$('btnJepret').onclick = () => {
-  const v = $('kamera');
-  if (!streamKamera || !v.videoWidth) { $('fileFoto').click(); return; }
-  kecilkan(v, v.videoWidth, v.videoHeight, true);
-};
-$('fileFoto').onchange = () => {
-  const f = $('fileFoto').files[0]; if (!f) return;
-  const img = new Image();
-  img.onload = () => { kecilkan(img, img.naturalWidth, img.naturalHeight, false); URL.revokeObjectURL(img.src); };
-  img.onerror = () => galat('galatAbsen', 'Foto tidak bisa dibaca. Coba lagi.');
-  img.src = URL.createObjectURL(f);
-  $('fileFoto').value = '';
-};
-$('btnUlangFoto').onclick = () => { absen.blob = null; absen.path = null; cekSiap(); bukaKamera(); };
-
-// Perkecil ke maks. 720 px lalu kompres JPEG sampai ±200 KB; tambahkan cap waktu di foto.
-function kecilkan(src, w, h, cermin) {
-  const skala = Math.min(1, 720 / Math.max(w, h));
+// Perkecil ke maks. 960 px (odometer) / 720 px (selfie), kompres JPEG sampai ±200 KB, beri cap nama dan waktu.
+function kecilkan(k, src, w, h, cermin) {
+  const maks = k === 'km' ? 960 : 720;
+  const skala = Math.min(1, maks / Math.max(w, h));
   const c = document.createElement('canvas');
   c.width = Math.round(w * skala); c.height = Math.round(h * skala);
   const g = c.getContext('2d');
   if (cermin) { g.translate(c.width, 0); g.scale(-1, 1); }
   g.drawImage(src, 0, 0, c.width, c.height);
   g.setTransform(1, 0, 0, 1, 0, 0);
-  const cap = (ST.nama || '') + ' · ' + fJamDetik(sekarang()) + ' WIB ' + tglWib(sekarang());
-  g.font = 'bold ' + Math.max(14, Math.round(c.width / 28)) + 'px sans-serif';
-  g.fillStyle = 'rgba(0,0,0,.55)'; g.fillRect(0, c.height - Math.round(c.width / 14), c.width, Math.round(c.width / 14));
-  g.fillStyle = '#fff'; g.fillText(cap, 10, c.height - Math.round(c.width / 40));
-  let q = 0.8;
+  const plat = absen.jenis === 'masuk' ? $('plat').value : (ST.absen && ST.absen.plat) || '';
+  const cap = (ST.nama || '') + (plat ? ' · ' + plat : '') + ' · ' + fJamDetik(sekarang()) + ' WIB ' + tglWib(sekarang());
+  const tinggi = Math.round(c.width / 14);
+  g.font = 'bold ' + Math.max(14, Math.round(c.width / 30)) + 'px sans-serif';
+  g.fillStyle = 'rgba(0,0,0,.55)'; g.fillRect(0, c.height - tinggi, c.width, tinggi);
+  g.fillStyle = '#fff'; g.fillText(cap, 10, c.height - Math.round(tinggi / 3));
+  let q = 0.82;
   const coba = () => c.toBlob(b => {
     if (!b) return galat('galatAbsen', 'Gagal memproses foto. Coba lagi.');
     if (b.size > MAKS_FOTO && q > 0.35) { q -= 0.1; return coba(); }
-    absen.blob = b; absen.path = null;
-    $('foto').src = URL.createObjectURL(b);
+    absen.foto[k] = b; absen.path[k] = null;
+    const img = slotEl(k, 'img'); img.src = URL.createObjectURL(b);
     tutupKamera();
-    tampil('kamera', false); tampil('foto', true); tampil('btnJepret', false); tampil('btnUlangFoto', true);
+    tampil_(img, true); tampil_(slotEl(k, '[data-aksi=jepret]'), false); tampil_(slotEl(k, '[data-aksi=ulang]'), true);
     cekSiap();
   }, 'image/jpeg', q);
   coba();
 }
 
 function cekSiap() {
-  const ok = absen && absen.lat != null && absen.blob && (!absen.luar || $('alasan').value.trim().length >= 5);
-  $('btnKirim').disabled = !ok;
+  if (!absen) return;
+  cekLembur(false);
+  const kurang = [], masuk = absen.jenis === 'masuk', km = $('km').value.trim();
+  if (masuk && !$('plat').value) kurang.push('plat');
+  if (masuk && !absen.shift) kurang.push('shift');
+  if (km === '' || !(Number(km) >= 0)) kurang.push('angka KM');
+  if (absen.lat == null) kurang.push('lokasi GPS');
+  if (absen.luar && $('alasan').value.trim().length < 5) kurang.push('alasan di luar lokasi');
+  if (!absen.foto.km) kurang.push('foto odometer');
+  if (!absen.foto.selfie) kurang.push('selfie');
+  if (!$('lemburBox').classList.contains('sembunyi') && $('lemburTugas').value.trim().length < 5) kurang.push('tugas lembur');
+  $('sisaLangkah').textContent = kurang.length ? 'Belum lengkap: ' + kurang.join(', ') + '.' : '✓ Semua sudah lengkap.';
+  $('btnKirim').disabled = kurang.length > 0;
+}
+
+async function unggah(k) {
+  if (absen.path[k]) return absen.path[k];
+  const path = ST.driver_id + '/' + tglWib(sekarang()) + '-' + absen.jenis + '-' + k + '-' + Math.random().toString(36).slice(2, 10) + '.jpg';
+  const { error } = await sb.storage.from(BUCKET).upload(path, absen.foto[k], { contentType: 'image/jpeg', upsert: false });
+  if (error) throw error;
+  absen.path[k] = path;   // kalau langkah berikut gagal, foto tidak perlu diunggah ulang
+  return path;
 }
 
 $('btnKirim').onclick = async () => {
   tampil('galatAbsen', false);
   const btn = $('btnKirim'); btn.disabled = true;
   try {
-    if (!absen.path) {
-      btn.textContent = 'Mengunggah foto…';
-      const path = ST.driver_id + '/' + tglWib(sekarang()) + '-' + absen.jenis + '-' + Math.random().toString(36).slice(2, 10) + '.jpg';
-      const { error } = await sb.storage.from(BUCKET).upload(path, absen.blob, { contentType: 'image/jpeg', upsert: false });
-      if (error) throw error;
-      absen.path = path;   // kalau langkah berikut gagal, foto tidak perlu diunggah ulang
-    }
+    btn.textContent = 'Mengunggah foto odometer…'; await unggah('km');
+    btn.textContent = 'Mengunggah selfie…'; await unggah('selfie');
     btn.textContent = 'Mengirim absen…';
-    const fn = absen.jenis === 'masuk' ? 'absen_masuk' : 'absen_pulang';
-    const { data, error } = await sb.rpc(fn, {
-      p_lat: absen.lat, p_lng: absen.lng, p_akurasi: absen.akurasi, p_foto: absen.path,
-      p_alasan: absen.luar ? $('alasan').value.trim() : null
-    });
+    const umum = { p_lat: absen.lat, p_lng: absen.lng, p_akurasi: absen.akurasi, p_foto: absen.path.selfie, p_foto_km: absen.path.km,
+                   p_km: Number($('km').value), p_alasan: absen.luar ? $('alasan').value.trim() : null };
+    const { data, error } = absen.jenis === 'masuk'
+      ? await sb.rpc('absen_masuk', Object.assign(umum, { p_plat: $('plat').value, p_shift: absen.shift }))
+      : await sb.rpc('absen_pulang', Object.assign(umum, { p_lembur_tugas: $('lemburTugas').value.trim() || null }));
     if (error) throw error;
     tampilSukses(data);
   } catch (e) {
-    galat('galatAbsen', 'Absen BELUM tercatat. ' + pesanGalat(e) + ' Tekan tombol di atas untuk coba lagi.');
-    btn.textContent = 'COBA KIRIM LAGI'; btn.disabled = false;
+    const m = pesanGalat(e);
+    if (/^LEMBUR:/.test(m)) {
+      cekLembur(true); $('infoLembur').textContent = m.replace(/^LEMBUR:\s*/, '');
+      galat('galatAbsen', 'Absen BELUM tercatat. Isi tugas lembur di atas, lalu kirim lagi.');
+      $('lemburTugas').focus();
+    } else galat('galatAbsen', 'Absen BELUM tercatat. ' + m + ' Tekan tombol di atas untuk coba lagi.');
+    btn.textContent = 'COBA KIRIM LAGI'; cekSiap();
   }
 };
 
@@ -400,10 +577,12 @@ function tampilSukses(d) {
   $('suksesJam').textContent = fJam(masuk ? d.masuk : d.pulang) + ' WIB';
   const info = [];
   if (masuk) {
-    info.push('Shift ' + d.shift + ' · tanggal kerja ' + fTglPendek(d.tanggal) + '.');
+    info.push('Plat ' + d.plat + ' · shift ' + d.shift + ' · tanggal kerja ' + fTglPendek(d.tanggal) + '.');
     if (d.telat > 0) info.push('Tercatat telat ' + d.telat + ' menit.');
+    if (d.beda) info.push('Berbeda dari penugasan admin, sudah ditandai.');
   } else {
-    info.push('Lama kerja ' + String(d.jam).replace('.', ',') + ' jam.');
+    info.push('Lama kerja ' + String(d.jam).replace('.', ',') + ' jam · jarak tempuh ' + d.km + ' km.');
+    if (d.lembur_menit > 0) info.push('Lembur ' + d.lembur_menit + ' menit diajukan, menunggu persetujuan admin.');
   }
   if (d.luar) info.push('Ditandai di luar lokasi.');
   $('suksesInfo').textContent = info.join(' ');
