@@ -33,7 +33,8 @@ Deno.serve(async (req) => {
 
   try {
     const url = Deno.env.get('SUPABASE_URL')!;
-    const anonKey = Deno.env.get('SUPABASE_ANON_KEY')!;
+    // kunci publik yang dipakai dashboard (sb_publishable_...); kunci anon lama sebagai cadangan
+    const anonKey = req.headers.get('apikey') || Deno.env.get('SUPABASE_ANON_KEY')!;
     const serviceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
 
     // 1. Pastikan pemanggil adalah pengguna dashboard dengan menu absensi
