@@ -360,13 +360,16 @@ create or replace function public.absen_lembur_putus(p_id text, p_setuju boolean
 as $function$
 declare
   r public.absensi; v_menit integer; v_email text; v_lid text; v_mulai text; v_selesai text; v_slip boolean := false;
-  v_ym text;
+  v_ym text; v_client text;
 begin
   if not app.can_tab('absensi') then raise exception 'Akses ditolak. Butuh menu Absensi Driver.'; end if;
   select * into r from public.absensi where id = p_id for update;
   if not found then raise exception 'Data absen tidak ditemukan.'; end if;
   if coalesce(r.lembur_menit, 0) <= 0 then raise exception 'Absen ini tidak punya pengajuan lembur.'; end if;
   select email into v_email from public.profiles where id = auth.uid();
+  -- client mengikuti Data Driver supaya cocok dengan nama client di slip gaji
+  select coalesce(nullif(btrim(d.client), ''), r.client) into v_client from public.drivers d where d.id = r.driver_id;
+  v_client := coalesce(v_client, r.client, '');
 
   -- keputusan lama dibatalkan dulu (boleh mengubah keputusan)
   if r.lembur_id is not null then delete from public.lembur where id = r.lembur_id; end if;
@@ -388,7 +391,7 @@ begin
     end if;
     v_lid := 'LMB-' || substr(md5(random()::text || clock_timestamp()::text), 1, 8);
     insert into public.lembur(id, client, driver, tanggal, mulai, selesai, jam, tugas, unit, sumber, oleh)
-    values (v_lid, coalesce(r.client, ''), r.driver, r.tanggal, v_mulai, v_selesai, round(v_menit / 60.0, 2),
+    values (v_lid, v_client, r.driver, r.tanggal, v_mulai, v_selesai, round(v_menit / 60.0, 2),
             coalesce(r.lembur_tugas, ''), coalesce(r.plat, ''), 'Absensi', coalesce(v_email, ''));
   else
     if coalesce(trim(p_alasan), '') = '' then raise exception 'Tulis alasan penolakan.'; end if;
@@ -406,13 +409,20 @@ begin
   -- izin slip/timesheet, persetujuan tetap tersimpan; slip diperbarui saat lembur diterapkan.
   v_ym := to_char(r.tanggal, 'YYYY-MM');
   begin
-    execute 'select public.app_terapkan_lembur($1, $2)' using v_ym, r.client;
+    execute 'select public.app_terapkan_lembur($1, $2)' using v_ym, v_client;
+    -- tidak ada lembur lagi bulan itu (mis. lembur dibatalkan): kembalikan lembur di slip yang belum terkirim ke 0
+    if not exists (select 1 from public.lembur l where to_char(l.tanggal, 'YYYY-MM') = v_ym and btrim(l.client) = btrim(v_client)
+                     and app.nama_kunci(l.driver) = app.nama_kunci(r.driver)) then
+      update public.slip s set ot_qty = 0
+       where btrim(s.client) = btrim(v_client) and app.nama_kunci(s.nama) = app.nama_kunci(r.driver)
+         and app.parse_ym(s.periode) = v_ym and coalesce(s.status_kirim, '') <> 'Terkirim' and coalesce(s.ot_qty, 0) <> 0;
+    end if;
     v_slip := true;
   exception when others then v_slip := false;
   end;
 
   return jsonb_build_object('ok', true, 'status', case when p_setuju then 'Disetujui' else 'Ditolak' end,
-                            'menit', v_menit, 'ym', v_ym, 'client', r.client, 'slip', v_slip);
+                            'menit', v_menit, 'ym', v_ym, 'client', v_client, 'slip', v_slip);
 end $function$;
 
 revoke all on function public.absen_masuk(double precision, double precision, real, text, text, text, text, numeric, text) from public, anon;
