@@ -29,20 +29,15 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Cek secret
-        env:
-          DB: ${{ secrets.SUPABASE_DB_URL }}
-        run: |
-          if [ -z "$DB" ]; then
-            echo "::error::Secret SUPABASE_DB_URL belum diisi. Lihat petunjuk di atas file ini."
-            exit 1
-          fi
-
       - name: Jalankan file SQL yang belum pernah dijalankan
         env:
           DB: ${{ secrets.SUPABASE_DB_URL }}
         run: |
           set -euo pipefail
+          if [ -z "$DB" ]; then
+            echo "::notice::Secret SUPABASE_DB_URL belum diisi; SQL tidak dijalankan otomatis (jalankan manual di Supabase SQL Editor)."
+            exit 0
+          fi
           psql "$DB" -v ON_ERROR_STOP=1 -q <<'SQL'
           create schema if not exists app;
           create table if not exists app.migrasi (
