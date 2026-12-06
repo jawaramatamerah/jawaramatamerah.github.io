@@ -5098,10 +5098,32 @@ function abAkun(aksi, id) {
   const lokOpt = AB.lok.filter(l => l.aktif).sort((x, y) => (y.client === d.client) - (x.client === d.client)).map(l => `<option value="${esc(l.id)}">${esc(l.nama)} (${esc(l.client)})</option>`).join('');
   const html = `<p class="text-sm text-slate-300 mb-3"><b>${esc(d.name)}</b> - ${esc(d.client || '')}<br>No. HP untuk login: <b>${esc(d.phone || 'belum diisi')}</b>${d.phone ? '' : ' <span class="text-red-300">(isi dulu di Data Driver)</span>'}</p>
     <div class="grid gap-3"><label class="block"><span class="text-xs text-slate-400">PIN baru (6 angka) *</span><input name="pin" required inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="off" value="${String(Math.floor(100000 + Math.random() * 900000))}" class="${cls} tracking-[0.3em] font-mono text-lg"></label>
-    ${aksi === 'buat' ? `<label class="block"><span class="text-xs text-slate-400">Lokasi absen *</span><select name="lokasi_id" required class="${cls}"><option value="">- pilih lokasi -</option>${lokOpt}</select></label>` : ''}</div>
+    ${aksi === 'buat' ? `<label class="block"><span class="text-xs text-slate-400">Lokasi absen *</span><select name="lokasi_id" id="abAkLok" required class="${cls}"><option value="">- pilih lokasi -</option>${lokOpt}<option value="__baru">+ Lokasi baru (isi manual)</option></select></label>
+    <div id="abAkLokBaru" class="hidden grid gap-3 rounded-lg border border-[#2b3150] p-3">
+      <p class="text-xs text-slate-400">Lokasi baru untuk client <b>${esc(d.client || '-')}</b>. Jam shift 06.00 / 18.00, kerja 12 jam, lembur minimal 30 menit; bisa diubah nanti di tab Lokasi Absen.</p>
+      <label class="block"><span class="text-xs text-slate-400">Nama lokasi *</span><input name="lok_nama" placeholder="Contoh: Pool Suban" class="${cls}"></label>
+      <label class="block"><span class="text-xs text-slate-400">Koordinat (lintang, bujur) *</span><input name="lok_koor" id="abAkKoor" placeholder="-2.4960, 103.6980" class="${cls}"></label>
+      <button type="button" id="abAkGps" class="h-10 px-3 rounded-lg border border-[#2b3150] text-slate-200 hover:bg-[#1b2033] text-sm">📍 Pakai lokasi HP ini sekarang</button>
+      <p class="text-[11px] text-slate-400 -mt-1">Atau buka Google Maps, tekan lama titik lokasi, lalu salin angkanya ke sini.</p>
+      <label class="block"><span class="text-xs text-slate-400">Radius (meter) *</span><input type="number" name="lok_radius" min="50" max="5000" value="300" class="${cls}"></label>
+    </div>` : ''}</div>
     <p class="text-[11px] text-slate-400 mt-2">Catat PIN ini dan berikan langsung ke driver. Setelah disimpan, PIN tidak bisa dilihat lagi. Jangan pakai angka kembar (111111) atau berurutan (123456).</p>`;
+  let lokBaru = null;
   openModal(aksi === 'buat' ? 'Buat akun absen' : 'Reset PIN', html, async o => {
     if (!/^\d{6}$/.test(o.pin)) throw new Error('PIN harus 6 angka.');
+    if (o.lokasi_id === '__baru' && lokBaru) o.lokasi_id = lokBaru;   // simpan diulang: pakai lokasi yang sudah dibuat
+    if (o.lokasi_id === '__baru') {
+      if (!d.phone) throw new Error('No. HP driver belum diisi. Isi dulu di Data Driver.');
+      if (!d.client) throw new Error('Client driver belum diisi di Data Driver.');
+      if (!String(o.lok_nama || '').trim()) throw new Error('Isi nama lokasi baru.');
+      const m = String(o.lok_koor || '').match(/(-?\d+(?:\.\d+)?)\s*[,;\s]\s*(-?\d+(?:\.\d+)?)/);
+      if (!m) throw new Error('Koordinat tidak terbaca. Contoh: -2.4960, 103.6980');
+      const lat = Number(m[1]), lng = Number(m[2]);
+      if (Math.abs(lat) > 90 || Math.abs(lng) > 180) throw new Error('Koordinat di luar jangkauan. Pastikan urutannya lintang dulu, lalu bujur.');
+      const lokId = 'LOK-' + Math.random().toString(36).slice(2, 10);
+      abMust(await abSb().from('lokasi_absen').insert({ id: lokId, client: d.client, nama: o.lok_nama.trim(), lat, lng, radius_m: Math.min(5000, Math.max(50, parseInt(o.lok_radius, 10) || 300)), aktif: true, jam_siang: '06:00', jam_malam: '18:00', toleransi_menit: 15, jam_kerja: 12, lembur_min_menit: 30 }));
+      o.lokasi_id = lokBaru = lokId;
+    }
     const res = await abPanggilAkun({ aksi, driver_id: id, pin: o.pin, lokasi_id: o.lokasi_id || null });
     closeM();
     openModal('Akun siap', `<p class="text-sm text-slate-300">Kirim ke driver <b>${esc(d.name)}</b>:</p><pre class="mt-2 p-3 rounded-lg bg-[#0b0e1a] border border-[#2b3150] text-sm whitespace-pre-wrap">Link absen: ${esc(location.origin + location.pathname.replace(/[^/]*$/, '') + 'absen/')}\nNo. HP: ${esc(d.phone || res.login)}\nPIN: ${esc(o.pin)}</pre>`, async () => closeM());
@@ -5109,6 +5131,16 @@ function abAkun(aksi, id) {
     renderAbsensi();
   });
   $('ms').textContent = aksi === 'buat' ? 'Buat akun' : 'Simpan PIN baru';
+  const sel = $('abAkLok');
+  if (sel) {
+    sel.onchange = () => { const baru = sel.value === '__baru'; $('abAkLokBaru').classList.toggle('hidden', !baru); document.querySelectorAll('#abAkLokBaru input').forEach(i => { i.required = baru; }); };
+    $('abAkGps').onclick = () => {
+      if (!navigator.geolocation) return toast('HP ini tidak mendukung GPS.', true);
+      toast('Mengambil lokasi...');
+      navigator.geolocation.getCurrentPosition(p => { $('abAkKoor').value = p.coords.latitude.toFixed(6) + ', ' + p.coords.longitude.toFixed(6); toast('Koordinat terisi (akurasi ±' + Math.round(p.coords.accuracy) + ' m).'); },
+        e => toast('Lokasi tidak bisa diambil: ' + (e.message || 'izin ditolak') + '. Isi manual dari Google Maps.', true), { enableHighAccuracy: true, timeout: 20000 });
+    };
+  }
   if (aksi === 'reset' && !a) toast('Driver ini belum punya akun.', true);
 }
 async function abSetLokasi(id, lokasiId) {
