@@ -183,6 +183,7 @@ begin
           or (pulang is null and masuk > now() - interval '20 hours'))
    order by masuk desc limit 1;
   return jsonb_build_object(
+    'driver_id', a.driver_id,
     'nama', d.name,
     'client', d.client,
     'sekarang', now(),
