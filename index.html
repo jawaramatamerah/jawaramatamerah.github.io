@@ -4625,6 +4625,7 @@ function abHarianHtml() {
       <label class="block"><span class="text-xs text-slate-400 block">Status</span><select id="abSt" class="${AB_CLS}">${sel}</select></label>
       <label class="block"><span class="text-xs text-slate-400 block">Cari driver</span><input id="abQ" value="${esc(AB.q)}" placeholder="Nama driver" class="${AB_CLS}"></label>
       <button type="button" id="abTambah" class="h-10 px-4 rounded-lg bg-red-600 hover:bg-red-500 text-white text-sm font-semibold">+ Isi manual</button>
+ <button type="button" id="abWaHarian" class="h-10 px-4 rounded-lg bg-[#1fa855] hover:brightness-110 text-white text-sm font-semibold">Kirim rekap ke WA</button>
       <button type="button" id="abCsvHarian" class="h-10 px-4 rounded-lg border border-[#2b3150] text-slate-200 hover:bg-[#1b2033] text-sm">Unduh CSV</button>
       <button type="button" id="abMuat" class="h-10 px-4 rounded-lg border border-[#2b3150] text-slate-200 hover:bg-[#1b2033] text-sm">Muat ulang</button></div>
     <p class="text-sm text-slate-300">${fd(AB.tgl)}: <b>${rows.length}</b> catatan, <b class="${belum.length ? 'text-amber-300' : ''}">${belum.length}</b> driver ber-akun belum absen.</p>
@@ -4633,6 +4634,30 @@ function abHarianHtml() {
     ${belum.length ? `<div class="rounded-xl border border-amber-500/30 bg-amber-500/5 p-4"><p class="font-semibold text-amber-300 mb-2">Belum absen (${belum.length})</p><div class="flex flex-wrap gap-2">${belum.map(d => `<button type="button" data-abisi="${esc(d.id)}" title="Isi manual (izin, sakit, cuti, alpa, atau lupa absen)" class="px-2.5 py-1 rounded-lg bg-[#141829] border border-[#2b3150] text-xs hover:bg-[#1b2033]">${esc(d.name)}${d.client ? ' <span class="text-slate-400">' + esc(d.client) + '</span>' : ''}</button>`).join('')}</div><p class="text-[11px] text-slate-400 mt-2">Klik nama untuk mengisi Izin, Sakit, Cuti, Alpa, atau absen yang terlupa.</p></div>` : ''}`;
 }
 
+// Rekap harian untuk grup WhatsApp: dibuka di WhatsApp, admin memilih grupnya
+function abWaHarian() {
+  const rows = AB.rows.filter(abCocok).sort((a, b) => String(a.driver).localeCompare(String(b.driver)) || String(a.masuk || '').localeCompare(String(b.masuk || '')));
+  const sudah = new Set(AB.rows.map(r => r.driver_id));
+  const belum = AB.akun.filter(a => a.aktif && !sudah.has(a.driver_id)).map(a => (DB.drivers || []).find(d => d.id === a.driver_id) || { id: a.driver_id, name: a.driver_id, client: '' }).filter(abCocok);
+  const hd = rows.filter(r => r.status === 'Hadir' && r.masuk), nm = r => r.driver;
+  const hari = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'][new Date(AB.tgl + 'T00:00:00Z').getUTCDay()];
+  const dobel = new Set(hd.filter(r => hd.some(x => x !== r && x.driver_id === r.driver_id && x.shift !== r.shift)).map(r => r.driver_id));
+  const baris = (ikon, judul, list) => list.length ? [`${ikon} ${judul} (${list.length}): ${list.join(', ')}`] : [];
+  const t = ['📋 *REKAP ABSEN DRIVER*', `📅 ${hari}, ${fd(AB.tgl)}${AB.client ? ' · ' + AB.client : ''}`, '',
+    `✅ Hadir: ${hd.length} shift (Siang ${hd.filter(r => r.shift === 'Siang').length}, Malam ${hd.filter(r => r.shift === 'Malam').length})${dobel.size ? ' · shift dobel ' + dobel.size + ' driver' : ''}`,
+    ...baris('🔄', 'Belum pulang', hd.filter(r => !r.pulang).map(r => `${nm(r)} (${r.shift || '-'})`)),
+    ...baris('⏰', 'Telat', hd.filter(r => r.telat_menit > 0).map(r => `${nm(r)} ${r.telat_menit} mnt`)),
+    ...baris('⚠️', 'Di luar lokasi', hd.filter(r => r.masuk_luar || r.pulang_luar).map(nm)),
+    ...baris('🔀', 'Beda penugasan', hd.filter(r => r.beda_rencana).map(nm)),
+    ...baris('⏳', 'Lembur menunggu', rows.filter(r => r.lembur_status === 'Menunggu').map(r => `${nm(r)} ${r.lembur_menit} mnt`)),
+    ...['Izin', 'Sakit', 'Cuti', 'Alpa'].flatMap(s => baris('📝', s, rows.filter(r => r.status === s).map(nm))),
+    ...baris('❌', 'Belum absen', belum.map(d => d.name))];
+  if (hd.length) {
+    t.push('', '*Detail:*');
+    hd.forEach((r, i) => t.push(`${i + 1}. ${nm(r)} · ${r.shift === 'Malam' ? '🌙' : '☀️'} ${r.shift || '-'} · ${r.plat || '-'} · ${abJam(r.masuk)}–${r.pulang ? abJam(r.pulang) : '…'}${abKm(r) != null ? ' · ' + abKm(r).toLocaleString('id-ID') + ' km' : ''}`));
+  }
+  window.open('https://wa.me/?text=' + encodeURIComponent(t.join('\n')), '_blank', 'noopener');
+}
 function abRekapData() {
   const by = {};
   AB.rows.filter(abCocok).forEach(r => {
@@ -4957,6 +4982,7 @@ function abPasang() {
   on('#abMuat', 'onclick', () => renderAbsensi());
   on('#abTambah', 'onclick', () => abForm(null, ''));
   on('#abCsvHarian', 'onclick', () => abCsvDetail(false));
+  on('#abWaHarian', 'onclick', abWaHarian);
   on('#abCsvRekap', 'onclick', abCsvRekap);
   on('#abCsvDetail', 'onclick', () => abCsvDetail(false));
   on('#abCsvLembur', 'onclick', () => abCsvDetail(true));
