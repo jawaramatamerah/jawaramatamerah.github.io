@@ -1,0 +1,86 @@
+# Menjalankan perubahan database (supabase/migrations/*.sql) dan memasang Edge Function
+# (supabase/functions/*) secara otomatis, supaya tidak perlu copy-paste ke Supabase.
+#
+# Butuh dua "secret" di GitHub (Settings > Secrets and variables > Actions):
+#   SUPABASE_DB_URL       - Connection string "Session pooler" dari Supabase (tombol Connect),
+#                           dengan [YOUR-PASSWORD] diganti password database.
+#   SUPABASE_ACCESS_TOKEN - Token dari supabase.com/dashboard/account/tokens (untuk Edge Function).
+#
+# Setiap file SQL hanya dijalankan SEKALI; catatannya disimpan di tabel app.migrasi.
+# File SQL ditulis aman dijalankan ulang dan tidak menghapus data.
+name: Supabase
+
+on:
+  push:
+    branches: [main, 'claude/**']
+    paths: ['supabase/**', '.github/workflows/supabase.yml']
+  workflow_dispatch:
+
+concurrency:
+  group: supabase-produksi
+  cancel-in-progress: false
+
+env:
+  PROJECT_REF: vszschqmkpxezoyyrqio
+
+jobs:
+  database:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Cek secret
+        env:
+          DB: ${{ secrets.SUPABASE_DB_URL }}
+        run: |
+          if [ -z "$DB" ]; then
+            echo "::error::Secret SUPABASE_DB_URL belum diisi. Lihat petunjuk di atas file ini."
+            exit 1
+          fi
+
+      - name: Jalankan file SQL yang belum pernah dijalankan
+        env:
+          DB: ${{ secrets.SUPABASE_DB_URL }}
+        run: |
+          set -euo pipefail
+          psql "$DB" -v ON_ERROR_STOP=1 -q <<'SQL'
+          create schema if not exists app;
+          create table if not exists app.migrasi (
+            nama text primary key,
+            dijalankan timestamptz not null default now()
+          );
+          revoke all on app.migrasi from public, anon, authenticated;
+          SQL
+          for f in $(ls supabase/migrations/*.sql | sort); do
+            nama=$(basename "$f")
+            sudah=$(psql "$DB" -tA -c "select count(*) from app.migrasi where nama = '$nama'")
+            if [ "$sudah" != "0" ]; then echo "Lewati (sudah pernah): $nama"; continue; fi
+            echo "::group::Menjalankan $nama"
+            psql "$DB" -v ON_ERROR_STOP=1 -f "$f"
+            psql "$DB" -v ON_ERROR_STOP=1 -q -c "insert into app.migrasi(nama) values ('$nama')"
+            echo "::endgroup::"
+            echo "Selesai: $nama"
+          done
+
+  edge-function:
+    runs-on: ubuntu-latest
+    needs: database
+    steps:
+      - uses: actions/checkout@v4
+      - uses: supabase/setup-cli@v1
+        with:
+          version: latest
+      - name: Pasang Edge Function
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+        run: |
+          if [ -z "$SUPABASE_ACCESS_TOKEN" ]; then
+            echo "::warning::Secret SUPABASE_ACCESS_TOKEN belum diisi; Edge Function tidak dipasang otomatis."
+            exit 0
+          fi
+          for d in supabase/functions/*/; do
+            fn=$(basename "$d")
+            echo "Memasang $fn"
+            # Verify JWT dimatikan: fungsi memeriksa sendiri pemanggilnya (lihat index.ts)
+            supabase functions deploy "$fn" --project-ref "$PROJECT_REF" --no-verify-jwt
+          done
