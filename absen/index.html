@@ -268,6 +268,8 @@ async function muatStatus() {
   }
 }
 
+// Shift dobel: setelah pulang dari satu shift, driver boleh masuk shift lain di tanggal kerja yang sama
+const shiftSisa = () => { const a = ST && ST.absen; if (!a || !a.pulang) return []; const dp = a.shift_dipakai || [a.shift]; return ['Siang', 'Malam'].filter(s => !dp.includes(s)); };
 function tampilUtama() {
   $('nmDriver').textContent = ST.nama || '-';
   $('nmLokasi').textContent = [ST.client, ST.lokasi && ('Lokasi: ' + ST.lokasi.nama)].filter(Boolean).join(' · ') || '';
@@ -276,8 +278,8 @@ function tampilUtama() {
   st.className = 'status';
   if (!a) st.textContent = 'Belum absen hari ini';
   else if (!a.pulang) { st.className = 'status jalan'; st.textContent = 'Sudah masuk jam ' + fJam(a.masuk) + (a.telat > 0 ? ' (telat ' + a.telat + ' menit)' : '') + (a.plat ? ' · ' + a.plat : '') + ' · belum pulang'; }
-  else { st.className = 'status ok'; st.textContent = 'Sudah pulang · masuk ' + fJam(a.masuk) + ', pulang ' + fJam(a.pulang) + (a.lembur_status ? ' · lembur ' + a.lembur_status.toLowerCase() : ''); }
-  $('btnMasuk').disabled = !!a;
+  else { st.className = 'status ok'; st.textContent = 'Sudah pulang shift ' + (a.shift || '') + ' · masuk ' + fJam(a.masuk) + ', pulang ' + fJam(a.pulang) + (a.lembur_status ? ' · lembur ' + a.lembur_status.toLowerCase() : '') + (shiftSisa().length ? ' · kalau ambil shift dobel, tekan ABSEN MASUK lagi' : ''); }
+  $('btnMasuk').disabled = !!a && (!a.pulang || !shiftSisa().length);
   $('btnPulang').disabled = !(a && !a.pulang);
 
   const tb = $('riwayat'); tb.innerHTML = '';
@@ -286,7 +288,7 @@ function tampilUtama() {
     tr.insertCell().textContent = fTglPendek(r.tanggal);
     const ikonL = { Menunggu: ' ⏳', Disetujui: ' ✅', Ditolak: ' ❌' }[r.lembur_status] || '';
     const c = tr.insertCell();
-    c.textContent = r.status !== 'Hadir' ? r.status : (r.masuk ? fJam(r.masuk) : '-') + ' – ' + (r.pulang ? fJam(r.pulang) : '…') + (r.telat > 0 ? ' ⚠' : '');
+    c.textContent = r.status !== 'Hadir' ? r.status : (r.shift === 'Malam' ? '🌙 ' : r.shift === 'Siang' ? '☀️ ' : '') + (r.masuk ? fJam(r.masuk) : '-') + ' – ' + (r.pulang ? fJam(r.pulang) : '…') + (r.telat > 0 ? ' ⚠' : '');
     if (r.lembur_status) {
       const d = document.createElement('div'); d.className = 'redup';
       d.textContent = 'Lembur ' + r.lembur_menit + ' mnt' + ikonL + (r.lembur_status === 'Ditolak' && r.lembur_alasan ? ' (' + r.lembur_alasan + ')' : '');
@@ -307,7 +309,12 @@ $('btnKeluar').onclick = async () => {
 };
 
 /* ---------- Proses absen: unit & KM -> GPS -> foto odometer -> selfie -> kirim ---------- */
-$('btnMasuk').onclick = () => mulaiAbsen('masuk');
+$('btnMasuk').onclick = () => {
+  const sisa = shiftSisa();
+  if (!sisa.length) return mulaiAbsen('masuk');
+  if (!confirm('Kamu sudah selesai shift ' + ST.absen.shift + '. Ambil shift dobel (shift ' + sisa[0] + ')? Shift ini dihitung 1 hari kerja tambahan.')) return;
+  mulaiAbsen('masuk', sisa);
+};
 $('btnPulang').onclick = () => {
   const a = ST && ST.absen;
   if (a && a.masuk) {
@@ -324,9 +331,9 @@ const SLOT = {
 };
 const slotEl = (k, sel) => $(SLOT[k].el).querySelector(sel);
 
-function mulaiAbsen(jenis) {
+function mulaiAbsen(jenis, sisa) {
   tutupKamera();
-  absen = { jenis, lat: null, lng: null, akurasi: null, luar: false, shift: null, foto: { km: null, selfie: null }, path: { km: null, selfie: null } };
+  absen = { jenis, dobel: !!sisa, lat: null, lng: null, akurasi: null, luar: false, shift: null, foto: { km: null, selfie: null }, path: { km: null, selfie: null } };
   const masuk = jenis === 'masuk';
   $('judulAbsen').textContent = masuk ? 'Absen Masuk' : 'Absen Pulang';
   $('alasan').value = ''; $('km').value = ''; $('lemburTugas').value = '';
@@ -336,7 +343,8 @@ function mulaiAbsen(jenis) {
   $('lblFotoKm').textContent = (masuk ? '4' : '2') + '. Foto odometer (KM)';
   $('lblSelfie').textContent = (masuk ? '5' : '3') + '. Foto selfie';
   $('infoKm').textContent = '';
-  if (masuk) isiPilihanUnit();
+  document.querySelectorAll('[data-shift]').forEach(b => { b.disabled = !!sisa && !sisa.includes(b.dataset.shift); });
+  if (masuk) { isiPilihanUnit(); if (sisa) pilihShift(sisa[0]); }
   else {
     const a = ST.absen || {};
     $('unitPulang').textContent = 'Plat ' + (a.plat || '-') + ' · shift ' + (a.shift || '-') + ' · masuk ' + (a.masuk ? fJam(a.masuk) : '-') + (a.km_masuk != null ? ' · KM masuk ' + a.km_masuk : '');
@@ -378,7 +386,7 @@ function cekBeda() {
   const u = ST.usul || {}, beda = [];
   if (!u.dari_papan) { tampil('infoBeda', false); return; }
   if (u.plat && $('plat').value && kunciPlat(u.plat) !== kunciPlat($('plat').value)) beda.push('plat ' + u.plat);
-  if (u.shift && absen.shift && u.shift !== absen.shift) beda.push('shift ' + u.shift);
+  if (u.shift && absen.shift && u.shift !== absen.shift && !absen.dobel) beda.push('shift ' + u.shift);
   $('infoBeda').textContent = beda.length ? 'Berbeda dari penugasan admin hari ini (' + beda.join(', ') + '). Absen tetap bisa, tapi akan ditandai.' : '';
   tampil('infoBeda', beda.length > 0);
 }
