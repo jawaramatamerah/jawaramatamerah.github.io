@@ -1,0 +1,600 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0a1124">
+<title>Absen Driver - CV. Jawara Mata Merah</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="32x32" href="../favicon-32.png">
+<link rel="apple-touch-icon" href="../apple-touch-icon.png">
+<style>
+  :root { --bg:#0a1124; --kartu:#121b36; --garis:#24304f; --teks:#f4f6fb; --redup:#a9b3cc; --merah:#e5333b; --hijau:#16a34a; --oranye:#ea7a12; --kuning:#facc15; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--bg); color: var(--teks); font: 18px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif; }
+  body { min-height: 100vh; padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom); }
+  main { max-width: 480px; margin: 0 auto; padding: 16px; }
+  header { display: flex; align-items: center; gap: 12px; margin-bottom: 16px; }
+  header img { width: 48px; height: 48px; border-radius: 10px; }
+  header b { display: block; font-size: 18px; }
+  header small { color: var(--redup); font-size: 14px; }
+  .kartu { background: var(--kartu); border: 1px solid var(--garis); border-radius: 16px; padding: 16px; margin-bottom: 14px; }
+  .nama { font-size: 22px; font-weight: 700; }
+  .redup { color: var(--redup); font-size: 15px; }
+  .jam { font-size: 40px; font-weight: 800; letter-spacing: 1px; font-variant-numeric: tabular-nums; }
+  .status { margin-top: 10px; padding: 10px 12px; border-radius: 10px; font-weight: 700; background: #1d2a4d; }
+  .status.ok { background: rgba(22,163,74,.18); color: #86efac; }
+  .status.jalan { background: rgba(250,204,21,.15); color: #fde68a; }
+  label { display: block; font-weight: 600; margin: 12px 0 6px; }
+  input, textarea { width: 100%; font: inherit; font-size: 20px; padding: 14px; border-radius: 12px; border: 2px solid var(--garis); background: #0d1530; color: var(--teks); }
+  input:focus, textarea:focus { outline: none; border-color: #4f7cff; }
+  textarea { font-size: 18px; min-height: 90px; }
+  button { width: 100%; font: inherit; font-weight: 800; font-size: 22px; padding: 18px; border: 0; border-radius: 14px; color: #fff; cursor: pointer; margin-top: 12px; }
+  button:disabled { opacity: .35; cursor: not-allowed; }
+  .b-masuk { background: var(--hijau); }
+  .b-pulang { background: var(--oranye); }
+  .b-utama { background: var(--merah); }
+  .b-dua { background: #24304f; font-size: 18px; padding: 14px; }
+  .b-teks { background: none; color: var(--redup); font-size: 16px; font-weight: 600; text-decoration: underline; padding: 10px; }
+  .galat { background: rgba(229,51,59,.15); color: #fecaca; border: 1px solid rgba(229,51,59,.5); padding: 12px; border-radius: 12px; margin-top: 12px; font-weight: 600; }
+  .info { background: rgba(79,124,255,.12); color: #c7d4ff; padding: 12px; border-radius: 12px; margin-top: 12px; }
+  .peringatan { background: rgba(250,204,21,.12); color: #fde68a; padding: 12px; border-radius: 12px; margin-top: 12px; font-weight: 600; }
+  .sukses { text-align: center; padding: 24px 16px; }
+  .sukses .ikon { font-size: 64px; line-height: 1; }
+  .sukses .besar { font-size: 26px; font-weight: 800; margin-top: 8px; }
+  video, #foto { width: 100%; border-radius: 14px; background: #000; display: block; transform: scaleX(-1); max-height: 60vh; object-fit: cover; }
+  .foto-img { width: 100%; border-radius: 14px; display: block; max-height: 60vh; object-fit: cover; }
+  .video-km { transform: none; }
+  select { width: 100%; font: inherit; font-size: 20px; padding: 14px; border-radius: 12px; border: 2px solid var(--garis); background: #0d1530; color: var(--teks); }
+  .pilih2 { display: flex; gap: 10px; }
+  .pilih2 button { margin-top: 0; background: #24304f; font-size: 20px; padding: 16px; }
+  .pilih2 button.aktif { background: #2563eb; outline: 3px solid #93c5fd; }
+  .langkah { border-top: 1px solid var(--garis); margin-top: 16px; padding-top: 6px; }
+  .langkah > label:first-child { font-size: 19px; }
+  .ok-tanda { color: #86efac; }
+  table { width: 100%; border-collapse: collapse; font-size: 15px; }
+  td { padding: 8px 4px; border-top: 1px solid var(--garis); }
+  td:last-child { text-align: right; }
+  .sembunyi { display: none !important; }
+  .muat { text-align: center; color: var(--redup); padding: 40px 0; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <img src="../icon-192.png" alt="">
+    <div><b>Absen Driver</b><small>CV. Jawara Mata Merah</small></div>
+  </header>
+
+  <div id="layarMuat" class="muat">Memuat…</div>
+
+  <!-- Login -->
+  <section id="layarLogin" class="sembunyi">
+    <div class="kartu">
+      <form id="formLogin" autocomplete="on">
+        <label for="hp">Nomor HP</label>
+        <input id="hp" type="tel" inputmode="numeric" autocomplete="username" placeholder="0812xxxxxxx" required>
+        <label for="pin">PIN (6 angka)</label>
+        <input id="pin" type="password" inputmode="numeric" autocomplete="current-password" maxlength="6" pattern="[0-9]{6}" placeholder="••••••" required>
+        <button class="b-utama" type="submit" id="btnLogin">MASUK</button>
+        <div id="galatLogin" class="galat sembunyi"></div>
+      </form>
+    </div>
+    <p class="redup">Lupa PIN atau belum punya akun? Hubungi admin JMM.</p>
+  </section>
+
+  <!-- Beranda driver -->
+  <section id="layarUtama" class="sembunyi">
+    <div class="kartu">
+      <div class="nama" id="nmDriver"></div>
+      <div class="redup" id="nmLokasi"></div>
+      <div class="jam" id="jam">--.--.--</div>
+      <div class="redup" id="tgl"></div>
+      <div class="status" id="statusHari"></div>
+    </div>
+    <button class="b-masuk" id="btnMasuk">ABSEN MASUK</button>
+    <button class="b-pulang" id="btnPulang">ABSEN PULANG</button>
+    <div class="kartu" style="margin-top:18px">
+      <b>Riwayat 7 hari</b>
+      <table id="riwayat"></table>
+    </div>
+    <button class="b-teks" id="btnKeluar">Keluar dari akun</button>
+  </section>
+
+  <!-- Proses absen -->
+  <section id="layarAbsen" class="sembunyi">
+    <div class="kartu">
+      <div class="nama" id="judulAbsen"></div>
+
+      <div id="langkahUnit">
+        <div id="unitMasuk">
+          <label for="plat">1. Plat kendaraan</label>
+          <select id="plat"></select>
+          <label>2. Shift</label>
+          <div class="pilih2"><button type="button" data-shift="Siang">☀️ Siang</button><button type="button" data-shift="Malam">🌙 Malam</button></div>
+          <div class="redup" id="infoJadwal"></div>
+          <div id="infoBeda" class="peringatan sembunyi"></div>
+        </div>
+        <div id="unitPulang" class="info sembunyi"></div>
+        <label for="km" id="lblKm">3. Angka KM (odometer)</label>
+        <input id="km" type="number" inputmode="numeric" min="0" step="1" placeholder="Contoh: 125430">
+        <div id="infoKm" class="redup"></div>
+      </div>
+
+      <div class="langkah">
+        <div class="info" id="infoGps">Mengambil lokasi GPS…</div>
+        <div id="alasanBox" class="sembunyi">
+          <div class="peringatan" id="infoLuar"></div>
+          <label for="alasan">Alasan berada di luar lokasi</label>
+          <textarea id="alasan" maxlength="300" placeholder="Contoh: antar karyawan ke Palembang"></textarea>
+        </div>
+        <button class="b-dua sembunyi" id="btnUlangGps">Coba ambil lokasi lagi</button>
+      </div>
+
+      <div class="langkah" id="slotKm">
+        <label id="lblFotoKm">4. Foto odometer (KM)</label>
+        <div class="redup">Arahkan kamera belakang ke angka KM di dashboard mobil. Angka harus terbaca.</div>
+        <video autoplay playsinline muted class="video-km sembunyi"></video>
+        <img class="foto-img sembunyi" alt="Foto odometer">
+        <input type="file" accept="image/*" capture="environment" class="sembunyi">
+        <button class="b-dua" data-aksi="jepret">📷 Foto odometer</button>
+        <button class="b-dua sembunyi" data-aksi="ulang">Ulangi foto odometer</button>
+      </div>
+
+      <div class="langkah" id="slotSelfie">
+        <label id="lblSelfie">5. Foto selfie</label>
+        <video autoplay playsinline muted class="sembunyi"></video>
+        <img class="foto-img sembunyi" alt="Foto selfie">
+        <input type="file" accept="image/*" capture="user" class="sembunyi">
+        <button class="b-dua" data-aksi="jepret">🤳 Foto selfie</button>
+        <button class="b-dua sembunyi" data-aksi="ulang">Ulangi selfie</button>
+      </div>
+
+      <div class="langkah sembunyi" id="lemburBox">
+        <div class="peringatan" id="infoLembur"></div>
+        <label for="lemburTugas">Tugas lembur (wajib)</label>
+        <textarea id="lemburTugas" maxlength="300" placeholder="Contoh: antar tamu ke bandara Palembang"></textarea>
+        <div class="redup">Lembur akan diperiksa dan disetujui admin.</div>
+      </div>
+
+      <div id="sisaLangkah" class="redup" style="margin-top:12px"></div>
+      <button class="b-utama" id="btnKirim" disabled>KIRIM ABSEN</button>
+      <div id="galatAbsen" class="galat sembunyi"></div>
+      <button class="b-teks" id="btnBatal">Batal</button>
+    </div>
+  </section>
+
+  <!-- Berhasil -->
+  <section id="layarSukses" class="sembunyi">
+    <div class="kartu sukses">
+      <div class="ikon">✅</div>
+      <div class="besar" id="suksesJudul"></div>
+      <div class="jam" id="suksesJam"></div>
+      <div id="suksesInfo" class="redup"></div>
+      <button class="b-dua" id="btnSelesai">Kembali</button>
+    </div>
+  </section>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+'use strict';
+const SB_URL = 'https://vszschqmkpxezoyyrqio.supabase.co';
+const SB_KEY = 'sb_publishable_nSIX8QzK4R4xHJvv--V0rg_HbFzomup';
+const DOMAIN = 'driver.jmm.invalid';         // sama dengan DRIVER_EMAIL_DOMAIN di Edge Function akun-driver
+const BUCKET = 'absensi-foto';
+const MAKS_FOTO = 200 * 1024;                // ±200 KB
+
+const $ = id => document.getElementById(id);
+const tampil = (id, ya) => $(id).classList.toggle('sembunyi', !ya);
+const LAYAR = ['layarMuat', 'layarLogin', 'layarUtama', 'layarAbsen', 'layarSukses'];
+const ke = id => { LAYAR.forEach(x => tampil(x, x === id)); window.scrollTo(0, 0); };
+
+let sb, ST = null, selisihJam = 0, absen = null, jamTimer = null, streamKamera = null;
+
+const fJam = d => new Date(d).toLocaleTimeString('id-ID', { timeZone: 'Asia/Jakarta', hour: '2-digit', minute: '2-digit' });
+const fJamDetik = d => new Date(d).toLocaleTimeString('id-ID', { timeZone: 'Asia/Jakarta', hour: '2-digit', minute: '2-digit', second: '2-digit' });
+const fTgl = d => new Date(d).toLocaleDateString('id-ID', { timeZone: 'Asia/Jakarta', weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+const fTglPendek = s => new Date(s + 'T12:00:00+07:00').toLocaleDateString('id-ID', { timeZone: 'Asia/Jakarta', weekday: 'short', day: 'numeric', month: 'short' });
+const sekarang = () => new Date(Date.now() + selisihJam);
+const tglWib = d => new Date(d).toLocaleDateString('en-CA', { timeZone: 'Asia/Jakarta' });
+
+function normalHp(v) {
+  let s = String(v || '').replace(/\D/g, '');
+  if (s.startsWith('0')) s = '62' + s.slice(1); else if (s.startsWith('8')) s = '62' + s;
+  return /^628\d{7,12}$/.test(s) ? s : '';
+}
+function jarakM(a, b, c, d) {
+  const r = x => x * Math.PI / 180, R = 6371000;
+  const h = Math.sin(r(c - a) / 2) ** 2 + Math.cos(r(a)) * Math.cos(r(c)) * Math.sin(r(d - b) / 2) ** 2;
+  return Math.round(2 * R * Math.asin(Math.sqrt(h)));
+}
+function pesanGalat(e) {
+  const m = String((e && (e.message || e.error_description)) || e || '');
+  if (/invalid login credentials/i.test(m)) return 'Nomor HP atau PIN salah.';
+  if (/rate limit|too many/i.test(m)) return 'Terlalu banyak percobaan. Tunggu beberapa menit, lalu coba lagi.';
+  if (/failed to fetch|network|load failed|timeout/i.test(m)) return 'Tidak ada sinyal atau koneksi terputus. Periksa internet, lalu coba lagi.';
+  if (/jwt|session|refresh token/i.test(m)) return 'Sesi login habis. Silakan masuk lagi.';
+  return m || 'Terjadi kesalahan. Coba lagi.';
+}
+
+/* ---------- Mulai ---------- */
+async function mulai() {
+  if (!window.supabase) { $('layarMuat').textContent = 'Gagal memuat. Periksa internet, lalu muat ulang halaman.'; return; }
+  sb = window.supabase.createClient(SB_URL, SB_KEY, {
+    auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false, storageKey: 'jmm-absen-auth' }
+  });
+  const { data } = await sb.auth.getSession();
+  if (data.session) await muatStatus(); else ke('layarLogin');
+}
+
+$('formLogin').addEventListener('submit', async ev => {
+  ev.preventDefault();
+  tampil('galatLogin', false);
+  const hp = normalHp($('hp').value), pin = $('pin').value.trim();
+  if (!hp) return galat('galatLogin', 'Nomor HP tidak valid. Contoh: 081234567890');
+  if (!/^\d{6}$/.test(pin)) return galat('galatLogin', 'PIN harus 6 angka.');
+  $('btnLogin').disabled = true; $('btnLogin').textContent = 'Memeriksa…';
+  try {
+    const { error } = await sb.auth.signInWithPassword({ email: hp + '@' + DOMAIN, password: pin });
+    if (error) throw error;
+    $('pin').value = '';
+    await muatStatus();
+  } catch (e) { galat('galatLogin', pesanGalat(e)); }
+  finally { $('btnLogin').disabled = false; $('btnLogin').textContent = 'MASUK'; }
+});
+
+function galat(id, pesan) { $(id).textContent = pesan; tampil(id, true); }
+
+async function muatStatus() {
+  ke('layarMuat'); $('layarMuat').textContent = 'Memuat…';
+  try {
+    const { data, error } = await sb.rpc('absen_status');
+    if (error) throw error;
+    if (!data) {
+      await sb.auth.signOut();
+      ke('layarLogin'); galat('galatLogin', 'Akun ini tidak terdaftar sebagai akun absen driver, atau sudah dinonaktifkan. Hubungi admin.');
+      return;
+    }
+    ST = data; selisihJam = new Date(data.sekarang).getTime() - Date.now();
+    tampilUtama();
+  } catch (e) {
+    const m = pesanGalat(e);
+    if (/sesi login/i.test(m)) { await sb.auth.signOut(); ke('layarLogin'); galat('galatLogin', m); return; }
+    $('layarMuat').innerHTML = '';
+    const p = document.createElement('div'); p.className = 'galat'; p.textContent = m;
+    const b = document.createElement('button'); b.className = 'b-dua'; b.textContent = 'Coba lagi'; b.onclick = muatStatus;
+    $('layarMuat').append(p, b);
+  }
+}
+
+function tampilUtama() {
+  $('nmDriver').textContent = ST.nama || '-';
+  $('nmLokasi').textContent = [ST.client, ST.lokasi && ('Lokasi: ' + ST.lokasi.nama)].filter(Boolean).join(' · ') || '';
+  const a = ST.absen;
+  const st = $('statusHari');
+  st.className = 'status';
+  if (!a) st.textContent = 'Belum absen hari ini';
+  else if (!a.pulang) { st.className = 'status jalan'; st.textContent = 'Sudah masuk jam ' + fJam(a.masuk) + (a.telat > 0 ? ' (telat ' + a.telat + ' menit)' : '') + (a.plat ? ' · ' + a.plat : '') + ' · belum pulang'; }
+  else { st.className = 'status ok'; st.textContent = 'Sudah pulang · masuk ' + fJam(a.masuk) + ', pulang ' + fJam(a.pulang) + (a.lembur_status ? ' · lembur ' + a.lembur_status.toLowerCase() : ''); }
+  $('btnMasuk').disabled = !!a;
+  $('btnPulang').disabled = !(a && !a.pulang);
+
+  const tb = $('riwayat'); tb.innerHTML = '';
+  (ST.riwayat || []).forEach(r => {
+    const tr = tb.insertRow();
+    tr.insertCell().textContent = fTglPendek(r.tanggal);
+    const ikonL = { Menunggu: ' ⏳', Disetujui: ' ✅', Ditolak: ' ❌' }[r.lembur_status] || '';
+    const c = tr.insertCell();
+    c.textContent = r.status !== 'Hadir' ? r.status : (r.masuk ? fJam(r.masuk) : '-') + ' – ' + (r.pulang ? fJam(r.pulang) : '…') + (r.telat > 0 ? ' ⚠' : '');
+    if (r.lembur_status) {
+      const d = document.createElement('div'); d.className = 'redup';
+      d.textContent = 'Lembur ' + r.lembur_menit + ' mnt' + ikonL + (r.lembur_status === 'Ditolak' && r.lembur_alasan ? ' (' + r.lembur_alasan + ')' : '');
+      c.append(d);
+    }
+  });
+  if (!(ST.riwayat || []).length) { const tr = tb.insertRow(); const td = tr.insertCell(); td.colSpan = 2; td.textContent = 'Belum ada.'; td.className = 'redup'; }
+
+  clearInterval(jamTimer);
+  const detak = () => { $('jam').textContent = fJamDetik(sekarang()) + ' WIB'; $('tgl').textContent = fTgl(sekarang()); };
+  detak(); jamTimer = setInterval(detak, 1000);
+  ke('layarUtama');
+}
+
+$('btnKeluar').onclick = async () => {
+  if (!confirm('Keluar dari akun absen di HP ini?')) return;
+  await sb.auth.signOut(); ST = null; ke('layarLogin');
+};
+
+/* ---------- Proses absen: unit & KM -> GPS -> foto odometer -> selfie -> kirim ---------- */
+$('btnMasuk').onclick = () => mulaiAbsen('masuk');
+$('btnPulang').onclick = () => {
+  const a = ST && ST.absen;
+  if (a && a.masuk) {
+    const menit = Math.round((sekarang() - new Date(a.masuk)) / 60000);
+    if (menit < 60 && !confirm('Kamu baru masuk ' + menit + ' menit yang lalu. Yakin mau absen pulang sekarang?')) return;
+  }
+  mulaiAbsen('pulang');
+};
+
+const kunciPlat = p => String(p || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+const SLOT = {
+  km: { el: 'slotKm', kamera: 'environment', cermin: false },
+  selfie: { el: 'slotSelfie', kamera: 'user', cermin: true }
+};
+const slotEl = (k, sel) => $(SLOT[k].el).querySelector(sel);
+
+function mulaiAbsen(jenis) {
+  tutupKamera();
+  absen = { jenis, lat: null, lng: null, akurasi: null, luar: false, shift: null, foto: { km: null, selfie: null }, path: { km: null, selfie: null } };
+  const masuk = jenis === 'masuk';
+  $('judulAbsen').textContent = masuk ? 'Absen Masuk' : 'Absen Pulang';
+  $('alasan').value = ''; $('km').value = ''; $('lemburTugas').value = '';
+  tampil('alasanBox', false); tampil('btnUlangGps', false); tampil('galatAbsen', false); tampil('lemburBox', false);
+  tampil('unitMasuk', masuk); tampil('unitPulang', !masuk);
+  $('lblKm').textContent = (masuk ? '3' : '1') + '. Angka KM (odometer)';
+  $('lblFotoKm').textContent = (masuk ? '4' : '2') + '. Foto odometer (KM)';
+  $('lblSelfie').textContent = (masuk ? '5' : '3') + '. Foto selfie';
+  $('infoKm').textContent = '';
+  if (masuk) isiPilihanUnit();
+  else {
+    const a = ST.absen || {};
+    $('unitPulang').textContent = 'Plat ' + (a.plat || '-') + ' · shift ' + (a.shift || '-') + ' · masuk ' + (a.masuk ? fJam(a.masuk) : '-') + (a.km_masuk != null ? ' · KM masuk ' + a.km_masuk : '');
+  }
+  Object.keys(SLOT).forEach(k => resetSlot(k));
+  $('btnKirim').textContent = 'KIRIM ABSEN';
+  ke('layarAbsen');
+  ambilGps();
+  cekSiap();
+}
+
+function isiPilihanUnit() {
+  const u = ST.usul || {}, list = ST.plat_list || [], sel = $('plat');
+  sel.innerHTML = '';
+  const kosong = document.createElement('option'); kosong.value = ''; kosong.textContent = '- pilih plat -'; sel.append(kosong);
+  const grup = {};
+  list.forEach(x => { const g = x.client === ST.client ? 'Unit ' + (ST.client || '') : 'Unit client lain'; (grup[g] = grup[g] || []).push(x); });
+  Object.keys(grup).forEach(g => {
+    const og = document.createElement('optgroup'); og.label = g;
+    grup[g].forEach(x => { const o = document.createElement('option'); o.value = x.plat; o.textContent = x.plat + (x.client !== ST.client && x.client ? ' (' + x.client + ')' : ''); og.append(o); });
+    sel.append(og);
+  });
+  const cocok = list.find(x => kunciPlat(x.plat) === kunciPlat(u.plat));
+  sel.value = cocok ? cocok.plat : '';
+  pilihShift(u.shift || null);
+}
+function pilihShift(sh) {
+  absen.shift = sh;
+  document.querySelectorAll('[data-shift]').forEach(b => b.classList.toggle('aktif', b.dataset.shift === sh));
+  $('infoJadwal').textContent = sh ? 'Jadwal shift ' + sh + ': ' + (sh === 'Siang' ? ST.jam_siang + '–' + ST.jam_malam : ST.jam_malam + '–' + ST.jam_siang) + ' WIB' : 'Pilih shift kamu hari ini.';
+  cekBeda(); cekSiap();
+}
+document.querySelectorAll('[data-shift]').forEach(b => b.onclick = () => pilihShift(b.dataset.shift));
+$('plat').onchange = () => { cekBeda(); cekSiap(); };
+$('km').addEventListener('input', () => { cekKm(); cekSiap(); });
+$('lemburTugas').addEventListener('input', cekSiap);
+
+function cekBeda() {
+  const u = ST.usul || {}, beda = [];
+  if (!u.dari_papan) { tampil('infoBeda', false); return; }
+  if (u.plat && $('plat').value && kunciPlat(u.plat) !== kunciPlat($('plat').value)) beda.push('plat ' + u.plat);
+  if (u.shift && absen.shift && u.shift !== absen.shift) beda.push('shift ' + u.shift);
+  $('infoBeda').textContent = beda.length ? 'Berbeda dari penugasan admin hari ini (' + beda.join(', ') + '). Absen tetap bisa, tapi akan ditandai.' : '';
+  tampil('infoBeda', beda.length > 0);
+}
+function cekKm() {
+  const v = $('km').value.trim(), a = ST.absen;
+  let t = '';
+  if (absen.jenis === 'pulang' && a && a.km_masuk != null && v !== '') {
+    const n = Number(v) - Number(a.km_masuk);
+    t = n < 0 ? '⚠ Lebih kecil dari KM masuk (' + a.km_masuk + '). Periksa lagi.' : 'Jarak tempuh hari ini: ' + n + ' km';
+  }
+  $('infoKm').textContent = t;
+}
+// Perkiraan lembur (server tetap yang menentukan): mulai shift atau jam masuk (mana yang lebih akhir) + jam kerja
+function menitLembur() {
+  const a = ST.absen; if (!a || !a.masuk) return 0;
+  const jm = a.shift === 'Siang' ? ST.jam_siang : ST.jam_malam;
+  const mulaiShift = new Date(a.tanggal + 'T' + (jm || '06:00') + ':00+07:00');
+  const mulai = Math.max(new Date(a.masuk).getTime(), mulaiShift.getTime());
+  return Math.floor((sekarang().getTime() - (mulai + Number(ST.jam_kerja || 12) * 36e5)) / 60000);
+}
+function cekLembur(paksa) {
+  if (absen.jenis !== 'pulang') return;
+  const m = menitLembur(), minimal = ST.lembur_min != null ? Number(ST.lembur_min) : 30;
+  if ((m > 0 && m >= minimal) || paksa) {
+    const jam = Math.floor(Math.max(m, 0) / 60), mnt = Math.max(m, 0) % 60;
+    $('infoLembur').textContent = 'Kamu sudah bekerja lebih dari ' + (ST.jam_kerja || 12) + ' jam' + (m > 0 ? ' (lembur ±' + (jam ? jam + ' jam ' : '') + mnt + ' menit)' : '') + '. Isi tugas lemburnya.';
+    tampil('lemburBox', true);
+  }
+}
+
+function ambilGps() {
+  const info = $('infoGps');
+  info.className = 'info'; info.textContent = 'Mengambil lokasi GPS…'; tampil('btnUlangGps', false);
+  if (!('geolocation' in navigator)) { info.className = 'galat'; info.textContent = 'HP ini tidak mendukung GPS di browser.'; return; }
+  navigator.geolocation.getCurrentPosition(pos => {
+    if (!absen) return;
+    absen.lat = pos.coords.latitude; absen.lng = pos.coords.longitude; absen.akurasi = Math.round(pos.coords.accuracy);
+    let teks = 'Lokasi didapat (akurasi ±' + absen.akurasi + ' m).';
+    if (ST.lokasi) {
+      const j = jarakM(absen.lat, absen.lng, ST.lokasi.lat, ST.lokasi.lng);
+      absen.luar = j > ST.lokasi.radius;
+      teks = (absen.luar ? '' : '✓ Di lokasi ' + ST.lokasi.nama + ' · ') + teks;
+      if (absen.luar) {
+        $('infoLuar').textContent = 'Kamu berada ' + (j >= 1000 ? (j / 1000).toFixed(1) + ' km' : j + ' m') + ' dari ' + ST.lokasi.nama + ' (batas ' + ST.lokasi.radius + ' m). Absen tetap bisa, tapi wajib isi alasan.';
+        tampil('alasanBox', true);
+      }
+    }
+    info.className = 'info'; info.textContent = teks;
+    if (absen.akurasi > 150) { info.className = 'peringatan'; info.textContent = teks + ' Sinyal GPS lemah; kalau bisa, pindah ke tempat terbuka lalu ambil lokasi lagi.'; tampil('btnUlangGps', true); }
+    cekSiap();
+  }, err => {
+    info.className = 'galat';
+    info.textContent = err.code === 1
+      ? 'Izin lokasi ditolak. Buka pengaturan browser, izinkan Lokasi untuk situs ini, lalu coba lagi. Absen wajib memakai lokasi.'
+      : 'Lokasi belum didapat. Pastikan GPS HP menyala, lalu coba lagi.';
+    tampil('btnUlangGps', true);
+  }, { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 });
+}
+$('btnUlangGps').onclick = ambilGps;
+$('alasan').addEventListener('input', cekSiap);
+
+/* ---------- Kamera: dua slot foto (odometer = kamera belakang, selfie = kamera depan) ---------- */
+let slotAktif = null;
+function resetSlot(k) {
+  absen.foto[k] = null; absen.path[k] = null;
+  tampil_(slotEl(k, 'video'), false); tampil_(slotEl(k, 'img'), false);
+  tampil_(slotEl(k, '[data-aksi=jepret]'), true); tampil_(slotEl(k, '[data-aksi=ulang]'), false);
+}
+const tampil_ = (el, ya) => el.classList.toggle('sembunyi', !ya);
+
+async function bukaKamera(k) {
+  tutupKamera();
+  slotAktif = k;
+  const v = slotEl(k, 'video');
+  if (!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia)) { slotEl(k, 'input').click(); return; }
+  try {
+    streamKamera = await navigator.mediaDevices.getUserMedia({ video: { facingMode: SLOT[k].kamera, width: { ideal: 960 }, height: { ideal: 1280 } }, audio: false });
+    v.srcObject = streamKamera; tampil_(v, true);
+    slotEl(k, '[data-aksi=jepret]').textContent = '📸 JEPRET';
+    v.scrollIntoView({ block: 'center', behavior: 'smooth' });
+  } catch (e) {
+    slotAktif = null;
+    slotEl(k, 'input').click();   // tanpa izin kamera: pakai kamera bawaan HP lewat input file
+  }
+}
+function tutupKamera() {
+  if (streamKamera) { streamKamera.getTracks().forEach(t => t.stop()); streamKamera = null; }
+  Object.keys(SLOT).forEach(k => {
+    const v = $(SLOT[k].el).querySelector('video'); v.srcObject = null; tampil_(v, false);
+    const b = $(SLOT[k].el).querySelector('[data-aksi=jepret]'); b.textContent = k === 'km' ? '📷 Foto odometer' : '🤳 Foto selfie';
+  });
+  slotAktif = null;
+}
+Object.keys(SLOT).forEach(k => {
+  slotEl(k, '[data-aksi=jepret]').onclick = () => {
+    const v = slotEl(k, 'video');
+    if (slotAktif === k && streamKamera && v.videoWidth) { kecilkan(k, v, v.videoWidth, v.videoHeight, SLOT[k].cermin); return; }
+    bukaKamera(k);
+  };
+  slotEl(k, '[data-aksi=ulang]').onclick = () => { resetSlot(k); cekSiap(); bukaKamera(k); };
+  slotEl(k, 'input').onchange = ev => {
+    const f = ev.target.files[0]; if (!f) return;
+    const img = new Image();
+    img.onload = () => { kecilkan(k, img, img.naturalWidth, img.naturalHeight, false); URL.revokeObjectURL(img.src); };
+    img.onerror = () => galat('galatAbsen', 'Foto tidak bisa dibaca. Coba lagi.');
+    img.src = URL.createObjectURL(f);
+    ev.target.value = '';
+  };
+});
+
+// Perkecil ke maks. 960 px (odometer) / 720 px (selfie), kompres JPEG sampai ±200 KB, beri cap nama dan waktu.
+function kecilkan(k, src, w, h, cermin) {
+  const maks = k === 'km' ? 960 : 720;
+  const skala = Math.min(1, maks / Math.max(w, h));
+  const c = document.createElement('canvas');
+  c.width = Math.round(w * skala); c.height = Math.round(h * skala);
+  const g = c.getContext('2d');
+  if (cermin) { g.translate(c.width, 0); g.scale(-1, 1); }
+  g.drawImage(src, 0, 0, c.width, c.height);
+  g.setTransform(1, 0, 0, 1, 0, 0);
+  const plat = absen.jenis === 'masuk' ? $('plat').value : (ST.absen && ST.absen.plat) || '';
+  const cap = (ST.nama || '') + (plat ? ' · ' + plat : '') + ' · ' + fJamDetik(sekarang()) + ' WIB ' + tglWib(sekarang());
+  const tinggi = Math.round(c.width / 14);
+  g.font = 'bold ' + Math.max(14, Math.round(c.width / 30)) + 'px sans-serif';
+  g.fillStyle = 'rgba(0,0,0,.55)'; g.fillRect(0, c.height - tinggi, c.width, tinggi);
+  g.fillStyle = '#fff'; g.fillText(cap, 10, c.height - Math.round(tinggi / 3));
+  let q = 0.82;
+  const coba = () => c.toBlob(b => {
+    if (!b) return galat('galatAbsen', 'Gagal memproses foto. Coba lagi.');
+    if (b.size > MAKS_FOTO && q > 0.35) { q -= 0.1; return coba(); }
+    absen.foto[k] = b; absen.path[k] = null;
+    const img = slotEl(k, 'img'); img.src = URL.createObjectURL(b);
+    tutupKamera();
+    tampil_(img, true); tampil_(slotEl(k, '[data-aksi=jepret]'), false); tampil_(slotEl(k, '[data-aksi=ulang]'), true);
+    cekSiap();
+  }, 'image/jpeg', q);
+  coba();
+}
+
+function cekSiap() {
+  if (!absen) return;
+  cekLembur(false);
+  const kurang = [], masuk = absen.jenis === 'masuk', km = $('km').value.trim();
+  if (masuk && !$('plat').value) kurang.push('plat');
+  if (masuk && !absen.shift) kurang.push('shift');
+  if (km === '' || !(Number(km) >= 0)) kurang.push('angka KM');
+  if (absen.lat == null) kurang.push('lokasi GPS');
+  if (absen.luar && $('alasan').value.trim().length < 5) kurang.push('alasan di luar lokasi');
+  if (!absen.foto.km) kurang.push('foto odometer');
+  if (!absen.foto.selfie) kurang.push('selfie');
+  if (!$('lemburBox').classList.contains('sembunyi') && $('lemburTugas').value.trim().length < 5) kurang.push('tugas lembur');
+  $('sisaLangkah').textContent = kurang.length ? 'Belum lengkap: ' + kurang.join(', ') + '.' : '✓ Semua sudah lengkap.';
+  $('btnKirim').disabled = kurang.length > 0;
+}
+
+async function unggah(k) {
+  if (absen.path[k]) return absen.path[k];
+  const path = ST.driver_id + '/' + tglWib(sekarang()) + '-' + absen.jenis + '-' + k + '-' + Math.random().toString(36).slice(2, 10) + '.jpg';
+  const { error } = await sb.storage.from(BUCKET).upload(path, absen.foto[k], { contentType: 'image/jpeg', upsert: false });
+  if (error) throw error;
+  absen.path[k] = path;   // kalau langkah berikut gagal, foto tidak perlu diunggah ulang
+  return path;
+}
+
+$('btnKirim').onclick = async () => {
+  tampil('galatAbsen', false);
+  const btn = $('btnKirim'); btn.disabled = true;
+  try {
+    btn.textContent = 'Mengunggah foto odometer…'; await unggah('km');
+    btn.textContent = 'Mengunggah selfie…'; await unggah('selfie');
+    btn.textContent = 'Mengirim absen…';
+    const umum = { p_lat: absen.lat, p_lng: absen.lng, p_akurasi: absen.akurasi, p_foto: absen.path.selfie, p_foto_km: absen.path.km,
+                   p_km: Number($('km').value), p_alasan: absen.luar ? $('alasan').value.trim() : null };
+    const { data, error } = absen.jenis === 'masuk'
+      ? await sb.rpc('absen_masuk', Object.assign(umum, { p_plat: $('plat').value, p_shift: absen.shift }))
+      : await sb.rpc('absen_pulang', Object.assign(umum, { p_lembur_tugas: $('lemburTugas').value.trim() || null }));
+    if (error) throw error;
+    tampilSukses(data);
+  } catch (e) {
+    const m = pesanGalat(e);
+    if (/^LEMBUR:/.test(m)) {
+      cekLembur(true); $('infoLembur').textContent = m.replace(/^LEMBUR:\s*/, '');
+      galat('galatAbsen', 'Absen BELUM tercatat. Isi tugas lembur di atas, lalu kirim lagi.');
+      $('lemburTugas').focus();
+    } else galat('galatAbsen', 'Absen BELUM tercatat. ' + m + ' Tekan tombol di atas untuk coba lagi.');
+    btn.textContent = 'COBA KIRIM LAGI'; cekSiap();
+  }
+};
+
+$('btnBatal').onclick = () => { tutupKamera(); absen = null; tampilUtama(); };
+
+function tampilSukses(d) {
+  tutupKamera();
+  const masuk = absen.jenis === 'masuk';
+  $('suksesJudul').textContent = masuk ? 'Absen masuk tercatat' : 'Absen pulang tercatat';
+  $('suksesJam').textContent = fJam(masuk ? d.masuk : d.pulang) + ' WIB';
+  const info = [];
+  if (masuk) {
+    info.push('Plat ' + d.plat + ' · shift ' + d.shift + ' · tanggal kerja ' + fTglPendek(d.tanggal) + '.');
+    if (d.telat > 0) info.push('Tercatat telat ' + d.telat + ' menit.');
+    if (d.beda) info.push('Berbeda dari penugasan admin, sudah ditandai.');
+  } else {
+    info.push('Lama kerja ' + String(d.jam).replace('.', ',') + ' jam · jarak tempuh ' + d.km + ' km.');
+    if (d.lembur_menit > 0) info.push('Lembur ' + d.lembur_menit + ' menit diajukan, menunggu persetujuan admin.');
+  }
+  if (d.luar) info.push('Ditandai di luar lokasi.');
+  $('suksesInfo').textContent = info.join(' ');
+  absen = null;
+  ke('layarSukses');
+}
+$('btnSelesai').onclick = muatStatus;
+
+if ('serviceWorker' in navigator && location.protocol === 'https:') {
+  window.addEventListener('load', () => { navigator.serviceWorker.register('../sw.js', { scope: '../' }).catch(() => {}); });
+}
+mulai();
+</script>
+</body>
+</html>
