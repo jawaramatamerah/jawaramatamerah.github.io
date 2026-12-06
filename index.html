@@ -4724,7 +4724,7 @@ function abLemburHtml() {
       <label class="block"><span class="text-xs text-slate-400 block">Cari driver</span><input id="abQ" value="${esc(AB.q)}" placeholder="Nama driver" class="${AB_CLS}"></label>
       <button type="button" id="abSetujuSemua" class="h-10 px-4 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-semibold">Setujui yang dicentang</button></div>
     ${AB.nMenunggu ? `<p class="text-sm text-amber-300">${AB.nMenunggu} lembur menunggu persetujuan (semua bulan).</p>` : ''}
-    <p class="text-xs text-slate-400">Lembur dihitung otomatis: kerja lewat jam kerja lokasi (12 jam) dihitung dari jam mulai shift (atau jam masuk bila datang terlambat). Lembur yang disetujui masuk ke data lembur (sumber Absensi) dan Slip Gaji bulan itu diperbarui. Keputusan bisa diubah; data lembur ikut diperbarui.</p>
+    <p class="text-xs text-slate-400">Lembur dihitung otomatis: kerja lewat jam kerja lokasi (12 jam) dihitung dari jam mulai shift (atau jam masuk bila datang terlambat). Lewat kurang dari batas minimal lokasi (bawaan 30 menit) tidak dihitung. Lembur yang disetujui masuk ke data lembur (sumber Absensi) dan Slip Gaji bulan itu diperbarui. Keputusan bisa diubah; data lembur ikut diperbarui.</p>
     <div class="overflow-x-auto rounded-xl border border-[#20253a]"><table class="w-full text-sm"><thead class="bg-[#141829] text-left text-xs text-slate-400"><tr><th class="px-3 py-2"><input type="checkbox" id="abLcAll" class="w-4 h-4"></th><th class="px-3 py-2">Tanggal</th><th class="px-3 py-2">Driver</th><th class="px-3 py-2">Absen</th><th class="px-3 py-2">Lembur</th><th class="px-3 py-2">Tugas</th><th class="px-3 py-2">Status</th><th class="px-3 py-2"></th></tr></thead>
     <tbody>${tr || `<tr><td colspan="8" class="px-3 py-8 text-center text-slate-400">Tidak ada lembur berstatus ${esc(st.toLowerCase())} di bulan ini.</td></tr>`}</tbody></table></div>`;
 }
@@ -4792,7 +4792,7 @@ function abLokasiHtml() {
     const n = AB.akun.filter(a => a.lokasi_id === l.id).length;
     return `<tr class="border-t border-[#20253a]"><td class="px-3 py-2"><b>${esc(l.nama)}</b><div class="text-[11px] text-slate-400">${esc(l.client)}</div></td>
     <td class="px-3 py-2 whitespace-nowrap text-xs">${Number(l.lat).toFixed(6)}, ${Number(l.lng).toFixed(6)} ${abMaps(l.lat, l.lng)}</td><td class="px-3 py-2 text-center">${l.radius_m} m</td>
-    <td class="px-3 py-2 whitespace-nowrap text-xs">Siang ${String(l.jam_siang).slice(0, 5)} / Malam ${String(l.jam_malam).slice(0, 5)}<div class="text-slate-400">toleransi ${l.toleransi_menit} mnt, kerja ${Number(l.jam_kerja)} jam</div></td>
+    <td class="px-3 py-2 whitespace-nowrap text-xs">Siang ${String(l.jam_siang).slice(0, 5)} / Malam ${String(l.jam_malam).slice(0, 5)}<div class="text-slate-400">toleransi ${l.toleransi_menit} mnt, kerja ${Number(l.jam_kerja)} jam, lembur min. ${l.lembur_min_menit != null ? l.lembur_min_menit : 30} mnt</div></td>
     <td class="px-3 py-2 text-center">${n}</td><td class="px-3 py-2">${l.aktif ? badge('Aktif', 'bg-emerald-600/30 text-emerald-300') : badge('Nonaktif', 'bg-slate-600/40 text-slate-300')}</td>
     <td class="px-3 py-2 whitespace-nowrap space-x-3"><button type="button" data-abloked="${esc(l.id)}" class="text-xs underline text-amber-300">Ubah</button>${CANDEL() ? `<button type="button" data-ablokdel="${esc(l.id)}" class="text-xs underline text-red-300">Hapus</button>` : ''}</td></tr>`;
   }).join('');
@@ -4951,13 +4951,14 @@ function abLokForm(l) {
     <label class="block"><span class="text-xs text-slate-400">Jam masuk shift siang</span><input type="time" name="jam_siang" value="${l ? jam(l.jam_siang) : '06:00'}" class="${cls}"></label>
     <label class="block"><span class="text-xs text-slate-400">Jam masuk shift malam</span><input type="time" name="jam_malam" value="${l ? jam(l.jam_malam) : '18:00'}" class="${cls}"></label>
     <label class="block"><span class="text-xs text-slate-400">Toleransi telat (menit)</span><input type="number" name="toleransi_menit" min="0" max="240" value="${l ? l.toleransi_menit : 15}" class="${cls}"></label>
-    <label class="block"><span class="text-xs text-slate-400">Jam kerja normal (di atasnya lembur)</span><input type="number" name="jam_kerja" min="1" max="24" step="0.5" value="${l ? Number(l.jam_kerja) : 12}" class="${cls}"></label></div>`;
+    <label class="block"><span class="text-xs text-slate-400">Jam kerja normal (di atasnya lembur)</span><input type="number" name="jam_kerja" min="1" max="24" step="0.5" value="${l ? Number(l.jam_kerja) : 12}" class="${cls}"></label>
+    <label class="block"><span class="text-xs text-slate-400">Lembur minimal (menit); kurang dari ini tidak dihitung</span><input type="number" name="lembur_min_menit" min="0" max="240" value="${l && l.lembur_min_menit != null ? l.lembur_min_menit : 30}" class="${cls}"></label></div>`;
   openModal(l ? 'Ubah lokasi absen' : 'Tambah lokasi absen', html, async o => {
     const m = String(o.koor).match(/(-?\d+(?:\.\d+)?)\s*[,;\s]\s*(-?\d+(?:\.\d+)?)/);
     if (!m) throw new Error('Koordinat tidak terbaca. Contoh: -2.4960, 103.6980');
     const lat = Number(m[1]), lng = Number(m[2]);
     if (Math.abs(lat) > 90 || Math.abs(lng) > 180) throw new Error('Koordinat di luar jangkauan. Pastikan urutannya lintang dulu, lalu bujur.');
-    const data = { client: o.client, nama: o.nama.trim(), lat, lng, radius_m: parseInt(o.radius_m, 10) || 300, aktif: o.aktif === '1', jam_siang: o.jam_siang || '06:00', jam_malam: o.jam_malam || '18:00', toleransi_menit: parseInt(o.toleransi_menit, 10) || 0, jam_kerja: Number(o.jam_kerja) || 12 };
+    const data = { client: o.client, nama: o.nama.trim(), lat, lng, radius_m: parseInt(o.radius_m, 10) || 300, aktif: o.aktif === '1', jam_siang: o.jam_siang || '06:00', jam_malam: o.jam_malam || '18:00', toleransi_menit: parseInt(o.toleransi_menit, 10) || 0, jam_kerja: Number(o.jam_kerja) || 12, lembur_min_menit: Math.max(0, parseInt(o.lembur_min_menit, 10) || 0) };
     if (l) abMust(await abSb().from('lokasi_absen').update(data).eq('id', l.id)); else abMust(await abSb().from('lokasi_absen').insert(data));
     closeM(); toast('Lokasi disimpan.'); renderAbsensi();
   });

@@ -401,8 +401,8 @@ function menitLembur() {
 }
 function cekLembur(paksa) {
   if (absen.jenis !== 'pulang') return;
-  const m = menitLembur();
-  if (m > 0 || paksa) {
+  const m = menitLembur(), minimal = ST.lembur_min != null ? Number(ST.lembur_min) : 30;
+  if ((m > 0 && m >= minimal) || paksa) {
     const jam = Math.floor(Math.max(m, 0) / 60), mnt = Math.max(m, 0) % 60;
     $('infoLembur').textContent = 'Kamu sudah bekerja lebih dari ' + (ST.jam_kerja || 12) + ' jam' + (m > 0 ? ' (lembur ±' + (jam ? jam + ' jam ' : '') + mnt + ' menit)' : '') + '. Isi tugas lemburnya.';
     tampil('lemburBox', true);
