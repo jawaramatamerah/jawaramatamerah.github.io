@@ -4833,7 +4833,7 @@ function abCetakHtml() {
       <button type="button" id="abCetakTs" class="h-10 px-4 rounded-lg bg-red-600 hover:bg-red-500 text-white text-sm font-semibold">Cetak timesheet</button>
       <button type="button" id="abCetakLb" class="h-10 px-4 rounded-lg border border-[#2b3150] text-slate-200 hover:bg-[#1b2033] text-sm">Cetak form lembur (${nLb})</button></div>
     <div class="flex flex-wrap items-end gap-2">
-      <label class="block"><span class="text-xs text-slate-400 block">Penanda tangan klien di timesheet (pisahkan dengan koma, maks. 3)</span><input id="abTtdTs" value="${esc(t.ts)}" class="${AB_CLS} w-80"></label>
+      <label class="block"><span class="text-xs text-slate-400 block">Penanda tangan klien di timesheet (kolom Diketahui Oleh, pisahkan dengan koma)</span><input id="abTtdTs" value="${esc(t.ts)}" class="${AB_CLS} w-80"></label>
       <label class="block"><span class="text-xs text-slate-400 block">Nama klien di form lembur (kolom Diketahui Oleh)</span><input id="abTtdLb" value="${esc(t.lb)}" class="${AB_CLS} w-72"></label></div>
     <p class="text-xs text-slate-400">Timesheet diisi dari absen: centang di kolom jam kerja sesuai shift, unit dari plat yang dipakai, keterangan Izin/Sakit/Cuti/Alpa dan lembur yang disetujui. Hari tanpa absen dibiarkan kosong untuk ditulis tangan. Form lembur hanya untuk lembur yang sudah disetujui; satu form per tanggal lembur, dua salinan per lembar. Di jendela cetak pilih <b>Simpan sebagai PDF</b> atau langsung printer. Ukuran kertas: timesheet F4 (216 x 330 mm), form lembur 215 x 345 mm.</p>
     <div class="overflow-x-auto rounded-xl border border-[#20253a]"><table class="w-full text-sm"><thead class="bg-[#141829] text-xs text-slate-400"><tr><th class="px-3 py-2 text-left">Driver</th><th class="px-3 py-2 text-left">Lokasi</th><th class="px-3 py-2">Hari kerja</th><th class="px-3 py-2">Siang</th><th class="px-3 py-2">Malam</th><th class="px-3 py-2">Izin/Sakit/Cuti/Alpa</th><th class="px-3 py-2">Lembur disetujui</th><th class="px-3 py-2">Cetak</th></tr></thead>
@@ -4860,8 +4860,7 @@ function abCetakTimesheet(id) {
   const d = abCetakData().filter(o => !id || o.id === id);
   if (!d.length) return toast('Tidak ada data absen untuk dicetak.', true);
   const [y, m] = AB.bln.split('-').map(Number), nHari = new Date(Date.UTC(y, m, 0)).getUTCDate(), bulan = AB_BLN[m - 1] + ' ' + y;
-  const ttd = abTtdAmbil(AB.client).ts.split(',').map(s => s.trim()).filter(Boolean).slice(0, 3);
-  const label = ['DRIVER', ...ttd, 'CV. JMM'];
+  const ttd = abTtdAmbil(AB.client).ts.split(',').map(s => s.trim()).filter(Boolean);
   const V = '&#10003;';
   const hal = d.map(o => {
     let hk = 0;
@@ -4883,7 +4882,7 @@ function abCetakTimesheet(id) {
 <thead><tr><th rowspan="2">NO</th><th rowspan="2">TANGGAL</th><th colspan="2">JAM KERJA</th><th rowspan="2">UNIT</th><th rowspan="2">KETERANGAN</th><th colspan="2">TANDA TANGAN</th></tr>
 <tr><th>06.00 - 18.00</th><th>18.00-06.00</th><th>DRIVER</th><th>USER</th></tr></thead>
 <tbody>${baris}<tr class="jml"><td colspan="4"><b>Jumlah Hari Kerja</b></td><td></td><td></td><td colspan="2"><b>${hk ? hk + ' ' : ''}Hari Kerja</b></td></tr></tbody></table>
-<div class="dk">Diketahui Oleh :</div><div class="ttd">${label.map(l => `<div>${esc(l)}</div>`).join('')}</div></div>`;
+<div class="ttd"><div><div>Diajukan Oleh :</div><b>DRIVER</b></div><div><div>Diketahui Oleh :</div><b>${esc(ttd.join(' / '))}</b></div><div><div>Disetujui Oleh :</div><b>CV. JMM</b></div></div></div>`;
   }).join('');
   const css = `@page{size:216mm 330mm;margin:0}
 .ts{width:216mm;height:330mm;padding:10mm 14mm 8mm;font-family:'Times New Roman',Times,serif;font-size:9pt}
@@ -4892,7 +4891,7 @@ function abCetakTimesheet(id) {
 .ts .idt .isi{width:95mm;border-bottom:.6pt solid #000;font-weight:normal}
 .ts .tb{width:100%;border-collapse:collapse;table-layout:fixed}.ts .tb th,.ts .tb td{border:.6pt solid #000;text-align:center;padding:0 1mm;height:6.25mm;overflow:hidden;white-space:nowrap}
 .ts .tb th{font-weight:bold;height:6mm}.ts .tb .v{font-size:11pt}.ts .tb .ket{font-size:7.5pt;white-space:normal;line-height:1.05}.ts .tb .jml td{height:7mm}
-.ts .dk{margin-top:4mm;font-weight:bold}.ts .ttd{display:flex;justify-content:space-around;margin-top:20mm;font-weight:bold}.ts .ttd div{min-width:28mm;text-align:center}`;
+.ts .ttd{display:flex;justify-content:space-between;margin-top:5mm;text-align:center}.ts .ttd>div{width:31%}.ts .ttd>div>div{font-weight:bold;margin-bottom:20mm}`;
   const nm = d.length === 1 ? d[0].driver : 'Semua Driver';
   abBukaCetak(`Timesheet_${nm}_${abTtdAmbil(AB.client).lb || AB.client}_${AB_BLN[m - 1].charAt(0) + AB_BLN[m - 1].slice(1).toLowerCase()}_${y}`.replace(/[\\/:*?"<>|]/g, ''), css, hal);
 }
