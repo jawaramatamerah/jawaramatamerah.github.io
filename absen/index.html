@@ -35,7 +35,7 @@
   .b-pulang { background: var(--oranye); }
   .b-utama { background: var(--merah); }
   .b-dua { background: #24304f; font-size: 18px; padding: 14px; }
-  .b-wa { display: block; text-align: center; text-decoration: none; background: #1fa855; color: #fff; font-weight: 800; font-size: 19px; padding: 15px; border-radius: 14px; margin-top: 14px; }
+  .b-wa { background: #1fa855; font-size: 19px; padding: 15px; margin-top: 14px; }
   .b-teks { background: none; color: var(--redup); font-size: 16px; font-weight: 600; text-decoration: underline; padding: 10px; }
   .galat { background: rgba(229,51,59,.15); color: #fecaca; border: 1px solid rgba(229,51,59,.5); padding: 12px; border-radius: 12px; margin-top: 12px; font-weight: 600; }
   .info { background: rgba(79,124,255,.12); color: #c7d4ff; padding: 12px; border-radius: 12px; margin-top: 12px; }
@@ -172,7 +172,8 @@
       <div class="besar" id="suksesJudul"></div>
       <div class="jam" id="suksesJam"></div>
       <div id="suksesInfo" class="redup"></div>
-      <a class="b-wa" id="btnWa" href="#" target="_blank" rel="noopener">📲 Kirim laporan ke grup WA</a>
+      <button type="button" class="b-wa" id="btnWa">📲 Kirim laporan ke grup WA</button>
+      <div id="infoWa" class="redup sembunyi" style="margin-top:8px"></div>
       <button class="b-dua" id="btnSelesai">Kembali</button>
     </div>
   </section>
@@ -596,11 +597,96 @@ function tampilSukses(d) {
   }
   if (d.luar) info.push('Ditandai di luar lokasi.');
   $('suksesInfo').textContent = info.join(' ');
-  $('btnWa').href = 'https://wa.me/?text=' + encodeURIComponent(teksWa(d, masuk));
+  WA = { teks: teksWa(d, masuk), file: null, nama: 'Absen-' + (masuk ? 'Masuk' : 'Pulang') + '-' + String(ST.nama || '').replace(/\s+/g, '-') + '-' + tglWib(sekarang()) + '.jpg' };
+  tampil('infoWa', false); $('btnWa').disabled = true; $('btnWa').textContent = '⏳ Menyiapkan gambar laporan…';
+  // Gambar disiapkan lebih dulu supaya saat tombol ditekan menu Bagikan bisa langsung terbuka
+  buatGambarWa(d, masuk, Object.assign({}, absen.foto)).then(f => { WA.file = f; }).catch(() => { WA.file = null; })
+    .finally(() => { $('btnWa').disabled = false; $('btnWa').textContent = '📲 Kirim laporan ke grup WA'; });
   absen = null;
   ke('layarSukses');
 }
 $('btnSelesai').onclick = muatStatus;
+
+let WA = null;
+$('btnWa').onclick = async () => {
+  if (!WA) return;
+  let tersalin = false;
+  try { await navigator.clipboard.writeText(WA.teks); tersalin = true; } catch (e) { /* clipboard tidak tersedia */ }
+  try {
+    if (WA.file && navigator.canShare && navigator.canShare({ files: [WA.file], text: WA.teks })) {
+      // gambar + teks sekaligus; di WhatsApp teks menjadi keterangan gambar
+      await navigator.share({ files: [WA.file], text: WA.teks });
+    } else if (WA.file && navigator.canShare && navigator.canShare({ files: [WA.file] })) {
+      await navigator.share({ files: [WA.file] });
+      if (tersalin) infoWa('Teks laporan sudah disalin. Tempel (paste) di kolom keterangan gambar WhatsApp.');
+    } else {
+      if (WA.file) { const a = document.createElement('a'); a.href = URL.createObjectURL(WA.file); a.download = WA.file.name; a.click(); }
+      location.href = 'https://wa.me/?text=' + encodeURIComponent(WA.teks);
+      if (WA.file) infoWa('Gambar laporan sudah diunduh ke galeri. Lampirkan di grup WhatsApp.');
+    }
+  } catch (e) {
+    if (e.name !== 'AbortError') { location.href = 'https://wa.me/?text=' + encodeURIComponent(WA.teks); }
+  }
+};
+function infoWa(t) { $('infoWa').textContent = t; tampil('infoWa', true); }
+
+// Gambar laporan seperti struk: kop JMM, data absen, foto odometer dan selfie
+async function buatGambarWa(d, masuk, foto) {
+  const muat = src => new Promise((ok, gagal) => { const i = new Image(); i.onload = () => ok(i); i.onerror = gagal; i.src = src; });
+  const a = ST.absen || {}, ang = n => Number(n).toLocaleString('id-ID');
+  const shift = masuk ? d.shift : a.shift, plat = masuk ? d.plat : a.plat, km = Number($('km').value);
+  const jamShift = shift === 'Siang' ? ST.jam_siang + '–' + ST.jam_malam : ST.jam_malam + '–' + ST.jam_siang;
+  const waktu = masuk ? d.masuk : d.pulang, lok = ST.lokasi ? ST.lokasi.nama : '-';
+  const baris = [['Nama', ST.nama || '-'], ['Client', ST.client || '-'], ['Tanggal', fTgl(waktu)], ['Jam', fJam(waktu) + ' WIB'],
+    ['Shift', (shift || '-') + ' (' + jamShift + ')' + (masuk && d.dobel ? ' · DOBEL' : '')], ['Unit', plat || '-']];
+  if (masuk) baris.push(['KM', ang(km)]);
+  else baris.push(['KM', (a.km_masuk != null ? ang(a.km_masuk) : '-') + ' → ' + ang(km)], ['Jarak', ang(d.km) + ' km'], ['Lama kerja', String(d.jam).replace('.', ',') + ' jam']);
+  if (masuk && d.telat > 0) baris.push(['Telat', d.telat + ' menit', '#b45309']);
+  if (!masuk && d.lembur_menit > 0) baris.push(['Lembur', d.lembur_menit + ' menit (menunggu persetujuan)', '#b45309'], ['Tugas', $('lemburTugas').value.trim()]);
+  baris.push(['Lokasi', d.luar ? 'DI LUAR LOKASI ' + (d.jarak != null ? ang(d.jarak) + ' m dari ' : '') + lok : lok + ' (dalam radius)', d.luar ? '#b91c1c' : '#15803d']);
+  if (d.luar && $('alasan').value.trim()) baris.push(['Alasan', $('alasan').value.trim()]);
+
+  const W = 1080, P = 48, LBL = 230, c = document.createElement('canvas'), g = c.getContext('2d');
+  const potong = (t, w, font) => { g.font = font; const out = []; let s = ''; String(t).split(' ').forEach(k => { const u = s ? s + ' ' + k : k; if (g.measureText(u).width > w && s) { out.push(s); s = k; } else s = u; }); out.push(s); return out; };
+  const FONT = '34px sans-serif', FONTB = 'bold 34px sans-serif', LH = 48;
+  const isi = baris.map(b => potong(b[1], W - 2 * P - LBL, FONTB));
+  const imgs = [];
+  for (const k of ['km', 'selfie']) if (foto[k]) { try { imgs.push([k, await muat(URL.createObjectURL(foto[k]))]); } catch (e) { /* lewati */ } }
+  const fw = imgs.length ? (W - 2 * P - 24 * (imgs.length - 1)) / imgs.length : 0;
+  const FH = imgs.length ? Math.min(760, Math.max(...imgs.map(([, im]) => fw * im.height / im.width))) : 0;
+  c.width = W; c.height = 190 + 40 + isi.reduce((s, x) => s + x.length * LH + 14, 0) + 30 + (FH ? FH + 90 : 0) + 80;
+  g.fillStyle = '#fff'; g.fillRect(0, 0, W, c.height);
+  // kop
+  g.fillStyle = '#b91c1c'; g.fillRect(0, 0, W, 190);
+  try { const logo = await muat('../icon-192.png'); g.fillStyle = '#fff'; g.fillRect(P - 6, 29, 132, 132); g.drawImage(logo, P, 35, 120, 120); } catch (e) { /* tanpa logo */ }
+  g.fillStyle = '#fff'; g.font = 'bold 56px sans-serif'; g.fillText(masuk ? 'ABSEN MASUK' : 'ABSEN PULANG', P + 160, 98);
+  g.font = '32px sans-serif'; g.fillText('CV. Jawara Mata Merah · Laporan Driver', P + 160, 146);
+  // data
+  let y = 190 + 40;
+  baris.forEach((b, i) => {
+    g.font = FONT; g.fillStyle = '#64748b'; g.fillText(b[0], P, y + 34);
+    g.font = FONTB; g.fillStyle = b[2] || '#0f172a';
+    isi[i].forEach((t, j) => g.fillText(t, P + LBL, y + 34 + j * LH));
+    y += isi[i].length * LH + 14;
+    g.strokeStyle = '#e2e8f0'; g.setLineDash([8, 8]); g.beginPath(); g.moveTo(P, y - 4); g.lineTo(W - P, y - 4); g.stroke(); g.setLineDash([]);
+  });
+  y += 30;
+  // foto: odometer dan selfie berdampingan
+  if (FH) {
+    imgs.forEach(([k, im], i) => {
+      // foto utuh (tidak dipotong) supaya angka odometer tetap terbaca
+      const x = P + i * (fw + 24), s = Math.min(fw / im.width, FH / im.height), dw = im.width * s, dh = im.height * s;
+      g.fillStyle = '#f1f5f9'; g.fillRect(x, y, fw, FH);
+      g.drawImage(im, x + (fw - dw) / 2, y + (FH - dh) / 2, dw, dh);
+      g.strokeStyle = '#cbd5e1'; g.lineWidth = 2; g.strokeRect(x, y, fw, FH); g.lineWidth = 1;
+      g.font = 'bold 30px sans-serif'; g.fillStyle = '#334155'; g.fillText(k === 'km' ? 'Foto odometer' : 'Foto selfie', x, y + FH + 44);
+    });
+    y += FH + 90;
+  }
+  g.font = '26px sans-serif'; g.fillStyle = '#94a3b8'; g.fillText('Dicatat oleh sistem absensi JMM · ' + fJamDetik(sekarang()) + ' WIB', P, y + 30);
+  const blob = await new Promise(ok => c.toBlob(ok, 'image/jpeg', 0.85));
+  return new File([blob], WA.nama, { type: 'image/jpeg' });
+}
 
 // Teks laporan untuk grup WhatsApp. Driver memilih grup sendiri; foto bisa dilampirkan manual.
 function teksWa(d, masuk) {
