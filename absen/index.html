@@ -95,6 +95,7 @@
     </div>
     <button class="b-masuk" id="btnMasuk">ABSEN MASUK</button>
     <button class="b-pulang" id="btnPulang">ABSEN PULANG</button>
+    <button class="b-dua sembunyi" id="btnLembur" style="margin-top:12px">📝 AJUKAN LEMBUR</button>
     <div class="kartu" style="margin-top:18px">
       <b>Riwayat 7 hari</b>
       <table id="riwayat"></table>
@@ -151,17 +152,33 @@
         <button class="b-dua sembunyi" data-aksi="ulang">Ulangi selfie</button>
       </div>
 
-      <div class="langkah sembunyi" id="lemburBox">
-        <div class="peringatan" id="infoLembur"></div>
-        <label for="lemburTugas">Tugas lembur (wajib)</label>
-        <textarea id="lemburTugas" maxlength="300" placeholder="Contoh: antar tamu ke bandara Palembang"></textarea>
-        <div class="redup">Lembur akan diperiksa dan disetujui admin.</div>
-      </div>
-
       <div id="sisaLangkah" class="redup" style="margin-top:12px"></div>
       <button class="b-utama" id="btnKirim" disabled>KIRIM ABSEN</button>
       <div id="galatAbsen" class="galat sembunyi"></div>
       <button class="b-teks" id="btnBatal">Batal</button>
+    </div>
+  </section>
+
+  <!-- Pengajuan lembur -->
+  <section id="layarLembur" class="sembunyi">
+    <div class="kartu">
+      <div class="nama">Ajukan Lembur</div>
+      <div class="redup">Isi sendiri jam lembur dan tugasnya. Lembur baru dihitung setelah disetujui admin.</div>
+      <label for="lbHari">Hari kerja</label>
+      <select id="lbHari"></select>
+      <div id="lbInfo" class="info"></div>
+      <label for="lbMulai">Jam mulai lembur</label>
+      <input id="lbMulai" type="datetime-local">
+      <label for="lbSelesai">Jam selesai lembur</label>
+      <input id="lbSelesai" type="datetime-local">
+      <div id="lbDurasi" class="redup"></div>
+      <label for="lbTugas">Tugas lembur</label>
+      <textarea id="lbTugas" maxlength="300" placeholder="Contoh: antar crew ganti shift ke Rig 28"></textarea>
+      <button class="b-utama" id="lbKirim">KIRIM PENGAJUAN</button>
+      <div id="lbGalat" class="galat sembunyi"></div>
+      <div id="lbOk" class="info sembunyi"></div>
+      <button class="b-dua sembunyi" id="lbBatal" style="margin-top:12px">Batalkan pengajuan ini</button>
+      <button class="b-teks" id="lbKembali">Kembali</button>
     </div>
   </section>
 
@@ -172,6 +189,8 @@
       <div class="besar" id="suksesJudul"></div>
       <div class="jam" id="suksesJam"></div>
       <div id="suksesInfo" class="redup"></div>
+      <div id="saranLembur" class="peringatan sembunyi" style="text-align:left"></div>
+      <button type="button" class="b-dua sembunyi" id="btnLemburSukses" style="margin-top:10px">📝 Ajukan lembur</button>
       <button type="button" class="b-wa" id="btnWa">📲 Kirim laporan ke grup WA</button>
       <div id="infoWa" class="redup sembunyi" style="margin-top:8px"></div>
       <button class="b-dua" id="btnSelesai">Kembali</button>
@@ -190,7 +209,7 @@ const MAKS_FOTO = 200 * 1024;                // ±200 KB
 
 const $ = id => document.getElementById(id);
 const tampil = (id, ya) => $(id).classList.toggle('sembunyi', !ya);
-const LAYAR = ['layarMuat', 'layarLogin', 'layarUtama', 'layarAbsen', 'layarSukses'];
+const LAYAR = ['layarMuat', 'layarLogin', 'layarUtama', 'layarAbsen', 'layarSukses', 'layarLembur'];
 const ke = id => { LAYAR.forEach(x => tampil(x, x === id)); window.scrollTo(0, 0); };
 
 let sb, ST = null, selisihJam = 0, absen = null, jamTimer = null, streamKamera = null;
@@ -284,6 +303,7 @@ function tampilUtama() {
   else { st.className = 'status ok'; st.textContent = 'Sudah pulang shift ' + (a.shift || '') + ' · masuk ' + fJam(a.masuk) + ', pulang ' + fJam(a.pulang) + (a.lembur_status ? ' · lembur ' + a.lembur_status.toLowerCase() : '') + (shiftSisa().length ? ' · kalau ambil shift dobel, tekan ABSEN MASUK lagi' : ''); }
   $('btnMasuk').disabled = !!a && (!a.pulang || !shiftSisa().length);
   $('btnPulang').disabled = !(a && !a.pulang);
+  tampil('btnLembur', hariLembur().length > 0);
 
   const tb = $('riwayat'); tb.innerHTML = '';
   (ST.riwayat || []).forEach(r => {
@@ -339,8 +359,8 @@ function mulaiAbsen(jenis, sisa) {
   absen = { jenis, dobel: !!sisa, lat: null, lng: null, akurasi: null, luar: false, shift: null, foto: { km: null, selfie: null }, path: { km: null, selfie: null } };
   const masuk = jenis === 'masuk';
   $('judulAbsen').textContent = masuk ? 'Absen Masuk' : 'Absen Pulang';
-  $('alasan').value = ''; $('km').value = ''; $('lemburTugas').value = '';
-  tampil('alasanBox', false); tampil('btnUlangGps', false); tampil('galatAbsen', false); tampil('lemburBox', false);
+  $('alasan').value = ''; $('km').value = '';
+  tampil('alasanBox', false); tampil('btnUlangGps', false); tampil('galatAbsen', false);
   tampil('unitMasuk', masuk); tampil('unitPulang', !masuk);
   $('lblKm').textContent = (masuk ? '3' : '1') + '. Angka KM (odometer)';
   $('lblFotoKm').textContent = (masuk ? '4' : '2') + '. Foto odometer (KM)';
@@ -383,7 +403,6 @@ function pilihShift(sh) {
 document.querySelectorAll('[data-shift]').forEach(b => b.onclick = () => pilihShift(b.dataset.shift));
 $('plat').onchange = () => { cekBeda(); cekSiap(); };
 $('km').addEventListener('input', () => { cekKm(); cekSiap(); });
-$('lemburTugas').addEventListener('input', cekSiap);
 
 function cekBeda() {
   const u = ST.usul || {}, beda = [];
@@ -402,22 +421,11 @@ function cekKm() {
   }
   $('infoKm').textContent = t;
 }
-// Perkiraan lembur (server tetap yang menentukan): mulai shift atau jam masuk (mana yang lebih akhir) + jam kerja
-function menitLembur() {
-  const a = ST.absen; if (!a || !a.masuk) return 0;
-  const jm = a.shift === 'Siang' ? ST.jam_siang : ST.jam_malam;
-  const mulaiShift = new Date(a.tanggal + 'T' + (jm || '06:00') + ':00+07:00');
-  const mulai = Math.max(new Date(a.masuk).getTime(), mulaiShift.getTime());
-  return Math.floor((sekarang().getTime() - (mulai + Number(ST.jam_kerja || 12) * 36e5)) / 60000);
-}
-function cekLembur(paksa) {
-  if (absen.jenis !== 'pulang') return;
-  const m = menitLembur(), minimal = ST.lembur_min != null ? Number(ST.lembur_min) : 30;
-  if ((m > 0 && m >= minimal) || paksa) {
-    const jam = Math.floor(Math.max(m, 0) / 60), mnt = Math.max(m, 0) % 60;
-    $('infoLembur').textContent = 'Kamu sudah bekerja lebih dari ' + (ST.jam_kerja || 12) + ' jam' + (m > 0 ? ' (lembur ±' + (jam ? jam + ' jam ' : '') + mnt + ' menit)' : '') + '. Isi tugas lemburnya.';
-    tampil('lemburBox', true);
-  }
+// Akhir jam kerja normal: mulai shift atau jam masuk (mana yang lebih akhir) + jam kerja
+function akhirJamKerja(r) {
+  const jm = r.shift === 'Siang' ? ST.jam_siang : ST.jam_malam;
+  const mulaiShift = new Date(r.tanggal + 'T' + (jm || '06:00') + ':00+07:00');
+  return new Date(Math.max(new Date(r.masuk).getTime(), mulaiShift.getTime()) + Number(ST.jam_kerja || 12) * 36e5);
 }
 
 function ambilGps() {
@@ -531,7 +539,6 @@ function kecilkan(k, src, w, h, cermin) {
 
 function cekSiap() {
   if (!absen) return;
-  cekLembur(false);
   const kurang = [], masuk = absen.jenis === 'masuk', km = $('km').value.trim();
   if (masuk && !$('plat').value) kurang.push('plat');
   if (masuk && !absen.shift) kurang.push('shift');
@@ -540,7 +547,6 @@ function cekSiap() {
   if (absen.luar && $('alasan').value.trim().length < 5) kurang.push('alasan di luar lokasi');
   if (!absen.foto.km) kurang.push('foto odometer');
   if (!absen.foto.selfie) kurang.push('selfie');
-  if (!$('lemburBox').classList.contains('sembunyi') && $('lemburTugas').value.trim().length < 5) kurang.push('tugas lembur');
   $('sisaLangkah').textContent = kurang.length ? 'Belum lengkap: ' + kurang.join(', ') + '.' : '✓ Semua sudah lengkap.';
   $('btnKirim').disabled = kurang.length > 0;
 }
@@ -565,16 +571,11 @@ $('btnKirim').onclick = async () => {
                    p_km: Number($('km').value), p_alasan: absen.luar ? $('alasan').value.trim() : null };
     const { data, error } = absen.jenis === 'masuk'
       ? await sb.rpc('absen_masuk', Object.assign(umum, { p_plat: $('plat').value, p_shift: absen.shift }))
-      : await sb.rpc('absen_pulang', Object.assign(umum, { p_lembur_tugas: $('lemburTugas').value.trim() || null }));
+      : await sb.rpc('absen_pulang', umum);
     if (error) throw error;
     tampilSukses(data);
   } catch (e) {
-    const m = pesanGalat(e);
-    if (/^LEMBUR:/.test(m)) {
-      cekLembur(true); $('infoLembur').textContent = m.replace(/^LEMBUR:\s*/, '');
-      galat('galatAbsen', 'Absen BELUM tercatat. Isi tugas lembur di atas, lalu kirim lagi.');
-      $('lemburTugas').focus();
-    } else galat('galatAbsen', 'Absen BELUM tercatat. ' + m + ' Tekan tombol di atas untuk coba lagi.');
+    galat('galatAbsen', 'Absen BELUM tercatat. ' + pesanGalat(e) + ' Tekan tombol di atas untuk coba lagi.');
     btn.textContent = 'COBA KIRIM LAGI'; cekSiap();
   }
 };
@@ -593,10 +594,13 @@ function tampilSukses(d) {
     if (d.beda) info.push('Berbeda dari penugasan admin, sudah ditandai.');
   } else {
     info.push('Lama kerja ' + String(d.jam).replace('.', ',') + ' jam · jarak tempuh ' + d.km + ' km.');
-    if (d.lembur_menit > 0) info.push('Lembur ' + d.lembur_menit + ' menit diajukan, menunggu persetujuan admin.');
   }
   if (d.luar) info.push('Ditandai di luar lokasi.');
   $('suksesInfo').textContent = info.join(' ');
+  // Pulang lewat jam kerja: tawarkan pengajuan lembur (tidak otomatis)
+  const saran = !masuk && d.lembur_saran > 0;
+  tampil('saranLembur', saran); tampil('btnLemburSukses', saran);
+  if (saran) { $('saranLembur').textContent = 'Kamu pulang ±' + durasiTeks(d.lembur_saran) + ' lewat jam kerja. Kalau lembur, ajukan sekarang (isi jam dan tugasnya).'; LB_PILIH = d.id; }
   WA = { teks: teksWa(d, masuk), file: null, nama: 'Absen-' + (masuk ? 'Masuk' : 'Pulang') + '-' + String(ST.nama || '').replace(/\s+/g, '-') + '-' + tglWib(sekarang()) + '.jpg' };
   tampil('infoWa', false); $('btnWa').disabled = true; $('btnWa').textContent = '⏳ Menyiapkan gambar laporan…';
   // Gambar disiapkan lebih dulu supaya saat tombol ditekan menu Bagikan bisa langsung terbuka
@@ -642,7 +646,6 @@ async function buatGambarWa(d, masuk, foto) {
   if (masuk) baris.push(['KM', ang(km)]);
   else baris.push(['KM', (a.km_masuk != null ? ang(a.km_masuk) : '-') + ' → ' + ang(km)], ['Jarak', ang(d.km) + ' km'], ['Lama kerja', String(d.jam).replace('.', ',') + ' jam']);
   if (masuk && d.telat > 0) baris.push(['Telat', d.telat + ' menit', '#b45309']);
-  if (!masuk && d.lembur_menit > 0) baris.push(['Lembur', d.lembur_menit + ' menit (menunggu persetujuan)', '#b45309'], ['Tugas', $('lemburTugas').value.trim()]);
   baris.push(['Lokasi', d.luar ? 'DI LUAR LOKASI ' + (d.jarak != null ? ang(d.jarak) + ' m dari ' : '') + lok : lok + ' (dalam radius)', d.luar ? '#b91c1c' : '#15803d']);
   if (d.luar && $('alasan').value.trim()) baris.push(['Alasan', $('alasan').value.trim()]);
 
@@ -702,11 +705,73 @@ function teksWa(d, masuk) {
   if (masuk) t.push('🔢 KM ' + ang(km));
   else t.push('🔢 KM ' + (a.km_masuk != null ? ang(a.km_masuk) : '-') + ' → ' + ang(km) + ' (' + ang(d.km) + ' km)', '⏱️ Lama kerja ' + String(d.jam).replace('.', ',') + ' jam');
   if (masuk && d.telat > 0) t.push('⏰ Telat ' + d.telat + ' menit');
-  if (!masuk && d.lembur_menit > 0) t.push('⏳ Lembur ' + d.lembur_menit + ' menit: ' + $('lemburTugas').value.trim() + ' (menunggu persetujuan)');
   const lok = ST.lokasi ? ST.lokasi.nama : '';
   t.push(d.luar ? '⚠️ Di luar lokasi ' + (d.jarak != null ? ang(d.jarak) + ' m dari ' : '') + lok + ($('alasan').value.trim() ? ': ' + $('alasan').value.trim() : '') : '📍 ' + (lok || 'Lokasi') + ' (dalam radius)');
   return t.join('\n');
 }
+
+/* ---------- Pengajuan lembur oleh driver (disetujui admin) ---------- */
+let LB_PILIH = null;
+const durasiTeks = m => { m = Math.max(0, Math.round(m)); const j = Math.floor(m / 60), n = m % 60; return (j ? j + ' jam' : '') + (j && n ? ' ' : '') + (n || !j ? n + ' menit' : ''); };
+const keInput = d => { const w = new Date(new Date(d).getTime() + 7 * 36e5).toISOString(); return w.slice(0, 16); };   // WIB untuk datetime-local
+const dariInput = s => s ? new Date(s + ':00+07:00') : null;
+// Hari yang bisa diajukan: hadir, sudah absen pulang, lembur belum diputus admin (7 hari terakhir)
+const hariLembur = () => (ST && ST.riwayat || []).filter(r => r.id && r.status === 'Hadir' && r.masuk && r.pulang && !['Disetujui', 'Ditolak'].includes(r.lembur_status));
+function bukaLembur(id) {
+  const hs = hariLembur(); if (!hs.length) return;
+  const sel = $('lbHari'); sel.innerHTML = '';
+  hs.forEach(r => { const o = document.createElement('option'); o.value = r.id;
+    o.textContent = fTglPendek(r.tanggal) + ' · ' + (r.shift === 'Malam' ? '🌙 Malam' : '☀️ Siang') + ' · ' + fJam(r.masuk) + '–' + fJam(r.pulang) + (r.lembur_status === 'Menunggu' ? ' (sudah diajukan)' : '');
+    sel.append(o); });
+  sel.value = hs.some(r => r.id === id) ? id : hs[0].id;
+  $('lbTugas').value = ''; tampil('lbGalat', false); tampil('lbOk', false); $('lbKirim').disabled = false; $('lbKirim').textContent = 'KIRIM PENGAJUAN';
+  isiLembur(); ke('layarLembur');
+}
+function isiLembur() {
+  const r = hariLembur().find(x => x.id === $('lbHari').value); if (!r) return;
+  const akhir = akhirJamKerja(r), pulang = new Date(r.pulang);
+  $('lbInfo').textContent = 'Masuk ' + fJam(r.masuk) + ', pulang ' + fJam(r.pulang) + '. Jam kerja normal (' + (ST.jam_kerja || 12) + ' jam) sampai ' + fJam(akhir) + '.' + (r.lembur_status === 'Menunggu' ? ' Sudah diajukan, menunggu admin; boleh diubah.' : '');
+  if (r.lembur_status === 'Menunggu' && r.lembur_mulai) {
+    $('lbMulai').value = keInput(r.lembur_mulai);
+    $('lbSelesai').value = keInput(new Date(r.lembur_mulai).getTime() + (r.lembur_menit_ajuan || 0) * 6e4);
+    $('lbTugas').value = r.lembur_tugas || '';
+  } else {
+    $('lbMulai').value = keInput(akhir < pulang ? akhir : r.masuk);
+    $('lbSelesai').value = keInput(pulang);
+    $('lbTugas').value = '';
+  }
+  tampil('lbBatal', r.lembur_status === 'Menunggu');
+  hitungLembur();
+}
+function hitungLembur() {
+  const m = dariInput($('lbMulai').value), s = dariInput($('lbSelesai').value);
+  $('lbDurasi').textContent = m && s && s > m ? 'Lama lembur: ' + durasiTeks((s - m) / 6e4) : 'Isi jam mulai dan jam selesai.';
+}
+$('lbHari').onchange = () => { tampil('lbGalat', false); isiLembur(); };
+$('lbMulai').oninput = hitungLembur; $('lbSelesai').oninput = hitungLembur;
+$('btnLembur').onclick = () => bukaLembur(ST.absen && ST.absen.id);
+$('btnLemburSukses').onclick = async () => { await muatStatus(); bukaLembur(LB_PILIH); };
+$('lbKembali').onclick = muatStatus;
+$('lbKirim').onclick = async () => {
+  tampil('lbGalat', false); tampil('lbOk', false);
+  const m = dariInput($('lbMulai').value), s = dariInput($('lbSelesai').value), tugas = $('lbTugas').value.trim();
+  if (!m || !s || s <= m) return galat('lbGalat', 'Jam selesai harus setelah jam mulai.');
+  if (tugas.length < 5) return galat('lbGalat', 'Isi tugas lembur dengan jelas.');
+  const btn = $('lbKirim'); btn.disabled = true; btn.textContent = 'Mengirim…';
+  try {
+    const { data, error } = await sb.rpc('ajukan_lembur', { p_id: $('lbHari').value, p_mulai: m.toISOString(), p_selesai: s.toISOString(), p_tugas: tugas });
+    if (error) throw error;
+    $('lbOk').textContent = '✅ Lembur ' + durasiTeks(data.menit) + ' (' + fJam(data.mulai) + '–' + fJam(data.selesai) + ') terkirim. Menunggu persetujuan admin.';
+    tampil('lbOk', true); btn.textContent = 'TERKIRIM';
+    await muatStatus(); bukaLembur(data.id); tampil('lbOk', true); $('lbKirim').textContent = 'SIMPAN PERUBAHAN';
+  } catch (e) { galat('lbGalat', pesanGalat(e)); btn.disabled = false; btn.textContent = 'KIRIM PENGAJUAN'; }
+};
+$('lbBatal').onclick = async () => {
+  if (!confirm('Batalkan pengajuan lembur ini?')) return;
+  const { error } = await sb.rpc('batal_lembur', { p_id: $('lbHari').value });
+  if (error) return galat('lbGalat', pesanGalat(error));
+  await muatStatus();
+};
 
 if ('serviceWorker' in navigator && location.protocol === 'https:') {
   window.addEventListener('load', () => { navigator.serviceWorker.register('../sw.js', { scope: '../' }).catch(() => {}); });
