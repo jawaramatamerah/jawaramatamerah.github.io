@@ -4898,6 +4898,8 @@ function abTsBaris(o) {
     rs.forEach(r => {
       if (r.status === 'Hadir' && r.masuk) { hk++; if (r.shift === 'Malam') s2 = true; else if (r.shift === 'Siang') s1 = true; else ket.push('Hadir'); if (r.plat && !unit.includes(r.plat)) unit.push(r.plat); }
       else if (r.status !== 'Hadir') ket.push(r.status);
+      // keterangan yang diisi driver saat absen (alasan masuk/pulang)
+      [r.masuk_alasan, r.pulang_alasan].map(s => String(s || '').trim()).filter(Boolean).forEach(s => { if (!ket.includes(s)) ket.push(s); });
       if (r.lembur_status === 'Disetujui' && r.lembur_menit_setuju) ket.push('Lembur ' + abJamTxt(r.lembur_menit_setuju / 60));
     });
     if (hadir.length > 1) ket.unshift('Shift dobel');
@@ -4915,7 +4917,7 @@ function abCetakTimesheet(id) {
   const V = '&#10003;';
   const hal = d.map(o => {
     const { baris: bs, hk } = abTsBaris(o);
-    const baris = bs.map(b => `<tr><td>${b.n}</td><td>${b.tgl}</td><td class="v">${b.s1 ? V : ''}</td><td class="v">${b.s2 ? V : ''}</td><td class="unit">${esc(b.unit)}</td><td class="ket">${esc(b.ket)}</td><td></td><td></td></tr>`).join('');
+    const baris = bs.map(b => `<tr><td>${b.n}</td><td>${b.tgl}</td><td class="v">${b.s1 ? V : ''}</td><td class="v">${b.s2 ? V : ''}</td><td class="unit">${esc(b.unit)}</td><td class="ket${b.ket.length > 34 ? ' pjg' : ''}">${esc(b.ket)}</td><td></td><td></td></tr>`).join('');
     return `<div class="hal ts"><img class="logo" src="${AB_LOGO_JMM}" alt="Logo CV. JMM">
 <table class="idt"><tr><td>BULAN</td><td>:</td><td class="isi">${esc(bulan)}</td></tr><tr><td>NAMA</td><td>:</td><td class="isi">${esc(String(o.driver).toUpperCase())}</td></tr>
 <tr><td>JABATAN</td><td>:</td><td class="isi">DRIVER</td></tr><tr><td>LOKASI</td><td>:</td><td class="isi">${esc(o.lokasi)}</td></tr></table>
@@ -4931,7 +4933,7 @@ function abCetakTimesheet(id) {
 .ts .idt{border-collapse:collapse;margin-bottom:4mm}.ts .idt td{padding:1mm 1.5mm;font-weight:bold}.ts .idt td:first-child{width:22mm;padding-left:0}
 .ts .idt .isi{width:95mm;border-bottom:.6pt solid #000;font-weight:normal}
 .ts .tb{width:100%;border-collapse:collapse;table-layout:fixed}.ts .tb th,.ts .tb td{border:.6pt solid #000;text-align:center;padding:0 1mm;height:6.25mm;overflow:hidden;white-space:nowrap}
-.ts .tb th{font-weight:bold;height:6mm}.ts .tb .v{font-size:11pt}.ts .tb .ket,.ts .tb .unit{font-size:7.5pt;white-space:normal;line-height:1.05}.ts .tb .jml td{height:7mm}
+.ts .tb th{font-weight:bold;height:6mm}.ts .tb .v{font-size:11pt}.ts .tb .ket,.ts .tb .unit{font-size:7.5pt;white-space:normal;line-height:1.05}.ts .tb .ket.pjg{font-size:6pt;line-height:1}.ts .tb .jml td{height:7mm}
 .ts .ttd{display:flex;justify-content:space-between;margin-top:5mm;text-align:center}.ts .ttd>div{width:31%}.ts .ttd>div>div{font-weight:bold;margin-bottom:20mm}`;
   const nm = d.length === 1 ? d[0].driver : 'Semua Driver';
   abBukaCetak(`Timesheet_${nm}_${abTtdAmbil(AB.client).lb || AB.client}_${AB_BLN[m - 1].charAt(0) + AB_BLN[m - 1].slice(1).toLowerCase()}_${y}`.replace(/[\\/:*?"<>|]/g, ''), css, hal);
@@ -4948,9 +4950,11 @@ async function abDownloadTimesheet() {
     const { y, kecil, besar } = abBlnNama(), ttd = abTtdAmbil(AB.client).ts.split(',').map(s => s.trim()).filter(Boolean).join(' / ');
     const L = 14, W = 188, cw = [6, 13, 12, 12, 15, 18, 12, 12].map(p => W * p / 100), cx = cw.reduce((a, w, i) => (a.push(a[i] + w), a), [L]);
     const kotak = (x, yy, w, hh) => doc.rect(x, yy, w, hh);
-    const teks = (s, x, yy, w, hh, ukuran, tebal) => {
+    const teks = (s, x, yy, w, hh, ukuran, tebal, kecil) => {
       doc.setFont('times', tebal ? 'bold' : 'normal'); doc.setFontSize(ukuran || 9);
-      let ls = doc.splitTextToSize(String(s || ''), w - 1.5); if (ls.length > 2) ls = ls.slice(0, 2);
+      let ls = doc.splitTextToSize(String(s || ''), w - 1.5);
+      if (kecil && ls.length > 2) { ukuran = 5.5; doc.setFontSize(ukuran); ls = doc.splitTextToSize(String(s || ''), w - 1.2); }
+      const maks = kecil ? 3 : 2; if (ls.length > maks) { ls = ls.slice(0, maks); ls[maks - 1] = ls[maks - 1].replace(/.?.?$/, '…'); }
       const lh = (ukuran || 9) * 0.3528 * 1.1, y0 = yy + hh / 2 - (ls.length - 1) * lh / 2;
       ls.forEach((t, i) => doc.text(t, x + w / 2, y0 + i * lh, { align: 'center', baseline: 'middle' }));
     };
@@ -4978,7 +4982,7 @@ async function abDownloadTimesheet() {
         cw.forEach((w, i) => kotak(cx[i], yy, w, rh));
         teks(b.n, cx[0], yy, cw[0], rh); teks(b.tgl, cx[1], yy, cw[1], rh);
         if (b.s1) centang(cx[2], yy, cw[2], rh); if (b.s2) centang(cx[3], yy, cw[3], rh);
-        teks(b.unit, cx[4], yy, cw[4], rh, 7); teks(b.ket, cx[5], yy, cw[5], rh, 7);
+        teks(b.unit, cx[4], yy, cw[4], rh, 7); teks(b.ket, cx[5], yy, cw[5], rh, 7, false, true);
         yy += rh;
       });
       const jh = 7;
