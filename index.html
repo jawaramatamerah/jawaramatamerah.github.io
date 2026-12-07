@@ -4861,6 +4861,7 @@ function abCetakHtml() {
       <label class="block"><span class="text-xs text-slate-400 block">Client</span><select id="abClient" class="${AB_CLS}">${abClients().map(c => `<option ${c === AB.client ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select></label>
       <label class="block"><span class="text-xs text-slate-400 block">Driver</span><select id="abDrv" class="${AB_CLS}"><option value="">Semua driver</option>${drvs.map(([id, n]) => `<option value="${esc(id)}" ${id === AB.drv ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select></label>
       <button type="button" id="abCetakTs" class="h-10 px-4 rounded-lg bg-red-600 hover:bg-red-500 text-white text-sm font-semibold">Cetak timesheet</button>
+      <button type="button" id="abUnduhTs" class="h-10 px-4 rounded-lg border border-red-500/60 text-red-200 hover:bg-red-600/10 text-sm font-semibold">Download timesheet (PDF)</button>
       <button type="button" id="abCetakLb" class="h-10 px-4 rounded-lg border border-[#2b3150] text-slate-200 hover:bg-[#1b2033] text-sm">Cetak form lembur (${nLb} driver)</button></div>
     <div class="flex flex-wrap items-end gap-2">
       <label class="block"><span class="text-xs text-slate-400 block">Diketahui Oleh (timesheet dan form lembur, pisahkan jabatan dengan koma)</span><input id="abTtdTs" value="${esc(t.ts)}" class="${AB_CLS} w-80"></label>
@@ -4885,27 +4886,36 @@ function abBukaCetak(judul, css, isi) {
   w.document.close();
 }
 
+// Isi 31 baris timesheet satu driver (dipakai cetak dan download PDF)
+function abTsBaris(o) {
+  const [y, m] = AB.bln.split('-').map(Number), nHari = new Date(Date.UTC(y, m, 0)).getUTCDate();
+  let hk = 0;
+  const baris = Array.from({ length: 31 }, (_, i) => {
+    const n = i + 1, rs = ((n <= nHari && o.hari[n]) || []).slice().sort((a, b) => String(a.masuk || '').localeCompare(String(b.masuk || '')));
+    const tgl = n <= nHari ? `${String(n).padStart(2, '0')}/${String(m).padStart(2, '0')}/${y}` : '';
+    let s1 = false, s2 = false;
+    const ket = [], unit = [], hadir = rs.filter(r => r.status === 'Hadir' && r.masuk);
+    rs.forEach(r => {
+      if (r.status === 'Hadir' && r.masuk) { hk++; if (r.shift === 'Malam') s2 = true; else if (r.shift === 'Siang') s1 = true; else ket.push('Hadir'); if (r.plat && !unit.includes(r.plat)) unit.push(r.plat); }
+      else if (r.status !== 'Hadir') ket.push(r.status);
+      if (r.lembur_status === 'Disetujui' && r.lembur_menit_setuju) ket.push('Lembur ' + abJamTxt(r.lembur_menit_setuju / 60));
+    });
+    if (hadir.length > 1) ket.unshift('Shift dobel');
+    return { n, tgl, s1, s2, unit: unit.join(' / '), ket: ket.join(', ') };
+  });
+  return { baris, hk };
+}
+const abBlnNama = () => { const [y, m] = AB.bln.split('-').map(Number); return { y, m, besar: AB_BLN[m - 1] + ' ' + y, kecil: AB_BLN[m - 1].charAt(0) + AB_BLN[m - 1].slice(1).toLowerCase() }; };
+
 function abCetakTimesheet(id) {
   const d = abCetakData().filter(o => !id || o.id === id);
   if (!d.length) return toast('Tidak ada data absen untuk dicetak.', true);
-  const [y, m] = AB.bln.split('-').map(Number), nHari = new Date(Date.UTC(y, m, 0)).getUTCDate(), bulan = AB_BLN[m - 1] + ' ' + y;
+  const { y, m, besar: bulan } = abBlnNama();
   const ttd = abTtdAmbil(AB.client).ts.split(',').map(s => s.trim()).filter(Boolean);
   const V = '&#10003;';
   const hal = d.map(o => {
-    let hk = 0;
-    const baris = Array.from({ length: 31 }, (_, i) => {
-      const n = i + 1, rs = ((n <= nHari && o.hari[n]) || []).slice().sort((a, b) => String(a.masuk || '').localeCompare(String(b.masuk || '')));
-      const tgl = n <= nHari ? `${String(n).padStart(2, '0')}/${String(m).padStart(2, '0')}/${y}` : '';
-      let s1 = '', s2 = '';
-      const ket = [], unit = [], hadir = rs.filter(r => r.status === 'Hadir' && r.masuk);
-      rs.forEach(r => {
-        if (r.status === 'Hadir' && r.masuk) { hk++; if (r.shift === 'Malam') s2 = V; else if (r.shift === 'Siang') s1 = V; else ket.push('Hadir'); if (r.plat && !unit.includes(r.plat)) unit.push(r.plat); }
-        else if (r.status !== 'Hadir') ket.push(r.status);
-        if (r.lembur_status === 'Disetujui' && r.lembur_menit_setuju) ket.push('Lembur ' + abJamTxt(r.lembur_menit_setuju / 60));
-      });
-      if (hadir.length > 1) ket.unshift('Shift dobel');
-      return `<tr><td>${n}</td><td>${tgl}</td><td class="v">${s1}</td><td class="v">${s2}</td><td class="unit">${unit.map(esc).join(' / ')}</td><td class="ket">${esc(ket.join(', '))}</td><td></td><td></td></tr>`;
-    }).join('');
+    const { baris: bs, hk } = abTsBaris(o);
+    const baris = bs.map(b => `<tr><td>${b.n}</td><td>${b.tgl}</td><td class="v">${b.s1 ? V : ''}</td><td class="v">${b.s2 ? V : ''}</td><td class="unit">${esc(b.unit)}</td><td class="ket">${esc(b.ket)}</td><td></td><td></td></tr>`).join('');
     return `<div class="hal ts"><img class="logo" src="${AB_LOGO_JMM}" alt="Logo CV. JMM">
 <table class="idt"><tr><td>BULAN</td><td>:</td><td class="isi">${esc(bulan)}</td></tr><tr><td>NAMA</td><td>:</td><td class="isi">${esc(String(o.driver).toUpperCase())}</td></tr>
 <tr><td>JABATAN</td><td>:</td><td class="isi">DRIVER</td></tr><tr><td>LOKASI</td><td>:</td><td class="isi">${esc(o.lokasi)}</td></tr></table>
@@ -4925,6 +4935,67 @@ function abCetakTimesheet(id) {
 .ts .ttd{display:flex;justify-content:space-between;margin-top:5mm;text-align:center}.ts .ttd>div{width:31%}.ts .ttd>div>div{font-weight:bold;margin-bottom:20mm}`;
   const nm = d.length === 1 ? d[0].driver : 'Semua Driver';
   abBukaCetak(`Timesheet_${nm}_${abTtdAmbil(AB.client).lb || AB.client}_${AB_BLN[m - 1].charAt(0) + AB_BLN[m - 1].slice(1).toLowerCase()}_${y}`.replace(/[\\/:*?"<>|]/g, ''), css, hal);
+}
+
+// Download timesheet satu client (semua driver, atau driver terpilih) sebagai satu file PDF, kertas F4
+async function abDownloadTimesheet() {
+  const d = abCetakData();
+  if (!d.length) return toast('Tidak ada data absen untuk client ini di bulan tersebut.', true);
+  const btn = document.getElementById('abUnduhTs'); if (btn) { btn.disabled = true; btn.textContent = 'Menyiapkan PDF…'; }
+  try {
+    await loadLib(LIB.jspdf);
+    const doc = new window.jspdf.jsPDF({ orientation: 'portrait', unit: 'mm', format: [216, 330] });
+    const { y, kecil, besar } = abBlnNama(), ttd = abTtdAmbil(AB.client).ts.split(',').map(s => s.trim()).filter(Boolean).join(' / ');
+    const L = 14, W = 188, cw = [6, 13, 12, 12, 15, 18, 12, 12].map(p => W * p / 100), cx = cw.reduce((a, w, i) => (a.push(a[i] + w), a), [L]);
+    const kotak = (x, yy, w, hh) => doc.rect(x, yy, w, hh);
+    const teks = (s, x, yy, w, hh, ukuran, tebal) => {
+      doc.setFont('times', tebal ? 'bold' : 'normal'); doc.setFontSize(ukuran || 9);
+      let ls = doc.splitTextToSize(String(s || ''), w - 1.5); if (ls.length > 2) ls = ls.slice(0, 2);
+      const lh = (ukuran || 9) * 0.3528 * 1.1, y0 = yy + hh / 2 - (ls.length - 1) * lh / 2;
+      ls.forEach((t, i) => doc.text(t, x + w / 2, y0 + i * lh, { align: 'center', baseline: 'middle' }));
+    };
+    const centang = (x, yy, w, hh) => { const cx0 = x + w / 2, cy = yy + hh / 2; doc.setLineWidth(0.45); doc.line(cx0 - 1.6, cy, cx0 - 0.4, cy + 1.3); doc.line(cx0 - 0.4, cy + 1.3, cx0 + 1.9, cy - 1.6); doc.setLineWidth(0.2); };
+    d.forEach((o, iD) => {
+      if (iD) doc.addPage([216, 330], 'portrait');
+      doc.setLineWidth(0.2); doc.setTextColor(0);
+      doc.addImage(AB_LOGO_JMM, 'JPEG', L + 30, 10, 45, 45 * 134 / 244);
+      let yy = 10 + 45 * 134 / 244 + 4;
+      [['BULAN', besar], ['NAMA', String(o.driver).toUpperCase()], ['JABATAN', 'DRIVER'], ['LOKASI', o.lokasi]].forEach(([k, v]) => {
+        doc.setFont('times', 'bold'); doc.setFontSize(9); doc.text(k, L, yy); doc.text(':', L + 22, yy);
+        doc.setFont('times', 'normal'); doc.text(String(v || ''), L + 25, yy); doc.line(L + 24, yy + 1, L + 24 + 95, yy + 1);
+        yy += 5.5;
+      });
+      yy += 1;
+      // kepala tabel
+      const h1 = 6;
+      [[0, 'NO'], [1, 'TANGGAL'], [4, 'UNIT'], [5, 'KETERANGAN']].forEach(([i, t]) => { kotak(cx[i], yy, cw[i], h1 * 2); teks(t, cx[i], yy, cw[i], h1 * 2, 9, true); });
+      kotak(cx[2], yy, cw[2] + cw[3], h1); teks('JAM KERJA', cx[2], yy, cw[2] + cw[3], h1, 9, true);
+      kotak(cx[6], yy, cw[6] + cw[7], h1); teks('TANDA TANGAN', cx[6], yy, cw[6] + cw[7], h1, 9, true);
+      [[2, '06.00 - 18.00'], [3, '18.00-06.00'], [6, 'DRIVER'], [7, 'USER']].forEach(([i, t]) => { kotak(cx[i], yy + h1, cw[i], h1); teks(t, cx[i], yy + h1, cw[i], h1, 9, true); });
+      yy += h1 * 2;
+      const { baris, hk } = abTsBaris(o), rh = 6.25;
+      baris.forEach(b => {
+        cw.forEach((w, i) => kotak(cx[i], yy, w, rh));
+        teks(b.n, cx[0], yy, cw[0], rh); teks(b.tgl, cx[1], yy, cw[1], rh);
+        if (b.s1) centang(cx[2], yy, cw[2], rh); if (b.s2) centang(cx[3], yy, cw[3], rh);
+        teks(b.unit, cx[4], yy, cw[4], rh, 7); teks(b.ket, cx[5], yy, cw[5], rh, 7);
+        yy += rh;
+      });
+      const jh = 7;
+      kotak(cx[0], yy, cw[0] + cw[1] + cw[2] + cw[3], jh); teks('Jumlah Hari Kerja', cx[0], yy, cw[0] + cw[1] + cw[2] + cw[3], jh, 9, true);
+      kotak(cx[4], yy, cw[4], jh); kotak(cx[5], yy, cw[5], jh);
+      kotak(cx[6], yy, cw[6] + cw[7], jh); teks((hk ? hk + ' ' : '') + 'Hari Kerja', cx[6], yy, cw[6] + cw[7], jh, 9, true);
+      yy += jh + 6;
+      [['Diajukan Oleh :', 'DRIVER'], ['Diketahui Oleh :', ttd], ['Disetujui Oleh :', 'CV. JMM']].forEach(([a, b], i) => {
+        const x = L + i * (W / 3);
+        teks(a, x, yy, W / 3, 4, 9, true); teks(b, x, yy + 24, W / 3, 4, 9, true);
+      });
+    });
+    const nm = d.length === 1 ? d[0].driver : (abTtdAmbil(AB.client).lb || AB.client);
+    doc.save(`Timesheet_${nm}_${kecil}_${y}.pdf`.replace(/[\\/:*?"<>|]/g, '').replace(/\s+/g, '_'));
+    toast(`PDF timesheet ${d.length} driver diunduh.`);
+  } catch (e) { toast(e.message || String(e), true); }
+  finally { if (btn) { btn.disabled = false; btn.textContent = 'Download timesheet (PDF)'; } }
 }
 
 // Form lembur bulanan per driver: semua lembur yang disetujui dalam satu bulan, satu kali tanda tangan
@@ -4998,6 +5069,7 @@ function abPasang() {
   on('#abLokBaru', 'onclick', () => abLokForm(null));
   on('#abDrv', 'onchange', e => { AB.drv = e.target.value; renderAbsensi(false); });
   on('#abCetakTs', 'onclick', () => abCetakTimesheet(''));
+  on('#abUnduhTs', 'onclick', abDownloadTimesheet);
   on('#abCetakLb', 'onclick', () => abCetakLembur(''));
   on('#abTtdTs', 'onchange', e => abTtdSimpan(AB.client, 'ts', e.target.value.trim()));
   v.querySelectorAll('[data-abcts]').forEach(b => b.onclick = () => abCetakTimesheet(b.dataset.abcts));
