@@ -368,9 +368,9 @@
         <svg class="w-3.5 h-3.5 text-slate-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
       </button>
       <div id="expMenu" class="hidden absolute left-0 top-full mt-2 min-w-[250px] rounded-xl bg-[#141828] border border-[#2b3150] shadow-xl p-1.5 z-30">
-    <button id="btnPv" type="button" title="Pratinjau PDF tabel yang sedang tampil (ikut filter), tanpa mengunduh" class="hidden flex w-full items-center gap-2.5 px-3 py-2.5 rounded-md text-left text-sm text-slate-200 hover:bg-[#1b2033] disabled:opacity-50">
+    <button id="btnPv" type="button" title="Export PDF tabel yang sedang tampil (ikut filter): pratinjau dulu, lalu unduh" class="hidden flex w-full items-center gap-2.5 px-3 py-2.5 rounded-md text-left text-sm text-slate-200 hover:bg-[#1b2033] disabled:opacity-50">
       <svg class="w-4 h-4 flex-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>
-      Pratinjau
+      Export PDF
     </button>
     <button id="btnPdf" type="button" class="flex w-full items-center gap-2.5 px-3 py-2.5 rounded-md text-left text-sm text-slate-200 hover:bg-[#1b2033] disabled:opacity-50">
       <svg class="w-4 h-4 flex-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg>
@@ -474,7 +474,7 @@
     <div class="flex flex-wrap justify-end gap-2 px-5 py-3 border-t border-[#1f2437]">
       <button type="button" id="bpvClose" class="px-4 py-2 bg-slate-800 rounded-lg">Tutup</button>
       <button type="button" id="bpvOpen" class="px-4 py-2 bg-slate-700 hover:bg-slate-600 rounded-lg">Buka di tab baru</button>
-      <button type="button" id="bpvPdf" class="px-4 py-2 bg-rose-700 hover:bg-rose-600 font-bold rounded-lg">Cetak PDF</button>
+      <button type="button" id="bpvPdf" class="px-4 py-2 bg-rose-700 hover:bg-rose-600 font-bold rounded-lg">Unduh PDF</button>
     </div>
   </div>
 </div>
@@ -1550,7 +1550,7 @@ const TABS = [
     form:[['client','Client','client',1],['plat','Plat kendaraan','text',1],['statusInspeksi','Status Inspeksi'],['keterangan','No. BAST','bast'],['pemilik','Pemilik unit','text'],['status','Status','select:Aktif|Tidak Aktif']] },
   { k:'drivers', l:'Data Driver', t:'Tabel Data Driver', i:'database', xf:['dokexp','rosterdue'], dm:r=>[r.mcuExp,r.hseoExp,r.simperExp].filter(Boolean), dlabel:'Dokumen berakhir',
     cols:[['client','Client'],['name','Nama'],['ptsId','PTS-ID'],['msid','MSID'],['mcuExp','MCU',r=>docBadge(r.mcuExp)],['hseoExp','HSEO',r=>docBadge(r.hseoExp)],['simperExp','Simper',r=>docBadge(r.simperExp)],['status','Roster',r=>badge(r.status+' H'+r.rosterDay,r.status==='ON_ROSTER'?'bg-emerald-600/30 text-emerald-300':'bg-slate-600/40 text-slate-300')],['keterangan','Keterangan']],
-    form:[['client','Client','client',1],['name','Nama','text',1],['ptsId','PTS-ID'],['msid','MSID'],['mcuExp','MCU exp','date'],['hseoExp','HSEO exp','date'],['simperExp','Simper exp','date'],['phone','No. HP'],['unitType','Jenis unit'],['platKendaraan','Plat kendaraan','unit'],['shift','Shift','select:|Siang|Malam'],['rosterDay','Hari roster','number'],['status','Status roster','select:ON_ROSTER|OFF_ROSTER'],['opsStatus','Status ops','select:Standby|Operasi|Perbaikan'],['route','Rute'],['keterangan','Keterangan','textarea']] },
+    form:[['client','Client','client',1],['name','Nama','text',1],['ptsId','PTS-ID'],['msid','MSID'],['mcuExp','MCU exp','date'],['hseoExp','HSEO exp','date'],['simperExp','Simper exp','date'],['unitType','Jenis unit'],['platKendaraan','Plat kendaraan','unit'],['shift','Shift','select:|Siang|Malam'],['rosterDay','Hari roster','number'],['status','Status roster','select:ON_ROSTER|OFF_ROSTER'],['opsStatus','Status ops','select:Standby|Operasi|Perbaikan'],['route','Rute'],['keterangan','Keterangan','textarea']] },
   { k:'identitas', l:'Input Identitas', t:'Tabel Identitas Pekerja', i:'idcard', r:1, dm:r=>[String(r.ts||'').slice(0,10)], dlabel:'Tanggal input',
     cols:[['client','Client'],['nama','Nama'],['nik','NIK',r=>esc(mask(r.nik))],['ttl','TTL'],['alamat','Alamat',r=>`<span class="block min-w-[220px]">${esc(r.alamat)||'-'}</span>`],['hp','HP'],['email','Email'],['bank','Bank'],['rek','Rekening',r=>esc(mask(r.rek))]],
     form:[['client','Client','client',1],['nama','Nama lengkap','text',1],['ttl','Tempat, tanggal lahir'],['nik','NIK'],['ibu','Ibu kandung'],['alamat','Alamat','textarea'],['hp','No. HP'],['email','Email','email'],['bank','Bank'],['rek','No. rekening'],['keterangan','Keterangan']] },
@@ -1573,6 +1573,13 @@ const TAB_ORDER = OPS_ORDER.concat(ADM_ORDER);
 TABS.splice(0, TABS.length, ...TAB_ORDER.map(k => TABS.find(t => t.k === k)).filter(Boolean), ...TABS.filter(t => !TAB_ORDER.includes(t.k)));
 // Menu dropdown header: [judul, ikon, warna ikon, [[tab, label, ikon, warna], ...]]
 // Klik item = pindah ke tab itu dan langsung buka form tambah data
+// Menu yang disembunyikan dari sidebar (data tetap tersimpan; hapus dari daftar ini untuk menampilkan lagi)
+const MENU_SEMBUNYI = ['pemasukan', 'kategori', 'penawaran'];
+// Absensi jadi sumber utama mulai 1 Januari 2027: Sinkron dari CCF berhenti dipakai.
+// Timesheet lama dan Unggah Timesheet masih tampil selama Januari untuk menutup gaji Desember.
+const TGL_ABSENSI_UTAMA = '2027-01-01', TGL_PENSIUN_MENU = '2027-02-01';
+const hariIniWib = () => new Date(Date.now() + 7 * 36e5).toISOString().slice(0, 10);
+const menuPensiun = () => hariIniWib() >= TGL_PENSIUN_MENU ? ['timesheet', 'unggah'] : [];
 const MENUS = [
   ['Operasional', 'briefcase', 'text-amber-400', [
     ['ccf', 'CCF Medco', 'filelist', 'text-emerald-400'],
@@ -1855,7 +1862,8 @@ function renderChrome() {
   $('rf').value = rsel;
 
   // Sidebar: satu navigasi, dikelompokkan (isi dari MENUS + menu sistem); hanya menu yang diizinkan peran
-  const okKeys = visibleTabs().map(t => t.k);
+  const sembunyi = MENU_SEMBUNYI.concat(menuPensiun());
+  const okKeys = visibleTabs().map(t => t.k).filter(k => !sembunyi.includes(k));
   const addKeys = new Set(MENUS.flatMap(g => g[3].map(x => x[0])));
   const groups = MENUS.map(([name, icon, , items]) => [name, items.map(x => x[0]).flatMap(k => k === 'timesheet' ? [k, 'rekapgaji', 'unggah'] : k === 'dailyLogs' ? [k, 'papan', 'absensi'] : [k]).concat(name === 'Keuangan & SDM' ? ['rekaplaba'] : [])])
     .concat([['Sistem', ['backup', 'pengaturan', 'users']]]);
@@ -1963,7 +1971,7 @@ function render() {
   const t = curTab(), sp = isSpecial();
   $('ttl').textContent = t.t;
   $('btnAdd').classList.toggle('hidden', sp || !CAN() || !t.form);
-  $('btnSync').classList.toggle('hidden', cur !== 'dailyLogs' || !CAN());
+  $('btnSync').classList.toggle('hidden', cur !== 'dailyLogs' || !CAN() || hariIniWib() >= TGL_ABSENSI_UTAMA); // Rekap Harian terisi dari absensi
   $('btnPaket').classList.toggle('hidden', !['rekapgaji', 'timesheet'].includes(cur) || !CAN());
   $('btnSlipTs').classList.toggle('hidden', !['slip', 'rekapgaji', 'timesheet'].includes(cur) || !CAN());
   $('btnAll').classList.toggle('hidden', cur !== 'slip' || !ISC());
@@ -1971,8 +1979,10 @@ function render() {
   const noExp = cur === 'beranda' || cur === 'papan' || cur === 'absensi' || cur === 'unggah' || cur === 'pengaturan' || cur === 'users' || cur === 'backup';
   $('opsBox').classList.add('hidden');
   const noExpBtn = noExp && cur !== 'papan';
-  $('btnPdf').classList.toggle('hidden', noExpBtn);
-  $('btnPv').classList.toggle('hidden', noExpBtn || cur === 'slip' || cur === 'ccf'); // slip dan CCF punya tombol pratinjau sendiri
+  // Satu tombol Export PDF: membuka pratinjau dulu (unduh dari layar pratinjau). Slip dan CCF punya pratinjau sendiri, jadi langsung unduh.
+  const pvSendiri = cur === 'slip' || cur === 'ccf';
+  $('btnPdf').classList.toggle('hidden', noExpBtn || !pvSendiri);
+  $('btnPv').classList.toggle('hidden', noExpBtn || pvSendiri);
   $('btnXls').classList.toggle('hidden', noExpBtn);
   $('btnCcf').classList.toggle('hidden', cur !== 'ccf');
   $('btnCcfPv').classList.toggle('hidden', cur !== 'ccf');
@@ -4577,7 +4587,7 @@ async function abMuatDasar() {
 }
 async function abMuatRows() {
   if (AB.v === 'harian') AB.rows = await abAll('absensi', q => q.eq('tanggal', AB.tgl));
-  else if (AB.v === 'rekap' || AB.v === 'cetak') AB.rows = await abAll('absensi', q => q.gte('tanggal', AB.bln + '-01').lte('tanggal', abAkhirBulan(AB.bln)));
+  else if (AB.v === 'rekap') AB.rows = await abAll('absensi', q => q.gte('tanggal', AB.bln + '-01').lte('tanggal', abAkhirBulan(AB.bln)));
   else if (AB.v === 'lembur') AB.rows = await abAll('absensi', q => q.not('lembur_status', 'is', null).gte('tanggal', AB.bln + '-01').lte('tanggal', abAkhirBulan(AB.bln)));
   else AB.rows = [];
 }
@@ -4595,8 +4605,9 @@ async function renderAbsensi(muatUlang) {
   }
   if (cur !== 'absensi') return;
   const tab = (k, l) => `<button type="button" data-abv="${k}" class="px-3.5 py-2 rounded-lg text-sm font-semibold ${AB.v === k ? 'bg-red-600 text-white' : 'border border-[#2b3150] text-slate-300 hover:bg-[#1b2033]'}">${l}</button>`;
-  const body = AB.v === 'harian' ? abHarianHtml() : AB.v === 'rekap' ? abRekapHtml() : AB.v === 'lembur' ? abLemburHtml() : AB.v === 'akun' ? abAkunHtml() : AB.v === 'cetak' ? abCetakHtml() : abLokasiHtml();
-  $('view').innerHTML = `<div class="p-4 sm:p-6 space-y-4"><div class="flex flex-wrap gap-2">${tab('harian', 'Harian')}${tab('lembur', 'Persetujuan Lembur' + (AB.nMenunggu ? ` <span class="ml-1 px-1.5 rounded-full bg-amber-400 text-black text-xs">${AB.nMenunggu}</span>` : ''))}${tab('rekap', 'Rekap Bulanan')}${tab('akun', 'Akun Driver')}${tab('lokasi', 'Lokasi Absen')}${tab('cetak', 'Timesheet & Form Lembur')}</div>${body}</div>`;
+  if (AB.v === 'cetak') AB.v = 'rekap';   // tab cetak sudah digabung ke Rekap & Cetak
+  const body = AB.v === 'harian' ? abHarianHtml() : AB.v === 'rekap' ? abRekapHtml() : AB.v === 'lembur' ? abLemburHtml() : AB.v === 'akun' ? abAkunHtml() : abLokasiHtml();
+  $('view').innerHTML = `<div class="p-4 sm:p-6 space-y-4"><div class="flex flex-wrap gap-2">${tab('harian', 'Harian')}${tab('lembur', 'Persetujuan Lembur' + (AB.nMenunggu ? ` <span class="ml-1 px-1.5 rounded-full bg-amber-400 text-black text-xs">${AB.nMenunggu}</span>` : ''))}${tab('rekap', 'Rekap & Cetak')}${tab('akun', 'Akun Driver')}${tab('lokasi', 'Lokasi Absen')}</div>${body}</div>`;
   abPasang();
 }
 const abClients = () => [...new Set((DB.clients || []).map(c => c.nama).concat(AB.rows.map(r => r.client), AB.lok.map(l => l.client)).filter(Boolean))].sort();
@@ -4678,24 +4689,38 @@ function abRekapData() {
   return Object.values(by).sort((a, b) => String(a.client).localeCompare(String(b.client)) || String(a.driver).localeCompare(String(b.driver)));
 }
 function abRekapHtml() {
+  AB.drv = '';
   const d = abRekapData(), n = v => v || '<span class="text-slate-600">0</span>';
+  // Cetak timesheet / form lembur hanya per client
+  const cd = AB.client ? abCetakData() : [], adaLb = new Set(cd.filter(o => o.lembur.length).map(o => o.id)), t = AB.client ? abTtdAmbil(AB.client) : null;
+  const kolCetak = o => AB.client ? `<td class="px-3 py-2 whitespace-nowrap space-x-3"><button type="button" data-abcts="${esc(o.driver_id)}" class="text-xs underline text-amber-300">Timesheet</button>${adaLb.has(o.driver_id) ? `<button type="button" data-abctl="${esc(o.driver_id)}" class="text-xs underline text-cyan-300">Form lembur</button>` : ''}</td>` : '';
+  const cetak = AB.client ? `<div class="rounded-xl border border-[#2b3150] bg-[#141829] p-3 space-y-2">
+      <p class="text-sm font-semibold">Cetak ${esc(AB.client)}</p>
+      <div class="flex flex-wrap items-end gap-2">
+      <button type="button" id="abCetakTs" class="h-10 px-4 rounded-lg bg-red-600 hover:bg-red-500 text-white text-sm font-semibold">Cetak timesheet</button>
+      <button type="button" id="abUnduhTs" class="h-10 px-4 rounded-lg border border-red-500/60 text-red-200 hover:bg-red-600/10 text-sm font-semibold">Download timesheet (PDF)</button>
+      <button type="button" id="abCetakLb" class="h-10 px-4 rounded-lg border border-[#2b3150] text-slate-200 hover:bg-[#1b2033] text-sm">Cetak form lembur (${adaLb.size} driver)</button>
+      <label class="block"><span class="text-xs text-slate-400 block">Diketahui Oleh (pisahkan jabatan dengan koma)</span><input id="abTtdTs" value="${esc(t.ts)}" class="${AB_CLS} w-72"></label></div>
+      <p class="text-xs text-slate-400">Timesheet: centang shift, unit, dan keterangan dari absen; hari tanpa absen dibiarkan kosong. Form lembur: semua lembur yang disetujui sebulan, satu lembar per driver. Kertas F4 (timesheet) dan 215 x 345 mm (form lembur).</p></div>`
+    : `<p class="text-xs text-amber-300">Pilih satu client untuk mencetak atau mengunduh timesheet dan form lembur.</p>`;
   const tr = d.map(o => `<tr class="border-t border-[#20253a]"><td class="px-3 py-2"><b>${esc(o.driver)}</b></td><td class="px-3 py-2 text-slate-300">${esc(o.client || '')}</td>
     <td class="px-3 py-2 text-center">${n(o.hadir)}${o.dobel ? `<div class="text-[11px] text-amber-300">${o.dobel}x shift dobel</div>` : ''}</td><td class="px-3 py-2 text-center">${o.telat ? `<span class="text-red-300">${o.telat}x (${o.telatMnt} mnt)</span>` : n(0)}</td>
     <td class="px-3 py-2 text-center">${n(o.izin)}</td><td class="px-3 py-2 text-center">${n(o.sakit)}</td><td class="px-3 py-2 text-center">${n(o.cuti)}</td><td class="px-3 py-2 text-center">${o.alpa ? `<span class="text-red-300">${o.alpa}</span>` : n(0)}</td>
     <td class="px-3 py-2 text-center">${o.belumPulang ? `<span class="text-amber-300">${o.belumPulang}</span>` : n(0)}</td>
     <td class="px-3 py-2 text-right whitespace-nowrap">${abJamTxt(o.jam)}</td><td class="px-3 py-2 text-right whitespace-nowrap text-cyan-300">${o.lembur ? abJamTxt(o.lembur) : n(0)}${o.lemburTunggu ? `<div class="text-[11px] text-amber-300">+${abJamTxt(o.lemburTunggu)} menunggu</div>` : ''}</td><td class="px-3 py-2 text-right whitespace-nowrap">${o.km ? o.km.toLocaleString('id-ID') : n(0)}</td><td class="px-3 py-2 text-center">${o.beda ? `<span class="text-amber-300">${o.beda}</span>` : n(0)}</td>
-    <td class="px-3 py-2 text-center">${o.luar ? `<span class="text-amber-300">${o.luar}</span>` : n(0)}</td><td class="px-3 py-2 text-center">${n(o.manual)}</td></tr>`).join('');
+    <td class="px-3 py-2 text-center">${o.luar ? `<span class="text-amber-300">${o.luar}</span>` : n(0)}</td><td class="px-3 py-2 text-center">${n(o.manual)}</td>${kolCetak(o)}</tr>`).join('');
   return `<div class="flex flex-wrap items-end gap-2">
       <label class="block"><span class="text-xs text-slate-400 block">Bulan</span><input type="month" id="abBln" value="${AB.bln}" class="${AB_CLS}"></label>
       <label class="block"><span class="text-xs text-slate-400 block">Client</span><select id="abClient" class="${AB_CLS}"><option value="">Semua client</option>${abClients().map(c => `<option ${c === AB.client ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select></label>
       <label class="block"><span class="text-xs text-slate-400 block">Cari driver</span><input id="abQ" value="${esc(AB.q)}" placeholder="Nama driver" class="${AB_CLS}"></label>
-      <button type="button" id="abCsvRekap" class="h-10 px-4 rounded-lg bg-red-600 hover:bg-red-500 text-white text-sm font-semibold">Unduh rekap (CSV)</button>
+    </div>${cetak}<div class="flex flex-wrap items-end gap-2">
+      <button type="button" id="abCsvRekap" class="h-10 px-4 rounded-lg border border-[#2b3150] text-slate-200 hover:bg-[#1b2033] text-sm">Unduh rekap (CSV)</button>
       <button type="button" id="abCsvDetail" class="h-10 px-4 rounded-lg border border-[#2b3150] text-slate-200 hover:bg-[#1b2033] text-sm">Unduh detail timesheet (CSV)</button>
       <button type="button" id="abCsvLembur" class="h-10 px-4 rounded-lg border border-[#2b3150] text-slate-200 hover:bg-[#1b2033] text-sm">Unduh detail lembur (CSV)</button>
       <button type="button" id="abCsvKm" class="h-10 px-4 rounded-lg border border-[#2b3150] text-slate-200 hover:bg-[#1b2033] text-sm">Unduh rekap KM per unit (CSV)</button></div>
     <p class="text-xs text-slate-400">Jam kerja dihitung dari absen masuk sampai pulang. Lembur yang dihitung hanya yang sudah disetujui di tab Persetujuan Lembur. Hari yang belum absen pulang tidak dihitung jamnya; koreksi dulu di tab Harian.</p>
-    <div class="overflow-x-auto rounded-xl border border-[#20253a]"><table class="w-full text-sm"><thead class="bg-[#141829] text-xs text-slate-400"><tr><th class="px-3 py-2 text-left">Driver</th><th class="px-3 py-2 text-left">Client</th><th class="px-3 py-2">Hadir</th><th class="px-3 py-2">Telat</th><th class="px-3 py-2">Izin</th><th class="px-3 py-2">Sakit</th><th class="px-3 py-2">Cuti</th><th class="px-3 py-2">Alpa</th><th class="px-3 py-2">Belum pulang</th><th class="px-3 py-2 text-right">Total jam</th><th class="px-3 py-2 text-right">Lembur disetujui</th><th class="px-3 py-2 text-right">KM</th><th class="px-3 py-2">Beda tugas</th><th class="px-3 py-2">Luar lokasi</th><th class="px-3 py-2">Koreksi</th></tr></thead>
-    <tbody>${tr || '<tr><td colspan="15" class="px-3 py-8 text-center text-slate-400">Belum ada absen di bulan ini.</td></tr>'}</tbody></table></div>`;
+    <div class="overflow-x-auto rounded-xl border border-[#20253a]"><table class="w-full text-sm"><thead class="bg-[#141829] text-xs text-slate-400"><tr><th class="px-3 py-2 text-left">Driver</th><th class="px-3 py-2 text-left">Client</th><th class="px-3 py-2">Hadir</th><th class="px-3 py-2">Telat</th><th class="px-3 py-2">Izin</th><th class="px-3 py-2">Sakit</th><th class="px-3 py-2">Cuti</th><th class="px-3 py-2">Alpa</th><th class="px-3 py-2">Belum pulang</th><th class="px-3 py-2 text-right">Total jam</th><th class="px-3 py-2 text-right">Lembur disetujui</th><th class="px-3 py-2 text-right">KM</th><th class="px-3 py-2">Beda tugas</th><th class="px-3 py-2">Luar lokasi</th><th class="px-3 py-2">Koreksi</th>${AB.client ? '<th class="px-3 py-2">Cetak</th>' : ''}</tr></thead>
+    <tbody>${tr || '<tr><td colspan="16" class="px-3 py-8 text-center text-slate-400">Belum ada absen di bulan ini.</td></tr>'}</tbody></table></div>`;
 }
 function abCsvRekap() {
   const d = abRekapData(), head = ['Bulan', 'Nama Driver', 'Client', 'Hadir (shift)', 'Shift Dobel (hari)', 'Telat (kali)', 'Telat (menit)', 'Izin', 'Sakit', 'Cuti', 'Alpa', 'Belum Pulang', 'Total Jam', 'Lembur Disetujui (jam)', 'Lembur Menunggu (jam)', 'Total KM', 'Beda Penugasan', 'Di Luar Lokasi', 'Dikoreksi Admin'];
@@ -4847,28 +4872,6 @@ function abCetakData() {
   }).sort((a, b) => String(a.driver).localeCompare(String(b.driver)));
 }
 
-function abCetakHtml() {
-  if (!AB.client) { const c = [...new Set(AB.rows.map(r => r.client).filter(Boolean))].sort()[0] || abClients()[0] || ''; AB.client = c; }
-  const drvs = [...new Map(AB.rows.filter(r => r.client === AB.client).map(r => [r.driver_id, r.driver])).entries()].sort((a, b) => String(a[1]).localeCompare(String(b[1])));
-  if (AB.drv && !drvs.some(d => d[0] === AB.drv)) AB.drv = '';
-  const d = abCetakData(), t = abTtdAmbil(AB.client), nLb = d.filter(o => o.lembur.length).length;
-  const tr = d.map(o => `<tr class="border-t border-[#20253a]"><td class="px-3 py-2"><b>${esc(o.driver)}</b></td><td class="px-3 py-2 text-slate-300">${esc(o.lokasi) || '<span class="text-slate-500">-</span>'}</td>
-    <td class="px-3 py-2 text-center">${o.siang + o.malam}${o.dobel ? `<div class="text-[11px] text-amber-300">${o.dobel}x shift dobel</div>` : ''}</td><td class="px-3 py-2 text-center">${o.siang}</td><td class="px-3 py-2 text-center">${o.malam}</td><td class="px-3 py-2 text-center">${o.lain}</td>
-    <td class="px-3 py-2 text-center text-cyan-300">${o.lembur.length}</td>
-    <td class="px-3 py-2 whitespace-nowrap space-x-3"><button type="button" data-abcts="${esc(o.id)}" class="text-xs underline text-amber-300">Timesheet</button>${o.lembur.length ? `<button type="button" data-abctl="${esc(o.id)}" class="text-xs underline text-cyan-300">Form lembur</button>` : ''}</td></tr>`).join('');
-  return `<div class="flex flex-wrap items-end gap-2">
-      <label class="block"><span class="text-xs text-slate-400 block">Bulan</span><input type="month" id="abBln" value="${AB.bln}" class="${AB_CLS}"></label>
-      <label class="block"><span class="text-xs text-slate-400 block">Client</span><select id="abClient" class="${AB_CLS}">${abClients().map(c => `<option ${c === AB.client ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select></label>
-      <label class="block"><span class="text-xs text-slate-400 block">Driver</span><select id="abDrv" class="${AB_CLS}"><option value="">Semua driver</option>${drvs.map(([id, n]) => `<option value="${esc(id)}" ${id === AB.drv ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select></label>
-      <button type="button" id="abCetakTs" class="h-10 px-4 rounded-lg bg-red-600 hover:bg-red-500 text-white text-sm font-semibold">Cetak timesheet</button>
-      <button type="button" id="abUnduhTs" class="h-10 px-4 rounded-lg border border-red-500/60 text-red-200 hover:bg-red-600/10 text-sm font-semibold">Download timesheet (PDF)</button>
-      <button type="button" id="abCetakLb" class="h-10 px-4 rounded-lg border border-[#2b3150] text-slate-200 hover:bg-[#1b2033] text-sm">Cetak form lembur (${nLb} driver)</button></div>
-    <div class="flex flex-wrap items-end gap-2">
-      <label class="block"><span class="text-xs text-slate-400 block">Diketahui Oleh (timesheet dan form lembur, pisahkan jabatan dengan koma)</span><input id="abTtdTs" value="${esc(t.ts)}" class="${AB_CLS} w-80"></label>
-    <p class="text-xs text-slate-400">Timesheet diisi dari absen: centang di kolom jam kerja sesuai shift, unit dari plat yang dipakai, keterangan Izin/Sakit/Cuti/Alpa dan lembur yang disetujui. Hari tanpa absen dibiarkan kosong untuk ditulis tangan. Form lembur berisi semua lembur yang sudah disetujui dalam sebulan, satu lembar per driver dengan satu kali tanda tangan. Di jendela cetak pilih <b>Simpan sebagai PDF</b> atau langsung printer. Ukuran kertas: timesheet F4 (216 x 330 mm), form lembur 215 x 345 mm.</p>
-    <div class="overflow-x-auto rounded-xl border border-[#20253a]"><table class="w-full text-sm"><thead class="bg-[#141829] text-xs text-slate-400"><tr><th class="px-3 py-2 text-left">Driver</th><th class="px-3 py-2 text-left">Lokasi</th><th class="px-3 py-2">Hari kerja</th><th class="px-3 py-2">Siang</th><th class="px-3 py-2">Malam</th><th class="px-3 py-2">Izin/Sakit/Cuti/Alpa</th><th class="px-3 py-2">Lembur disetujui</th><th class="px-3 py-2">Cetak</th></tr></thead>
-    <tbody>${tr || '<tr><td colspan="8" class="px-3 py-8 text-center text-slate-400">Belum ada absen untuk client ini di bulan tersebut.</td></tr>'}</tbody></table></div>`;
-}
 
 // Buka dokumen cetak di tab baru. Tombol cetak tidak ikut tercetak.
 function abBukaCetak(judul, css, isi) {
@@ -5657,7 +5660,7 @@ $('view').addEventListener('click', e => { const b = e.target.closest('button[da
   const palOpen = () => { g('pal').classList.remove('hidden'); g('palq').value = ''; palRender(); setTimeout(() => g('palq').focus(), 30); document.body.style.overflow = 'hidden'; };
   const palClose = () => { g('pal').classList.add('hidden'); document.body.style.overflow = ''; };
   const palRender = () => {
-    const q = g('palq').value.toLowerCase().trim(), vis = visibleTabs(), items = [];
+    const q = g('palq').value.toLowerCase().trim(), sb = MENU_SEMBUNYI.concat(menuPensiun()), vis = visibleTabs().filter(t => !sb.includes(t.k)), items = [];
     vis.filter(t => !q || (t.l + ' ' + (t.t || '')).toLowerCase().includes(q)).slice(0, q ? 6 : 8).forEach(t => items.push({ g: 'Menu', ico: t.i || 'file', t: t.l, s: t.t || '', go: () => goTo(t.k) }));
     if (q.length >= 2) {
       const add = (grp, ico, tab, arr, tt, ss, key) => { if (!hasTab(tab)) return; arr.filter(r => key(r).toLowerCase().includes(q)).slice(0, 4).forEach(r => items.push({ g: grp, ico, t: tt(r), s: ss(r), go: () => { cur = tab; g('q').value = tt(r); render(); window.scrollTo(0, 0); } })); };
