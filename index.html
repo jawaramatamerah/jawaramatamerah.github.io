@@ -1579,7 +1579,8 @@ const MENU_SEMBUNYI = ['pemasukan', 'kategori', 'penawaran'];
 // Timesheet lama dan Unggah Timesheet masih tampil selama Januari untuk menutup gaji Desember.
 const TGL_ABSENSI_UTAMA = '2027-01-01', TGL_PENSIUN_MENU = '2027-02-01';
 const hariIniWib = () => new Date(Date.now() + 7 * 36e5).toISOString().slice(0, 10);
-const menuPensiun = () => hariIniWib() >= TGL_PENSIUN_MENU ? ['timesheet', 'unggah'] : [];
+// Menu Timesheet (rekap per client untuk tagihan) tetap dipakai; hanya Unggah Timesheet yang dipensiunkan
+const menuPensiun = () => hariIniWib() >= TGL_PENSIUN_MENU ? ['unggah'] : [];
 const MENUS = [
   ['Operasional', 'briefcase', 'text-amber-400', [
     ['ccf', 'CCF Medco', 'filelist', 'text-emerald-400'],
