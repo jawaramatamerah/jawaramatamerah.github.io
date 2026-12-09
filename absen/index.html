@@ -92,6 +92,8 @@
       <div class="jam" id="jam">--.--.--</div>
       <div class="redup" id="tgl"></div>
       <div class="status" id="statusHari"></div>
+      <div id="infoOffline" class="peringatan sembunyi"></div>
+      <div id="antrianBox" class="sembunyi"></div>
     </div>
     <button class="b-masuk" id="btnMasuk">ABSEN MASUK</button>
     <button class="b-pulang" id="btnPulang">ABSEN PULANG</button>
@@ -212,7 +214,7 @@ const tampil = (id, ya) => $(id).classList.toggle('sembunyi', !ya);
 const LAYAR = ['layarMuat', 'layarLogin', 'layarUtama', 'layarAbsen', 'layarSukses', 'layarLembur'];
 const ke = id => { LAYAR.forEach(x => tampil(x, x === id)); window.scrollTo(0, 0); };
 
-let sb, ST = null, selisihJam = 0, absen = null, jamTimer = null, streamKamera = null;
+let sb, ST = null, selisihJam = 0, absen = null, jamTimer = null, streamKamera = null, ST_ONLINE = false, ST_WAKTU = null;
 
 const fJam = d => new Date(d).toLocaleTimeString('id-ID', { timeZone: 'Asia/Jakarta', hour: '2-digit', minute: '2-digit' });
 const fJamDetik = d => new Date(d).toLocaleTimeString('id-ID', { timeZone: 'Asia/Jakarta', hour: '2-digit', minute: '2-digit', second: '2-digit' });
@@ -246,8 +248,10 @@ async function mulai() {
   sb = window.supabase.createClient(SB_URL, SB_KEY, {
     auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false, storageKey: 'jmm-absen-auth' }
   });
-  const { data } = await sb.auth.getSession();
-  if (data.session) await muatStatus(); else ke('layarLogin');
+  const { data } = await sb.auth.getSession().catch(() => ({ data: {} }));
+  if (data && data.session) await muatStatus();
+  else if (!navigator.onLine && localStorage.getItem('jmm-absen-auth') && pakaiCache()) { /* mode offline */ }
+  else ke('layarLogin');
 }
 
 $('formLogin').addEventListener('submit', async ev => {
@@ -278,11 +282,15 @@ async function muatStatus() {
       ke('layarLogin'); galat('galatLogin', 'Akun ini tidak terdaftar sebagai akun absen driver, atau sudah dinonaktifkan. Hubungi admin.');
       return;
     }
-    ST = data; selisihJam = new Date(data.sekarang).getTime() - Date.now();
+    ST = data; selisihJam = new Date(data.sekarang).getTime() - Date.now(); ST_ONLINE = true; ST_WAKTU = Date.now();
+    simpanST();
+    await terapkanAntrian();
     tampilUtama();
+    kirimAntrian();
   } catch (e) {
     const m = pesanGalat(e);
     if (/sesi login/i.test(m)) { await sb.auth.signOut(); ke('layarLogin'); galat('galatLogin', m); return; }
+    if (galatJaringan(e) && pakaiCache()) return;   // tidak ada sinyal: pakai data terakhir
     $('layarMuat').innerHTML = '';
     const p = document.createElement('div'); p.className = 'galat'; p.textContent = m;
     const b = document.createElement('button'); b.className = 'b-dua'; b.textContent = 'Coba lagi'; b.onclick = muatStatus;
@@ -304,6 +312,9 @@ function tampilUtama() {
   $('btnMasuk').disabled = !!a && (!a.pulang || !shiftSisa().length);
   $('btnPulang').disabled = !(a && !a.pulang);
   tampil('btnLembur', hariLembur().length > 0);
+  tampil('infoOffline', !ST_ONLINE);
+  if (!ST_ONLINE) $('infoOffline').textContent = '📴 Mode offline (tidak ada sinyal). Data terakhir dari ' + (ST_WAKTU ? fTglPendek(tglWib(ST_WAKTU)) + ' ' + fJam(ST_WAKTU) : '-') + '. Absen tetap bisa; tersimpan di HP dan terkirim otomatis saat ada sinyal.';
+  tampilAntrian();
 
   const tb = $('riwayat'); tb.innerHTML = '';
   (ST.riwayat || []).forEach(r => {
@@ -311,7 +322,7 @@ function tampilUtama() {
     tr.insertCell().textContent = fTglPendek(r.tanggal);
     const ikonL = { Menunggu: ' ⏳', Disetujui: ' ✅', Ditolak: ' ❌' }[r.lembur_status] || '';
     const c = tr.insertCell();
-    c.textContent = r.status !== 'Hadir' ? r.status : (r.shift === 'Malam' ? '🌙 ' : r.shift === 'Siang' ? '☀️ ' : '') + (r.masuk ? fJam(r.masuk) : '-') + ' – ' + (r.pulang ? fJam(r.pulang) : '…') + (r.telat > 0 ? ' ⚠' : '');
+    c.textContent = r.status !== 'Hadir' ? r.status : (r.shift === 'Malam' ? '🌙 ' : r.shift === 'Siang' ? '☀️ ' : '') + (r.masuk ? fJam(r.masuk) : '-') + ' – ' + (r.pulang ? fJam(r.pulang) : '…') + (r.telat > 0 ? ' ⚠' : '') + (r.offline ? ' ⏳ belum terkirim' : '');
     if (r.lembur_status) {
       const d = document.createElement('div'); d.className = 'redup';
       d.textContent = 'Lembur ' + r.lembur_menit + ' mnt' + ikonL + (r.lembur_status === 'Ditolak' && r.lembur_alasan ? ' (' + r.lembur_alasan + ')' : '');
@@ -327,7 +338,8 @@ function tampilUtama() {
 }
 
 $('btnKeluar').onclick = async () => {
-  if (!confirm('Keluar dari akun absen di HP ini?')) return;
+  const sisa = (await antrianSemua().catch(() => [])).filter(x => x.driver_id === (ST && ST.driver_id)).length;
+  if (!confirm(sisa ? 'Masih ada ' + sisa + ' absen yang belum terkirim. Data itu tetap tersimpan di HP dan terkirim saat kamu login lagi di HP ini. Tetap keluar?' : 'Keluar dari akun absen di HP ini?')) return;
   await sb.auth.signOut(); ST = null; ke('layarLogin');
 };
 
@@ -454,7 +466,7 @@ function ambilGps() {
       ? 'Izin lokasi ditolak. Buka pengaturan browser, izinkan Lokasi untuk situs ini, lalu coba lagi. Absen wajib memakai lokasi.'
       : 'Lokasi belum didapat. Pastikan GPS HP menyala, lalu coba lagi.';
     tampil('btnUlangGps', true);
-  }, { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 });
+  }, { enableHighAccuracy: true, timeout: navigator.onLine ? 20000 : 60000, maximumAge: 0 });
 }
 $('btnUlangGps').onclick = ambilGps;
 $('alasan').addEventListener('input', cekSiap);
@@ -563,6 +575,8 @@ async function unggah(k) {
 $('btnKirim').onclick = async () => {
   tampil('galatAbsen', false);
   const btn = $('btnKirim'); btn.disabled = true;
+  const waktuHp = Date.now();          // jam saat driver menekan kirim (dipakai bila harus disimpan offline)
+  if (!navigator.onLine) return simpanOffline(waktuHp);
   try {
     btn.textContent = 'Mengunggah foto odometer…'; await unggah('km');
     btn.textContent = 'Mengunggah selfie…'; await unggah('selfie');
@@ -575,6 +589,7 @@ $('btnKirim').onclick = async () => {
     if (error) throw error;
     tampilSukses(data);
   } catch (e) {
+    if (galatJaringan(e)) return simpanOffline(waktuHp);
     galat('galatAbsen', 'Absen BELUM tercatat. ' + pesanGalat(e) + ' Tekan tombol di atas untuk coba lagi.');
     btn.textContent = 'COBA KIRIM LAGI'; cekSiap();
   }
@@ -600,6 +615,7 @@ function tampilSukses(d) {
   // Pulang lewat jam kerja: tawarkan pengajuan lembur (tidak otomatis)
   const saran = !masuk && d.lembur_saran > 0;
   tampil('saranLembur', saran); tampil('btnLemburSukses', saran);
+  tampil('btnWa', true);
   if (saran) { $('saranLembur').textContent = 'Kamu pulang ±' + durasiTeks(d.lembur_saran) + ' lewat jam kerja. Kalau lembur, ajukan sekarang (isi jam dan tugasnya).'; LB_PILIH = d.id; }
   WA = { teks: teksWa(d, masuk), file: null, nama: 'Absen-' + (masuk ? 'Masuk' : 'Pulang') + '-' + String(ST.nama || '').replace(/\s+/g, '-') + '-' + tglWib(sekarang()) + '.jpg' };
   tampil('infoWa', false); $('btnWa').disabled = true; $('btnWa').textContent = '⏳ Menyiapkan gambar laporan…';
@@ -709,6 +725,133 @@ function teksWa(d, masuk) {
   t.push(d.luar ? '⚠️ Di luar lokasi ' + (d.jarak != null ? ang(d.jarak) + ' m dari ' : '') + lok + ($('alasan').value.trim() ? ': ' + $('alasan').value.trim() : '') : '📍 ' + (lok || 'Lokasi') + ' (dalam radius)');
   return t.join('\n');
 }
+
+/* ---------- Mode offline: absen disimpan di HP, dikirim otomatis saat ada sinyal ---------- */
+const ST_KEY = 'jmm-absen-st';
+const galatJaringan = e => !navigator.onLine || /failed to fetch|networkerror|network request|load failed|timeout|fetch/i.test(String((e && (e.message || e.error_description)) || e || ''));
+function simpanST() { try { localStorage.setItem(ST_KEY, JSON.stringify({ st: ST, selisih: selisihJam, waktu: ST_WAKTU })); } catch (e) { /* penyimpanan penuh: abaikan */ } }
+function pakaiCache() {
+  let c = null; try { c = JSON.parse(localStorage.getItem(ST_KEY) || 'null'); } catch (e) { /* rusak */ }
+  if (!c || !c.st) return false;
+  ST = c.st; selisihJam = c.selisih || 0; ST_WAKTU = c.waktu || null; ST_ONLINE = false;
+  terapkanAntrian().finally(tampilUtama);
+  return true;
+}
+let DBX = null;
+const bukaDb = () => DBX || (DBX = new Promise((ok, no) => {
+  const r = indexedDB.open('jmm-absen', 1);
+  r.onupgradeneeded = () => r.result.createObjectStore('antrian', { keyPath: 'id' });
+  r.onsuccess = () => ok(r.result); r.onerror = () => { DBX = null; no(r.error); };
+}));
+const idb = r => new Promise((ok, no) => { r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
+async function antrianSemua() { const db = await bukaDb(); return (await idb(db.transaction('antrian').objectStore('antrian').getAll())).sort((a, b) => a.waktu_hp - b.waktu_hp); }
+async function antrianSimpan(x) { const db = await bukaDb(); await idb(db.transaction('antrian', 'readwrite').objectStore('antrian').put(x)); }
+async function antrianHapus(id) { const db = await bukaDb(); await idb(db.transaction('antrian', 'readwrite').objectStore('antrian').delete(id)); }
+
+// Tanggal kerja: shift Malam yang masuk sebelum jam 12 siang dihitung tanggal kemarin (sama dengan server)
+function tglKerja(iso, shift) {
+  const w = new Date(new Date(iso).getTime() + 7 * 36e5);
+  if (shift === 'Malam' && w.getUTCHours() < 12) w.setUTCDate(w.getUTCDate() - 1);
+  return w.toISOString().slice(0, 10);
+}
+// Tampilkan absen yang belum terkirim seolah sudah tercatat, supaya tombol masuk/pulang benar
+function terapkanLokal(x) {
+  const wkt = new Date(x.waktu_hp + (x.selisih_lama || 0)).toISOString();
+  ST.riwayat = ST.riwayat || [];
+  if (x.jenis === 'masuk') {
+    if (ST.riwayat.some(y => y.offline && y.masuk === wkt)) return;   // sudah diterapkan
+
+    const tgl = tglKerja(wkt, x.shift), lama = ST.absen && ST.absen.tanggal === tgl ? (ST.absen.shift_dipakai || [ST.absen.shift]) : [];
+    ST.absen = { id: null, tanggal: tgl, shift: x.shift, masuk: wkt, pulang: null, telat: 0, plat: x.plat, km_masuk: x.km, shift_dipakai: lama.concat(x.shift), offline: true };
+    ST.riwayat.unshift({ tanggal: tgl, shift: x.shift, status: 'Hadir', masuk: wkt, pulang: null, plat: x.plat, offline: true });
+  } else if (ST.absen && !ST.absen.pulang) {
+    ST.absen.pulang = wkt; ST.absen.offline = true;
+    const r = ST.riwayat.find(y => y.masuk === ST.absen.masuk); if (r) { r.pulang = wkt; r.offline = true; }
+  }
+}
+async function terapkanAntrian() {
+  try { (await antrianSemua()).filter(x => x.status === 'menunggu' && x.driver_id === ST.driver_id).forEach(terapkanLokal); } catch (e) { /* IndexedDB tidak tersedia */ }
+}
+
+async function simpanOffline(waktuHp) {
+  const masuk = absen.jenis === 'masuk', btn = $('btnKirim');
+  const x = { id: 'Q' + waktuHp + '-' + Math.random().toString(36).slice(2, 8), driver_id: ST.driver_id, jenis: absen.jenis,
+    waktu_hp: waktuHp, selisih_lama: Math.round(selisihJam), lat: absen.lat, lng: absen.lng, akurasi: absen.akurasi,
+    km: Number($('km').value), alasan: absen.luar ? $('alasan').value.trim() : null,
+    plat: masuk ? $('plat').value : null, shift: masuk ? absen.shift : null,
+    foto: { km: absen.foto.km, selfie: absen.foto.selfie }, path: { km: null, selfie: null }, status: 'menunggu', galat: null };
+  try { await antrianSimpan(x); }
+  catch (e) {
+    galat('galatAbsen', 'Tidak ada sinyal, dan absen gagal disimpan di HP. Cari sinyal lalu tekan kirim lagi.');
+    btn.textContent = 'COBA KIRIM LAGI'; cekSiap(); return;
+  }
+  terapkanLokal(x);   // cache ST tetap data server; antrian diterapkan ulang saat dibuka
+  tutupKamera();
+  const wkt = new Date(x.waktu_hp + x.selisih_lama);
+  $('suksesJudul').textContent = (masuk ? 'Absen masuk' : 'Absen pulang') + ' tersimpan di HP';
+  $('suksesJam').textContent = fJam(wkt) + ' WIB';
+  $('suksesInfo').textContent = '📴 Belum terkirim karena tidak ada sinyal. Absen akan terkirim otomatis saat HP dapat sinyal, dengan jam ' + fJam(wkt) + '. Buka lagi halaman ini saat ada sinyal; jangan hapus data browser.';
+  tampil('saranLembur', false); tampil('btnLemburSukses', false); tampil('btnWa', false); tampil('infoWa', false);
+  absen = null;
+  ke('layarSukses');
+}
+
+let MENGIRIM = false;
+async function kirimAntrian() {
+  if (MENGIRIM || !sb || !ST || !navigator.onLine) return;
+  let xs; try { xs = (await antrianSemua()).filter(x => x.status === 'menunggu' && x.driver_id === ST.driver_id); } catch (e) { return; }
+  if (!xs.length) return;
+  MENGIRIM = true; let n = 0; tampilAntrian('Mengirim absen yang tersimpan…');
+  try {
+    for (const x of xs) {
+      try {
+        for (const k of ['km', 'selfie']) {
+          if (x.path[k]) continue;
+          const path = x.driver_id + '/' + tglWib(x.waktu_hp + (x.selisih_lama || 0)) + '-' + x.jenis + '-' + k + '-' + Math.random().toString(36).slice(2, 10) + '.jpg';
+          const { error } = await sb.storage.from(BUCKET).upload(path, x.foto[k], { contentType: 'image/jpeg', upsert: false });
+          if (error) throw error;
+          x.path[k] = path; await antrianSimpan(x);
+        }
+        const umum = { p_lat: x.lat, p_lng: x.lng, p_akurasi: x.akurasi, p_foto: x.path.selfie, p_foto_km: x.path.km, p_km: x.km, p_alasan: x.alasan,
+                       p_waktu_hp: x.waktu_hp, p_hp_kirim: Date.now(), p_selisih_lama: x.selisih_lama };
+        const { error } = x.jenis === 'masuk'
+          ? await sb.rpc('absen_masuk', Object.assign(umum, { p_plat: x.plat, p_shift: x.shift }))
+          : await sb.rpc('absen_pulang', umum);
+        if (error) throw error;
+        await antrianHapus(x.id); n++;
+      } catch (e) {
+        if (galatJaringan(e)) break;              // sinyal hilang lagi: coba nanti
+        // absen masuk sebenarnya sudah tercatat (jawaban server sempat terputus): anggap selesai
+        if (x.jenis === 'masuk' && /sudah absen masuk shift/i.test(pesanGalat(e))) { await antrianHapus(x.id); n++; continue; }
+        x.status = 'gagal'; x.galat = pesanGalat(e); await antrianSimpan(x);
+      }
+    }
+  } finally { MENGIRIM = false; }
+  if (n && !absen && !$('layarUtama').classList.contains('sembunyi')) await muatStatus(); else tampilAntrian();
+}
+async function tampilAntrian(pesan) {
+  const box = $('antrianBox'); if (!box || !ST) return;
+  let xs = []; try { xs = (await antrianSemua()).filter(x => x.driver_id === ST.driver_id); } catch (e) { /* abaikan */ }
+  box.innerHTML = ''; tampil('antrianBox', xs.length > 0);
+  const tunggu = xs.filter(x => x.status === 'menunggu'), gagal = xs.filter(x => x.status === 'gagal');
+  if (tunggu.length) {
+    const d = document.createElement('div'); d.className = 'peringatan';
+    d.textContent = pesan || ('⏳ ' + tunggu.length + ' absen tersimpan di HP dan belum terkirim. Akan terkirim otomatis saat ada sinyal.');
+    const b = document.createElement('button'); b.className = 'b-dua'; b.style.marginTop = '8px'; b.textContent = 'Kirim sekarang';
+    b.onclick = () => { if (!navigator.onLine) return alert('Masih tidak ada sinyal. Coba lagi nanti.'); kirimAntrian(); };
+    d.append(b); box.append(d);
+  }
+  gagal.forEach(x => {
+    const d = document.createElement('div'); d.className = 'galat';
+    d.textContent = '❌ Absen ' + x.jenis + ' ' + fTglPendek(tglWib(x.waktu_hp + (x.selisih_lama || 0))) + ' ' + fJam(x.waktu_hp + (x.selisih_lama || 0)) + ' gagal terkirim: ' + x.galat + ' Hubungi admin supaya diisi manual.';
+    const b = document.createElement('button'); b.className = 'b-dua'; b.style.marginTop = '8px'; b.textContent = 'Sudah lapor admin, hapus dari HP';
+    b.onclick = async () => { if (!confirm('Hapus absen yang gagal ini dari HP? Pastikan sudah lapor admin.')) return; await antrianHapus(x.id); muatStatus(); };
+    d.append(b); box.append(d);
+  });
+}
+window.addEventListener('online', () => { if (!ST_ONLINE && !absen && sb) muatStatus(); else kirimAntrian(); });
+setInterval(kirimAntrian, 60000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) kirimAntrian(); });
 
 /* ---------- Pengajuan lembur oleh driver (disetujui admin) ---------- */
 let LB_PILIH = null;
