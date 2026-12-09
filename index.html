@@ -5401,7 +5401,7 @@ async function plBuka() {
     const paths = PL.rows.flatMap(plFoto);
     const urls = {};
     if (paths.length) (abMust(await abSb().storage.from('pengeluaran-foto').createSignedUrls(paths, 3600)) || []).forEach(u => { if (u.signedUrl) urls[u.path] = u.signedUrl; });
-    const kat = plKat(), cls = AB_CLS;
+    const kat = plKat(), cls = AB_CLS, bolehHapus = !!DB.canDel || (DB.delTabs || []).includes('pengeluaran');
     const tab = ['Menunggu', 'Disetujui', 'Ditolak'].map(v => `<button type="button" data-plv="${v}" class="h-9 px-3 rounded-lg text-sm ${v === PL.v ? 'bg-amber-600 text-white font-semibold' : 'border border-[#2b3150] text-slate-300 hover:bg-[#1b2033]'}">${v}</button>`).join('');
     const kartu = r => {
       const fs = plFoto(r).map(f => urls[f]).filter(Boolean);
@@ -5412,12 +5412,13 @@ async function plBuka() {
           <button type="button" data-pltolak="${esc(r.id)}" class="h-9 px-3 rounded-lg border border-red-500/60 text-red-200 hover:bg-red-600/10 text-sm">Tolak</button></div>`
         : r.status === 'Ditolak' ? `<p class="text-xs text-red-300 mt-1">Ditolak: ${esc(r.alasan_tolak || '-')} · ${esc(r.diputus_oleh || '')}</p>`
         : `<p class="text-xs text-emerald-300 mt-1">Disetujui ${esc(r.diputus_ts ? plJam(r.diputus_ts) : '')} oleh ${esc(r.diputus_oleh || '-')} · masuk Pengeluaran (${esc(r.pengeluaran_id || '-')})</p>`;
+      const hapus = bolehHapus ? `<button type="button" data-plhapus="${esc(r.id)}" class="mt-2 h-8 px-3 rounded-lg border border-red-500/60 text-red-200 hover:bg-red-600/10 text-xs">🗑️ Hapus${r.status === 'Disetujui' ? ' (beserta data di tabel Pengeluaran)' : ''}</button>` : '';
       return `<div class="rounded-xl border border-[#2b3150] bg-[#141829] p-3 flex gap-3">
         ${fs.length ? `<div class="shrink-0 w-24 space-y-1">${fs.map((u, i) => `<a href="${esc(u)}" target="_blank" rel="noopener" title="Buka foto nota ${i + 1}" class="relative block"><img src="${esc(u)}" alt="Nota ${i + 1}" class="w-24 ${i ? 'h-16' : 'h-32'} object-cover rounded-lg bg-black">${fs.length > 1 ? `<span class="absolute left-1 top-1 text-[10px] font-bold bg-black/70 text-white rounded px-1">${i + 1}/${fs.length}</span>` : ''}</a>`).join('')}</div>` : '<div class="w-24 h-32 rounded-lg bg-black/40 text-[11px] text-slate-500 grid place-items-center">tanpa foto</div>'}
         <div class="flex-1 min-w-0 text-sm text-slate-200">
           <p><b class="text-base">${esc(rp(r.nominal))}</b> · ${esc(r.jenis)} · ${esc(plTgl(r.tanggal))}</p>
           <p class="text-slate-300">${esc(r.plat || 'Tanpa unit')}${r.plat_manual ? ' <span class="text-[10px] px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300" title="Diketik manual oleh dispatcher, tidak ada di Master Unit">unit manual</span>' : ''} · ${esc(r.keperluan)}${r.driver ? ' · Driver/PIC: ' + esc(r.driver) : ''}</p>
-          <p class="text-xs text-slate-400">${esc(r.client)} · input ${esc(r.dispatcher || '-')}, ${esc(plJam(r.ts))}</p>${aksi}</div></div>`;
+          <p class="text-xs text-slate-400">${esc(r.client)} · input ${esc(r.dispatcher || '-')}, ${esc(plJam(r.ts))}</p>${aksi}${hapus}</div></div>`;
     };
     $('mb').innerHTML = `<div class="flex flex-wrap gap-2 mb-3">${tab}</div>
       <p class="text-xs text-slate-400 mb-3">Link untuk dispatcher: <a class="text-sky-400 underline break-all" target="_blank" rel="noopener" href="${esc(PL_LINK())}">${esc(PL_LINK())}</a>. Yang disetujui masuk ke tabel Pengeluaran beserta foto notanya.</p>
@@ -5425,6 +5426,7 @@ async function plBuka() {
     $('mb').querySelectorAll('[data-plv]').forEach(b => b.onclick = () => { PL.v = b.dataset.plv; plBuka(); });
     $('mb').querySelectorAll('[data-plok]').forEach(b => b.onclick = () => plSetujui(b.dataset.plok, b));
     $('mb').querySelectorAll('[data-pltolak]').forEach(b => b.onclick = () => plTolak(b.dataset.pltolak));
+    $('mb').querySelectorAll('[data-plhapus]').forEach(b => b.onclick = () => plHapus(b.dataset.plhapus, b));
   } catch (e) { $('mb').innerHTML = `<p class="text-sm text-red-300">${esc(e.message || e)}</p>`; }
 }
 async function plSetujui(id, btn) {
@@ -5449,6 +5451,27 @@ async function plSetujui(id, btn) {
     await plBuka(); plHitung();
     if (typeof load === 'function') load();
   } catch (e) { toast(e.message || String(e), true); btn.disabled = false; btn.textContent = 'Setujui'; }
+}
+// Hapus pengeluaran lapangan (admin). Yang sudah disetujui: baris di tabel Pengeluaran + lampirannya ikut dihapus.
+async function plHapus(id, btn) {
+  const r = PL.rows.find(x => x.id === id); if (!r) return;
+  const ket = rp(r.nominal) + ' · ' + r.jenis + ' · ' + plTgl(r.tanggal) + ' (input ' + (r.dispatcher || '-') + ')';
+  if (!confirm('Hapus pengeluaran lapangan ini?\n' + ket + (r.status === 'Disetujui' && r.pengeluaran_id
+    ? '\n\nData ' + r.pengeluaran_id + ' di tabel Pengeluaran beserta foto notanya juga ikut dihapus.' : '') + '\n\nTidak bisa dikembalikan.')) return;
+  btn.disabled = true; btn.textContent = 'Menghapus…';
+  try {
+    if (r.status === 'Disetujui' && r.pengeluaran_id) {
+      const h = await call('deleteRow', 'pengeluaran', r.pengeluaran_id);
+      if (h && h.success === false && !/tidak ditemukan/i.test(h.message || '')) throw new Error(h.message);
+    }
+    const d = abMust(await abSb().from('pengeluaran_lapangan').delete().eq('id', id).select('id'));
+    if (!d || !d.length) throw new Error('Gagal menghapus: data tidak ditemukan atau akun ini tidak punya izin hapus.');
+    const fotos = [r.foto, ...(r.foto_lain || [])].filter(Boolean);
+    if (fotos.length) { try { await abSb().storage.from('pengeluaran-foto').remove(fotos); } catch (e) { /* foto tertinggal tidak masalah */ } }
+    toast('Pengeluaran lapangan dihapus.');
+    await plBuka(); plHitung();
+    if (r.status === 'Disetujui' && typeof load === 'function') load();
+  } catch (e) { toast(e.message || String(e), true); btn.disabled = false; btn.textContent = '🗑️ Hapus'; }
 }
 async function plTolak(id) {
   const alasan = prompt('Alasan penolakan (terlihat oleh dispatcher):', 'Nota tidak terbaca');
