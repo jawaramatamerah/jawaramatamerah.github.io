@@ -24,3 +24,11 @@
   Cache-Control: no-cache
 /absen/manifest.webmanifest
   Cache-Control: no-cache
+
+# Halaman input pengeluaran lapangan (dispatcher)
+/pengeluaran/
+  Cache-Control: no-cache
+/pengeluaran/index.html
+  Cache-Control: no-cache
+/pengeluaran/manifest.webmanifest
+  Cache-Control: no-cache

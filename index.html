@@ -1839,8 +1839,10 @@ function renderOps(rows) {
     const open = lsGet('jmm_ops_' + cur) === '1';
     h = `<div class="ops-fold"><button type="button" data-opsfold class="ops-h${opsWarn ? ' warn' : ''}" aria-expanded="${open}"><svg class="w-3.5 h-3.5 transition-transform" style="${open ? '' : 'transform:rotate(-90deg)'}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg><span>${esc(opsTtl)}</span><span class="ops-hint">${open ? 'Ketuk untuk menutup' : 'Ketuk untuk membuka'}</span></button><div class="${open ? '' : 'hidden'} mt-2">${h}</div></div>`;
   }
+  if (cur === 'pengeluaran' && CAN()) h = plBanner() + h;   // pengeluaran lapangan dari HP dispatcher
   $('opsBox').innerHTML = h;
   $('opsBox').classList.toggle('hidden', !h);
+  if (cur === 'pengeluaran' && CAN()) plHitung();
 }
 const DETAIL_TABS = ['po', 'penawaran', 'kontrak', 'pemasukan', 'kategori'];
 let ATT_LM = '', BK_CACHE = null;
@@ -5368,6 +5370,144 @@ $('alertBar').addEventListener('click', e => {
   if (xf) XFV[tab + ':' + xf] = val;
   cur = tab; render();
 });
+/* ---------- Pengeluaran lapangan: input dispatcher dari HP (/pengeluaran/), disetujui di sini ---------- */
+const PL = { n: null, v: 'Menunggu', rows: [] };
+const PL_LINK = () => location.origin + location.pathname.replace(/[^/]*$/, '') + 'pengeluaran/';
+const plKat = () => ((TABS.find(t => t.k === 'pengeluaran').form.find(f => f[0] === 'kategori') || [])[2] || '').replace(/^select:/, '').split('|').filter(Boolean);
+const plTgl = s => new Date(s + 'T12:00:00+07:00').toLocaleDateString('id-ID', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
+const plJam = s => new Date(s).toLocaleString('id-ID', { timeZone: 'Asia/Jakarta', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+function plBanner() {
+  return `<div class="rounded-lg border border-amber-700/60 bg-amber-950/30 px-4 py-3 mb-2 flex flex-wrap items-center gap-2 text-sm text-slate-200">
+    <span>🧾 Pengeluaran lapangan: <b id="plN" class="text-amber-300">${PL.n == null ? '…' : esc(PL.n)}</b> menunggu persetujuan</span><span class="flex-1"></span>
+    <button type="button" data-plbuka class="h-9 px-3 rounded-lg bg-amber-600 hover:bg-amber-500 text-white font-semibold">Periksa</button>
+    <button type="button" data-plakun class="h-9 px-3 rounded-lg border border-[#2b3150] hover:bg-[#1b2033]">Akun dispatcher</button></div>`;
+}
+async function plHitung() {
+  try { const r = await abSb().from('pengeluaran_lapangan').select('id', { count: 'exact', head: true }).eq('status', 'Menunggu'); if (r.error) throw r.error; PL.n = r.count || 0; }
+  catch (e) { PL.n = '?'; }
+  const el = document.getElementById('plN'); if (el) el.textContent = PL.n;
+}
+$('opsBox').addEventListener('click', e => {
+  if (e.target.closest('[data-plbuka]')) plBuka();
+  else if (e.target.closest('[data-plakun]')) plAkun();
+});
+
+async function plBuka() {
+  openModal('Pengeluaran lapangan', '<p class="text-sm text-slate-400">Memuat…</p>', async () => closeM());
+  $('ms').classList.add('hidden');
+  try {
+    PL.rows = abMust(await abSb().from('pengeluaran_lapangan').select('*').eq('status', PL.v).order('ts', { ascending: PL.v === 'Menunggu' }).limit(100)) || [];
+    const paths = PL.rows.map(r => r.foto).filter(Boolean);
+    const urls = {};
+    if (paths.length) (abMust(await abSb().storage.from('pengeluaran-foto').createSignedUrls(paths, 3600)) || []).forEach(u => { if (u.signedUrl) urls[u.path] = u.signedUrl; });
+    const kat = plKat(), cls = AB_CLS;
+    const tab = ['Menunggu', 'Disetujui', 'Ditolak'].map(v => `<button type="button" data-plv="${v}" class="h-9 px-3 rounded-lg text-sm ${v === PL.v ? 'bg-amber-600 text-white font-semibold' : 'border border-[#2b3150] text-slate-300 hover:bg-[#1b2033]'}">${v}</button>`).join('');
+    const kartu = r => {
+      const u = urls[r.foto] || '';
+      const aksi = r.status === 'Menunggu' ? `<div class="flex flex-wrap items-end gap-2 mt-2">
+          <label class="block"><span class="text-[11px] text-slate-400 block">Kategori</span><select data-plkat="${esc(r.id)}" class="${cls}">${kat.map(k => `<option${k === r.kategori ? ' selected' : ''}>${esc(k)}</option>`).join('')}</select></label>
+          <label class="block"><span class="text-[11px] text-slate-400 block">Nominal (Rp)</span><input data-plnom="${esc(r.id)}" type="number" min="1" value="${esc(Number(r.nominal))}" class="${cls} w-32"></label>
+          <button type="button" data-plok="${esc(r.id)}" class="h-9 px-3 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-semibold">Setujui</button>
+          <button type="button" data-pltolak="${esc(r.id)}" class="h-9 px-3 rounded-lg border border-red-500/60 text-red-200 hover:bg-red-600/10 text-sm">Tolak</button></div>`
+        : r.status === 'Ditolak' ? `<p class="text-xs text-red-300 mt-1">Ditolak: ${esc(r.alasan_tolak || '-')} · ${esc(r.diputus_oleh || '')}</p>`
+        : `<p class="text-xs text-emerald-300 mt-1">Disetujui ${esc(r.diputus_ts ? plJam(r.diputus_ts) : '')} oleh ${esc(r.diputus_oleh || '-')} · masuk Pengeluaran (${esc(r.pengeluaran_id || '-')})</p>`;
+      return `<div class="rounded-xl border border-[#2b3150] bg-[#141829] p-3 flex gap-3">
+        ${u ? `<a href="${esc(u)}" target="_blank" rel="noopener" title="Buka foto nota"><img src="${esc(u)}" alt="Nota" class="w-24 h-32 object-cover rounded-lg bg-black"></a>` : '<div class="w-24 h-32 rounded-lg bg-black/40 text-[11px] text-slate-500 grid place-items-center">tanpa foto</div>'}
+        <div class="flex-1 min-w-0 text-sm text-slate-200">
+          <p><b class="text-base">${esc(rp(r.nominal))}</b> · ${esc(r.jenis)} · ${esc(plTgl(r.tanggal))}</p>
+          <p class="text-slate-300">${esc(r.plat || 'Tanpa unit')} · ${esc(r.keperluan)}${r.driver ? ' · Driver/PIC: ' + esc(r.driver) : ''}</p>
+          <p class="text-xs text-slate-400">${esc(r.client)} · input ${esc(r.dispatcher || '-')}, ${esc(plJam(r.ts))}</p>${aksi}</div></div>`;
+    };
+    $('mb').innerHTML = `<div class="flex flex-wrap gap-2 mb-3">${tab}</div>
+      <p class="text-xs text-slate-400 mb-3">Link untuk dispatcher: <a class="text-sky-400 underline break-all" target="_blank" rel="noopener" href="${esc(PL_LINK())}">${esc(PL_LINK())}</a>. Yang disetujui masuk ke tabel Pengeluaran beserta foto notanya.</p>
+      <div class="space-y-2">${PL.rows.length ? PL.rows.map(kartu).join('') : `<p class="text-sm text-slate-400 py-6 text-center">Tidak ada pengeluaran ${esc(PL.v.toLowerCase())}.</p>`}</div>`;
+    $('mb').querySelectorAll('[data-plv]').forEach(b => b.onclick = () => { PL.v = b.dataset.plv; plBuka(); });
+    $('mb').querySelectorAll('[data-plok]').forEach(b => b.onclick = () => plSetujui(b.dataset.plok, b));
+    $('mb').querySelectorAll('[data-pltolak]').forEach(b => b.onclick = () => plTolak(b.dataset.pltolak));
+  } catch (e) { $('mb').innerHTML = `<p class="text-sm text-red-300">${esc(e.message || e)}</p>`; }
+}
+async function plSetujui(id, btn) {
+  const r = PL.rows.find(x => x.id === id); if (!r) return;
+  const kat = $('mb').querySelector(`[data-plkat="${id}"]`).value, nom = Number($('mb').querySelector(`[data-plnom="${id}"]`).value);
+  if (!(nom > 0)) return toast('Nominal harus lebih dari 0.', true);
+  if (nom !== Number(r.nominal) && !confirm(`Nominal diubah dari ${rp(r.nominal)} menjadi ${rp(nom)}. Lanjutkan?`)) return;
+  btn.disabled = true; btn.textContent = 'Memproses…';
+  try {
+    const d = abMust(await abSb().rpc('pl_setujui', { p_id: id, p_kategori: kat, p_nominal: nom }));
+    let catatan = '';
+    try {   // foto nota ikut jadi lampiran di menu Pengeluaran
+      const dl = await abSb().storage.from('pengeluaran-foto').download(r.foto);
+      if (dl.error) throw dl.error;
+      await call('uploadAttachment', 'pengeluaran', d.pengeluaran_id, 'Nota.jpg', await readB64(dl.data));
+    } catch (e) { catatan = ' Foto nota gagal dilampirkan: ' + (e.message || e); }
+    toast('Disetujui: ' + rp(nom) + ' masuk Pengeluaran.' + catatan, !!catatan);
+    await plBuka(); plHitung();
+    if (typeof load === 'function') load();
+  } catch (e) { toast(e.message || String(e), true); btn.disabled = false; btn.textContent = 'Setujui'; }
+}
+async function plTolak(id) {
+  const alasan = prompt('Alasan penolakan (terlihat oleh dispatcher):', 'Nota tidak terbaca');
+  if (alasan == null) return;
+  try { abMust(await abSb().rpc('pl_tolak', { p_id: id, p_alasan: alasan })); toast('Pengeluaran ditolak.'); await plBuka(); plHitung(); }
+  catch (e) { toast(e.message || String(e), true); }
+}
+
+async function plPanggilAkun(body) {
+  const r = await abSb().functions.invoke('akun-dispatcher', { body });
+  if (r.error) {
+    let m = r.error.message || String(r.error);
+    try { const j = await r.error.context.json(); if (j && j.error) m = j.error; } catch (x) { /* bukan JSON */ }
+    if (/Failed to send|fetch/i.test(m)) m = 'Layanan akun dispatcher belum aktif. Pasang Edge Function "akun-dispatcher" di Supabase dulu.';
+    throw new Error(m);
+  }
+  if (r.data && r.data.error) throw new Error(r.data.error);
+  return r.data;
+}
+async function plAkun() {
+  openModal('Akun dispatcher', '<p class="text-sm text-slate-400">Memuat…</p>', async () => closeM());
+  $('ms').classList.add('hidden');
+  try {
+    const L = abMust(await abSb().from('dispatcher_akun').select('*').order('nama')) || [];
+    const hp = s => String(s || '').replace(/^62/, '0');
+    const btn = (a, id, t, c) => `<button type="button" data-plak="${a}" data-id="${esc(id)}" class="text-xs underline ${c}">${t}</button>`;
+    $('mb').innerHTML = `<div class="rounded-xl border border-[#2b3150] bg-[#141829] p-3 text-sm text-slate-300 mb-3">Link untuk dispatcher: <a class="text-sky-400 underline break-all" target="_blank" rel="noopener" href="${esc(PL_LINK())}">${esc(PL_LINK())}</a><br>Dispatcher login dengan <b>No. HP</b> dan <b>PIN 6 angka</b> yang dibuat di sini.</div>
+      <button type="button" id="plAkBaru" class="h-10 px-4 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-semibold mb-3">+ Buat akun dispatcher</button>
+      <div class="space-y-2">${L.length ? L.map(a => `<div class="rounded-lg border border-[#2b3150] p-3 text-sm text-slate-200 flex flex-wrap items-center gap-x-4 gap-y-1">
+        <span class="flex-1 min-w-[180px]"><b>${esc(a.nama)}</b> · ${esc(hp(a.login))}<br><span class="text-xs text-slate-400">${esc(a.client)} · ${a.aktif ? '<span class="text-emerald-300">aktif</span>' : '<span class="text-red-300">nonaktif</span>'}</span></span>
+        ${btn('reset', a.id, 'Reset PIN', 'text-amber-300')}${btn(a.aktif ? 'nonaktif' : 'aktif', a.id, a.aktif ? 'Nonaktifkan' : 'Aktifkan', 'text-sky-300')}${CANDEL() ? btn('hapus', a.id, 'Hapus', 'text-red-300') : ''}</div>`).join('')
+        : '<p class="text-sm text-slate-400">Belum ada akun dispatcher.</p>'}</div>`;
+    $('plAkBaru').onclick = () => plAkunForm(null);
+    $('mb').querySelectorAll('[data-plak]').forEach(b => b.onclick = async () => {
+      const a = L.find(x => x.id === b.dataset.id), k = b.dataset.plak;
+      if (k === 'reset') return plAkunForm(a);
+      try {
+        if (k === 'hapus') { if (!confirm(`Hapus akun ${a.nama}? Riwayat pengeluarannya tetap tersimpan.`)) return; await plPanggilAkun({ aksi: 'hapus', id: a.id }); toast('Akun dihapus.'); }
+        else { abMust(await abSb().from('dispatcher_akun').update({ aktif: k === 'aktif' }).eq('id', a.id)); toast(`Akun ${a.nama} ${k === 'aktif' ? 'diaktifkan' : 'dinonaktifkan'}.`); }
+        plAkun();
+      } catch (e) { toast(e.message || String(e), true); }
+    });
+  } catch (e) { $('mb').innerHTML = `<p class="text-sm text-red-300">${esc(e.message || e)}</p>`; }
+}
+function plAkunForm(a) {
+  const cls = 'w-full mt-1 ' + AB_CLS;
+  const cl = (DB.clients || []).map(c => c.nama).filter(Boolean).sort();
+  const gdap = cl.find(c => /GDAP|Greatwall/i.test(c)) || cl[0] || '';
+  const html = a ? `<p class="text-sm text-slate-300 mb-3"><b>${esc(a.nama)}</b> · No. HP login: <b>${esc(String(a.login).replace(/^62/, '0'))}</b></p>
+      <label class="block"><span class="text-xs text-slate-400">PIN baru (6 angka) *</span><input name="pin" required inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="off" class="${cls}"></label>`
+    : `<div class="grid gap-3"><label class="block"><span class="text-xs text-slate-400">Nama dispatcher *</span><input name="nama" required class="${cls}"></label>
+      <label class="block"><span class="text-xs text-slate-400">No. HP (untuk login) *</span><input name="hp" required inputmode="numeric" placeholder="0812xxxxxxx" class="${cls}"></label>
+      <label class="block"><span class="text-xs text-slate-400">Client yang ditangani *</span><select name="client" required class="${cls}">${cl.map(c => `<option${c === gdap ? ' selected' : ''}>${esc(c)}</option>`).join('')}</select></label>
+      <label class="block"><span class="text-xs text-slate-400">PIN (6 angka) *</span><input name="pin" required inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="off" class="${cls}"></label></div>`;
+  openModal(a ? 'Reset PIN dispatcher' : 'Buat akun dispatcher', html + '<p class="text-[11px] text-slate-400 mt-2">Catat PIN ini dan berikan langsung ke dispatcher. Setelah disimpan, PIN tidak bisa dilihat lagi. Jangan pakai angka kembar (111111) atau berurutan (123456).</p>', async o => {
+    if (!/^\d{6}$/.test(o.pin)) throw new Error('PIN harus 6 angka.');
+    const res = await plPanggilAkun(a ? { aksi: 'reset', id: a.id, pin: o.pin } : { aksi: 'buat', nama: o.nama, hp: o.hp, client: o.client, pin: o.pin });
+    closeM();
+    openModal('Akun siap', `<p class="text-sm text-slate-300">Kirim ke dispatcher <b>${esc(a ? a.nama : o.nama)}</b>:</p><pre class="mt-2 p-3 rounded-lg bg-[#0b0e1a] border border-[#2b3150] text-sm whitespace-pre-wrap">Link input pengeluaran: ${esc(PL_LINK())}\nNo. HP: ${esc(String(res.login || '').replace(/^62/, '0'))}\nPIN: ${esc(o.pin)}</pre>`, async () => { closeM(); plAkun(); });
+    $('ms').textContent = 'Selesai';
+  });
+  $('ms').textContent = a ? 'Simpan PIN baru' : 'Buat akun';
+}
+
 $('opsBox').addEventListener('click', e => { const b = e.target.closest('[data-opsfold]'); if (!b) return; lsSet('jmm_ops_' + cur, b.getAttribute('aria-expanded') === 'true' ? '0' : '1'); render(); });
 $('xf').addEventListener('change', e => {
   const x = e.target.closest('[data-xf]'); if (!x) return;
