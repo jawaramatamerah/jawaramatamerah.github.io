@@ -44,6 +44,9 @@
   .dua { display: flex; gap: 8px; }
   .dua button { margin-top: 0; }
   .foto-img { width: 100%; border-radius: 14px; display: block; max-height: 55vh; object-fit: contain; background: #000; margin-top: 8px; }
+  .aksi { display: flex; gap: 8px; margin-top: 8px; }
+  .aksi .b-kecil { flex: 1; margin: 0; padding: 9px 10px; font-size: 15px; font-weight: 600; border-radius: 10px; border: 1px solid #334155; background: #1e293b; color: #e2e8f0; }
+  .aksi .b-kecil.merah { border-color: rgba(239,68,68,.55); color: #fca5a5; background: transparent; }
   .foto-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 8px; margin-top: 8px; }
   .foto-grid:empty { display: none; }
   .foto-grid .fg { position: relative; aspect-ratio: 3 / 4; border-radius: 12px; overflow: hidden; background: #000; }
@@ -113,7 +116,7 @@
   <!-- Form -->
   <section id="layarForm" class="sembunyi">
     <div class="kartu">
-      <div class="nama">Input Pengeluaran</div>
+      <div class="nama" id="judulForm">Input Pengeluaran</div>
       <div class="redup">Satu input untuk satu keperluan; boleh lampirkan sampai 5 foto nota. Akan dicek admin sebelum dicatat.</div>
 
       <label>1. Jenis pengeluaran</label>
@@ -159,7 +162,7 @@
   <section id="layarSukses" class="sembunyi">
     <div class="kartu sukses">
       <div class="ikon">✅</div>
-      <div class="besar">Pengeluaran terkirim</div>
+      <div class="besar" id="suksesJudul">Pengeluaran terkirim</div>
       <div class="nominal" id="suksesNominal"></div>
       <div class="redup" id="suksesInfo"></div>
       <div id="suksesDobel" class="peringatan sembunyi" style="text-align:left"></div>
@@ -283,15 +286,20 @@ function tampilUtama() {
       const a = document.createElement('div'); a.className = 'galat'; a.style.marginTop = '6px'; a.style.fontSize = '14px';
       a.textContent = 'Alasan ditolak: ' + x.alasan_tolak; d.append(a);
     }
-    if (x.status === 'Menunggu') {
-      const b = document.createElement('button'); b.className = 'b-teks'; b.textContent = 'Batalkan (salah input)';
-      b.onclick = async () => {
-        if (!confirm('Batalkan pengeluaran ' + rp(x.nominal) + ' ini? Setelah dibatalkan, input ulang dengan data yang benar.')) return;
+    if (x.status === 'Menunggu' || x.status === 'Ditolak') {   // belum disetujui: boleh diedit / dihapus
+      const aksi = document.createElement('div'); aksi.className = 'aksi';
+      const e = document.createElement('button'); e.type = 'button'; e.className = 'b-kecil';
+      e.textContent = x.status === 'Ditolak' ? '✏️ Edit & kirim ulang' : '✏️ Edit';
+      e.onclick = () => bukaForm(x);
+      const h = document.createElement('button'); h.type = 'button'; h.className = 'b-kecil merah'; h.textContent = '🗑️ Hapus';
+      h.onclick = async () => {
+        if (!confirm('Hapus pengeluaran ' + rp(x.nominal) + ' (' + x.jenis + ', ' + fTglPendek(x.tanggal) + ')? Data yang dihapus tidak bisa dikembalikan.')) return;
+        h.disabled = true;
         const { error } = await sb.rpc('pl_batal', { p_id: x.id });
-        if (error) return alert(pesanGalat(error));
+        if (error) { h.disabled = false; return alert(pesanGalat(error)); }
         muatStatus();
       };
-      d.append(b);
+      aksi.append(e, h); d.append(aksi);
     }
     box.append(d);
   });
@@ -304,8 +312,10 @@ $('btnKeluar').onclick = async () => {
 };
 
 /* ---------- Form ---------- */
-function bukaForm() {
-  F = { jenis: null, foto: [] };
+// x = data riwayat yang diedit (kosong = input baru)
+async function bukaForm(x) {
+  if (x && x.id && !(x.foto)) return alert('Muat ulang halaman dulu (tarik layar ke bawah), lalu coba edit lagi.');
+  F = { jenis: null, foto: [], edit: x && x.id ? x : null };
   const pj = $('pilihJenis'); pj.innerHTML = '';
   (ST.jenis || []).forEach(j => {
     const b = document.createElement('button'); b.type = 'button'; b.textContent = (IKON[j] || '') + ' ' + j; b.dataset.jenis = j;
@@ -324,13 +334,33 @@ function bukaForm() {
   (ST.driver_list || []).forEach(n => { const o = document.createElement('option'); o.value = n; dl.append(o); });
   gambarFoto();
   tampil('galatForm', false);
-  $('btnKirim').textContent = 'KIRIM';
+  $('judulForm').textContent = F.edit ? 'Edit Pengeluaran' : 'Input Pengeluaran';
+  $('btnKirim').textContent = F.edit ? 'SIMPAN PERUBAHAN' : 'KIRIM';
+  if (F.edit) {
+    const e = F.edit;
+    F.jenis = e.jenis; pj.querySelectorAll('button').forEach(b => b.classList.toggle('aktif', b.dataset.jenis === e.jenis));
+    $('tanggal').value = e.tanggal; if (e.tanggal < $('tanggal').min) $('tanggal').min = e.tanggal;
+    const n = Math.round(Number(e.nominal)); $('nominal').value = n.toLocaleString('id-ID'); $('infoNominal').textContent = terbilangPendek(n);
+    $('plat').value = e.plat || ''; infoPlat();
+    $('keperluan').value = e.keperluan || ''; $('driver').value = e.driver || '';
+    if (e.status === 'Ditolak' && e.alasan_tolak) galat('galatForm', 'Ditolak admin: ' + e.alasan_tolak + '. Perbaiki lalu simpan untuk kirim ulang.');
+  }
   cekSiap();
   ke('layarForm');
+  if (F.edit) {   // foto nota lama dimuat supaya bisa dihapus/ditambah dan ikut di gambar laporan WA
+    const f0 = F, paths = [F.edit.foto, ...(F.edit.foto_lain || [])].filter(Boolean);
+    $('sisa').textContent = 'Memuat foto nota…'; $('btnKirim').disabled = true;
+    for (const p of paths) {
+      const { data, error } = await sb.storage.from(BUCKET).download(p);
+      if (F !== f0) return;   // form sudah ditutup / dibuka ulang
+      if (!error && data) F.foto.push({ blob: data, url: URL.createObjectURL(data), path: p });
+    }
+    gambarFoto();
+  }
 }
-$('btnTambah').onclick = bukaForm;
-$('btnLagi').onclick = bukaForm;
-$('btnBatal').onclick = () => { if (!F || !(F.foto.length || angka($('nominal').value)) || confirm('Batalkan isian ini?')) tampilUtama(); };
+$('btnTambah').onclick = () => bukaForm();
+$('btnLagi').onclick = () => bukaForm();
+$('btnBatal').onclick = () => { if (!F || !(F.foto.length || angka($('nominal').value)) || confirm(F.edit ? 'Batalkan perubahan? Data lama tidak berubah.' : 'Batalkan isian ini?')) tampilUtama(); };
 $('btnSelesai').onclick = muatStatus;
 
 $('nominal').addEventListener('input', () => {
@@ -451,7 +481,7 @@ $('btnKirim').onclick = async () => {
     const isi = { p_tanggal: $('tanggal').value, p_jenis: F.jenis, p_plat: plat ? (cariPlat(plat) || plat) : null, p_nominal: n,
       p_keperluan: $('keperluan').value.trim(), p_driver: $('driver').value.trim() || null,
       p_foto: F.foto[0].path, p_foto_lain: F.foto.slice(1).map(x => x.path) };
-    const { data, error } = await sb.rpc('pl_kirim', isi);
+    const { data, error } = F.edit ? await sb.rpc('pl_ubah', Object.assign({ p_id: F.edit.id }, isi)) : await sb.rpc('pl_kirim', isi);
     if (error) throw error;
     tampilSukses(Object.assign({}, isi, data, { p_plat: data && 'plat' in data ? data.plat : isi.p_plat }));
   } catch (e) {
@@ -462,6 +492,7 @@ $('btnKirim').onclick = async () => {
 
 /* ---------- Berhasil + laporan WA ---------- */
 function tampilSukses(d) {
+  $('suksesJudul').textContent = d.diubah ? 'Perubahan tersimpan' : 'Pengeluaran terkirim';
   $('suksesNominal').textContent = rp(d.p_nominal);
   $('suksesInfo').textContent = (IKON[d.p_jenis] || '') + ' ' + d.p_jenis + ' · ' + fTglPendek(d.p_tanggal) + (d.p_plat ? ' · ' + d.p_plat + (d.plat_manual ? ' (manual)' : '') : '') + ' · ' + F.foto.length + ' foto nota. Menunggu persetujuan admin.';
   tampil('suksesDobel', !!d.dobel_nominal);
@@ -474,7 +505,7 @@ function tampilSukses(d) {
 }
 
 function teksWa(d) {
-  return ['🧾 *PENGELUARAN LAPANGAN*',
+  return ['🧾 *PENGELUARAN LAPANGAN*' + (d.diubah ? ' _(diperbarui)_' : ''),
     '🏢 ' + ST.client,
     '📅 ' + fTgl(d.p_tanggal),
     (IKON[d.p_jenis] || '•') + ' ' + d.p_jenis + ' · *' + rp(d.p_nominal) + '*',
@@ -528,7 +559,7 @@ async function buatGambarWa(d, fotos) {
   g.fillStyle = '#fff'; g.fillRect(0, 0, W, c.height);
   g.fillStyle = '#b91c1c'; g.fillRect(0, 0, W, 190);
   try { const logo = await muat('../icon-192.png'); g.fillStyle = '#fff'; g.fillRect(P - 6, 29, 132, 132); g.drawImage(logo, P, 35, 120, 120); } catch (e) { /* tanpa logo */ }
-  g.fillStyle = '#fff'; g.font = 'bold 52px sans-serif'; g.fillText('PENGELUARAN', P + 160, 98);
+  g.fillStyle = '#fff'; g.font = 'bold 52px sans-serif'; g.fillText('PENGELUARAN' + (d.diubah ? ' (DIPERBARUI)' : ''), P + 160, 98);
   g.font = '32px sans-serif'; g.fillText('CV. Jawara Mata Merah · Laporan Lapangan', P + 160, 146);
   let y = 190 + 40;
   baris.forEach((b, i) => {
