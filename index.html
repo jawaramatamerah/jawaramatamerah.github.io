@@ -4675,8 +4675,9 @@ function abWaHarian() {
 }
 function abRekapData() {
   const by = {};
-  AB.rows.filter(abCocok).forEach(r => {
-    const o = by[r.driver_id] = by[r.driver_id] || { driver_id: r.driver_id, driver: r.driver, client: r.client, hadir: 0, telat: 0, telatMnt: 0, izin: 0, sakit: 0, cuti: 0, alpa: 0, belumPulang: 0, jam: 0, lembur: 0, lemburTunggu: 0, km: 0, beda: 0, luar: 0, manual: 0, dobel: 0, _tgl: {} };
+  // rekap bulanan per client asal driver (sama dengan timesheet): hari spare di client lain ikut dihitung
+  AB.rows.filter(r => (!AB.client || abClientAsal(r) === AB.client) && abCocok({ ...r, client: AB.client || r.client })).forEach(r => {
+    const o = by[r.driver_id] = by[r.driver_id] || { driver_id: r.driver_id, driver: r.driver, client: abClientAsal(r), hadir: 0, telat: 0, telatMnt: 0, izin: 0, sakit: 0, cuti: 0, alpa: 0, belumPulang: 0, jam: 0, lembur: 0, lemburTunggu: 0, km: 0, beda: 0, luar: 0, manual: 0, dobel: 0, _tgl: {} };
     if (r.status === 'Hadir') { if (r.masuk) { o.hadir++; o._tgl[r.tanggal] = (o._tgl[r.tanggal] || 0) + 1; if (o._tgl[r.tanggal] === 2) o.dobel++; } if (r.masuk && !r.pulang) o.belumPulang++; }
     else o[r.status.toLowerCase()]++;
     if (r.telat_menit > 0) { o.telat++; o.telatMnt += r.telat_menit; }
@@ -4853,14 +4854,18 @@ const abTtdSimpan = (c, k, v) => { try { const s = JSON.parse(localStorage.getIt
 const abTglWib = ts => new Date(new Date(ts).getTime() + 7 * 36e5).toISOString().slice(0, 10);
 const abSelesaiLembur = r => r.lembur_mulai && r.lembur_menit_setuju ? abJam(new Date(new Date(r.lembur_mulai).getTime() + r.lembur_menit_setuju * 6e4).toISOString()) : '';
 const abTglPanjang = t => { const d = new Date(t + 'T00:00:00Z'); return `${AB_HARI[d.getUTCDay()]}, ${String(d.getUTCDate()).padStart(2, '0')} ${AB_BLN[d.getUTCMonth()].charAt(0) + AB_BLN[d.getUTCMonth()].slice(1).toLowerCase()} ${d.getUTCFullYear()}`; };
-const abCocokCetak = r => r.client === AB.client && (!AB.drv || r.driver_id === AB.drv);
+// Timesheet mengikuti client driver di Data Driver: hari spare di client lain tetap masuk timesheet client asalnya
+const abClientAsal = r => ((DB.drivers || []).find(d => d.id === r.driver_id) || {}).client || r.client;
+const abCocokCetak = r => abClientAsal(r) === AB.client && (!AB.drv || r.driver_id === AB.drv);
+// "PT. Bukaka Teknik Utama Tbk (BUKK)" -> "BUKK"; tanpa singkatan: nama tanpa "PT."
+const abClientPendek = c => { const m = String(c || '').match(/\(([^)]+)\)\s*$/); return m ? m[1] : String(c || '').replace(/^\s*(PT|CV)\.?\s*/i, '').trim(); };
 
 function abCetakData() {
   const by = {};
   AB.rows.filter(abCocokCetak).forEach(r => {
     const o = by[r.driver_id] = by[r.driver_id] || { id: r.driver_id, driver: r.driver, client: r.client, hari: {}, lok: {}, siang: 0, malam: 0, lain: 0, lembur: [] };
     (o.hari[Number(r.tanggal.slice(8, 10))] = o.hari[Number(r.tanggal.slice(8, 10))] || []).push(r);
-    if (r.lokasi_id) o.lok[r.lokasi_id] = (o.lok[r.lokasi_id] || 0) + 1;
+    if (r.lokasi_id && r.client === AB.client) o.lok[r.lokasi_id] = (o.lok[r.lokasi_id] || 0) + 1;   // LOKASI di kop: lokasi client sendiri
     if (r.status === 'Hadir' && r.masuk) { if (r.shift === 'Malam') o.malam++; else o.siang++; } else if (r.status !== 'Hadir') o.lain++;
     if (r.status === 'Hadir' && r.masuk && AB.rows.some(x => x !== r && x.driver_id === r.driver_id && x.tanggal === r.tanggal && x.status === 'Hadir' && x.masuk && x.shift !== r.shift)) o.dobel = (o.dobel || 0) + 0.5;
     if (r.lembur_status === 'Disetujui' && r.lembur_mulai) o.lembur.push(r);
@@ -4900,6 +4905,11 @@ function abTsBaris(o) {
     const ket = [], unit = [], hadir = rs.filter(r => r.status === 'Hadir' && r.masuk);
     rs.forEach(r => {
       if (r.status === 'Hadir' && r.masuk) { hk++; if (r.shift === 'Malam') s2 = true; else if (r.shift === 'Siang') s1 = true; else ket.push('Hadir'); if (r.plat && !unit.includes(r.plat)) unit.push(r.plat); }
+      // hari spare di client lain: tetap dihitung, diberi keterangan client dan lokasinya
+      if (r.status === 'Hadir' && r.masuk && r.client && r.client !== AB.client) {
+        const k = 'Spare ' + abClientPendek(r.client) + ((abLok(r.lokasi_id) || {}).nama ? ' - ' + abLok(r.lokasi_id).nama : '');
+        if (!ket.includes(k)) ket.push(k);
+      }
       else if (r.status !== 'Hadir') ket.push(r.status);
       // keterangan yang diisi driver saat absen (alasan masuk/pulang)
       [r.masuk_alasan, r.pulang_alasan].map(s => String(s || '').trim()).filter(Boolean).forEach(s => { if (!ket.includes(s)) ket.push(s); });
