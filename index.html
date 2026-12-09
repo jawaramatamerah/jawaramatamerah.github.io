@@ -5397,13 +5397,14 @@ async function plBuka() {
   $('ms').classList.add('hidden');
   try {
     PL.rows = abMust(await abSb().from('pengeluaran_lapangan').select('*').eq('status', PL.v).order('ts', { ascending: PL.v === 'Menunggu' }).limit(100)) || [];
-    const paths = PL.rows.map(r => r.foto).filter(Boolean);
+    const plFoto = r => [r.foto, ...(r.foto_lain || [])].filter(Boolean);
+    const paths = PL.rows.flatMap(plFoto);
     const urls = {};
     if (paths.length) (abMust(await abSb().storage.from('pengeluaran-foto').createSignedUrls(paths, 3600)) || []).forEach(u => { if (u.signedUrl) urls[u.path] = u.signedUrl; });
     const kat = plKat(), cls = AB_CLS;
     const tab = ['Menunggu', 'Disetujui', 'Ditolak'].map(v => `<button type="button" data-plv="${v}" class="h-9 px-3 rounded-lg text-sm ${v === PL.v ? 'bg-amber-600 text-white font-semibold' : 'border border-[#2b3150] text-slate-300 hover:bg-[#1b2033]'}">${v}</button>`).join('');
     const kartu = r => {
-      const u = urls[r.foto] || '';
+      const fs = plFoto(r).map(f => urls[f]).filter(Boolean);
       const aksi = r.status === 'Menunggu' ? `<div class="flex flex-wrap items-end gap-2 mt-2">
           <label class="block"><span class="text-[11px] text-slate-400 block">Kategori</span><select data-plkat="${esc(r.id)}" class="${cls}">${kat.map(k => `<option${k === r.kategori ? ' selected' : ''}>${esc(k)}</option>`).join('')}</select></label>
           <label class="block"><span class="text-[11px] text-slate-400 block">Nominal (Rp)</span><input data-plnom="${esc(r.id)}" type="number" min="1" value="${esc(Number(r.nominal))}" class="${cls} w-32"></label>
@@ -5412,10 +5413,10 @@ async function plBuka() {
         : r.status === 'Ditolak' ? `<p class="text-xs text-red-300 mt-1">Ditolak: ${esc(r.alasan_tolak || '-')} · ${esc(r.diputus_oleh || '')}</p>`
         : `<p class="text-xs text-emerald-300 mt-1">Disetujui ${esc(r.diputus_ts ? plJam(r.diputus_ts) : '')} oleh ${esc(r.diputus_oleh || '-')} · masuk Pengeluaran (${esc(r.pengeluaran_id || '-')})</p>`;
       return `<div class="rounded-xl border border-[#2b3150] bg-[#141829] p-3 flex gap-3">
-        ${u ? `<a href="${esc(u)}" target="_blank" rel="noopener" title="Buka foto nota"><img src="${esc(u)}" alt="Nota" class="w-24 h-32 object-cover rounded-lg bg-black"></a>` : '<div class="w-24 h-32 rounded-lg bg-black/40 text-[11px] text-slate-500 grid place-items-center">tanpa foto</div>'}
+        ${fs.length ? `<div class="shrink-0 w-24 space-y-1">${fs.map((u, i) => `<a href="${esc(u)}" target="_blank" rel="noopener" title="Buka foto nota ${i + 1}" class="relative block"><img src="${esc(u)}" alt="Nota ${i + 1}" class="w-24 ${i ? 'h-16' : 'h-32'} object-cover rounded-lg bg-black">${fs.length > 1 ? `<span class="absolute left-1 top-1 text-[10px] font-bold bg-black/70 text-white rounded px-1">${i + 1}/${fs.length}</span>` : ''}</a>`).join('')}</div>` : '<div class="w-24 h-32 rounded-lg bg-black/40 text-[11px] text-slate-500 grid place-items-center">tanpa foto</div>'}
         <div class="flex-1 min-w-0 text-sm text-slate-200">
           <p><b class="text-base">${esc(rp(r.nominal))}</b> · ${esc(r.jenis)} · ${esc(plTgl(r.tanggal))}</p>
-          <p class="text-slate-300">${esc(r.plat || 'Tanpa unit')} · ${esc(r.keperluan)}${r.driver ? ' · Driver/PIC: ' + esc(r.driver) : ''}</p>
+          <p class="text-slate-300">${esc(r.plat || 'Tanpa unit')}${r.plat_manual ? ' <span class="text-[10px] px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300" title="Diketik manual oleh dispatcher, tidak ada di Master Unit">unit manual</span>' : ''} · ${esc(r.keperluan)}${r.driver ? ' · Driver/PIC: ' + esc(r.driver) : ''}</p>
           <p class="text-xs text-slate-400">${esc(r.client)} · input ${esc(r.dispatcher || '-')}, ${esc(plJam(r.ts))}</p>${aksi}</div></div>`;
     };
     $('mb').innerHTML = `<div class="flex flex-wrap gap-2 mb-3">${tab}</div>
@@ -5435,11 +5436,15 @@ async function plSetujui(id, btn) {
   try {
     const d = abMust(await abSb().rpc('pl_setujui', { p_id: id, p_kategori: kat, p_nominal: nom }));
     let catatan = '';
-    try {   // foto nota ikut jadi lampiran di menu Pengeluaran
-      const dl = await abSb().storage.from('pengeluaran-foto').download(r.foto);
-      if (dl.error) throw dl.error;
-      await call('uploadAttachment', 'pengeluaran', d.pengeluaran_id, 'Nota.jpg', await readB64(dl.data));
-    } catch (e) { catatan = ' Foto nota gagal dilampirkan: ' + (e.message || e); }
+    const fotos = [r.foto, ...(r.foto_lain || [])].filter(Boolean), gagal = [];
+    for (let i = 0; i < fotos.length; i++) {   // semua foto nota ikut jadi lampiran di menu Pengeluaran
+      try {
+        const dl = await abSb().storage.from('pengeluaran-foto').download(fotos[i]);
+        if (dl.error) throw dl.error;
+        await call('uploadAttachment', 'pengeluaran', d.pengeluaran_id, i ? `Nota_${i + 1}.jpg` : 'Nota.jpg', await readB64(dl.data));
+      } catch (e) { gagal.push((i + 1) + ' (' + (e.message || e) + ')'); }
+    }
+    if (gagal.length) catatan = ' Foto nota gagal dilampirkan: ' + gagal.join(', ');
     toast('Disetujui: ' + rp(nom) + ' masuk Pengeluaran.' + catatan, !!catatan);
     await plBuka(); plHitung();
     if (typeof load === 'function') load();
