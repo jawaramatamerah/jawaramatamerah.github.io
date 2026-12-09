@@ -163,8 +163,9 @@
       <div class="nominal" id="suksesNominal"></div>
       <div class="redup" id="suksesInfo"></div>
       <div id="suksesDobel" class="peringatan sembunyi" style="text-align:left"></div>
-      <button type="button" class="b-wa" id="btnWa">📲 Kirim laporan ke grup WA</button>
+      <button type="button" class="b-wa" id="btnWa">📲 1. Kirim gambar laporan ke WA</button>
       <div id="infoWa" class="redup sembunyi" style="margin-top:8px"></div>
+      <button type="button" class="b-wa sembunyi" id="btnWaTeks">📝 2. Kirim teks laporan ke WA</button>
       <button class="b-dua" id="btnLagi">＋ Input pengeluaran lain</button>
       <button class="b-teks" id="btnSelesai">Kembali</button>
     </div>
@@ -466,9 +467,9 @@ function tampilSukses(d) {
   tampil('suksesDobel', !!d.dobel_nominal);
   $('suksesDobel').textContent = '⚠️ Sudah ada pengeluaran lain dengan nominal, tanggal, dan unit yang sama. Kalau ini nota yang sama (terkirim dua kali), batalkan salah satunya di riwayat.';
   WA = { teks: teksWa(d), file: null, nama: 'Pengeluaran-' + d.p_jenis.replace(/\W+/g, '-') + '-' + d.p_tanggal + '.jpg' };
-  tampil('infoWa', false); $('btnWa').disabled = true; $('btnWa').textContent = '⏳ Menyiapkan gambar laporan…';
+  tampil('infoWa', false); tampil('btnWaTeks', false); $('btnWa').disabled = true; $('btnWa').textContent = '⏳ Menyiapkan gambar laporan…';
   buatGambarWa(d, F.foto.map(x => x.blob)).then(f => { WA.file = f; }).catch(() => { WA.file = null; })
-    .finally(() => { $('btnWa').disabled = false; $('btnWa').textContent = '📲 Kirim laporan ke grup WA'; });
+    .finally(() => { $('btnWa').disabled = false; $('btnWa').textContent = '📲 1. Kirim gambar laporan ke WA'; });
   ke('layarSukses');
 }
 
@@ -485,24 +486,25 @@ function teksWa(d) {
     '⏳ Menunggu persetujuan admin'].join('\n');
 }
 
+// Gambar dan teks dikirim terpisah: WhatsApp (terutama di laptop/Windows) sering membuang teks
+// saat berbagi gambar. Langkah 1 kirim gambar, langkah 2 kirim teks laporan.
 $('btnWa').onclick = async () => {
   if (!WA) return;
   let tersalin = false;
   try { await navigator.clipboard.writeText(WA.teks); tersalin = true; } catch (e) { /* clipboard tidak tersedia */ }
+  if (!WA.file) { location.href = 'https://wa.me/?text=' + encodeURIComponent(WA.teks); return; }
   try {
-    if (WA.file && navigator.canShare && navigator.canShare({ files: [WA.file], text: WA.teks })) {
-      await navigator.share({ files: [WA.file], text: WA.teks });
-    } else if (WA.file && navigator.canShare && navigator.canShare({ files: [WA.file] })) {
-      await navigator.share({ files: [WA.file] });
-      if (tersalin) infoWa('Teks laporan sudah disalin. Tempel (paste) di kolom keterangan gambar WhatsApp.');
-    } else {
-      if (WA.file) { const a = document.createElement('a'); a.href = URL.createObjectURL(WA.file); a.download = WA.file.name; a.click(); }
-      location.href = 'https://wa.me/?text=' + encodeURIComponent(WA.teks);
-      if (WA.file) infoWa('Gambar laporan sudah diunduh ke galeri. Lampirkan di grup WhatsApp.');
-    }
-  } catch (e) {
-    if (e.name !== 'AbortError') location.href = 'https://wa.me/?text=' + encodeURIComponent(WA.teks);
-  }
+    if (navigator.canShare && navigator.canShare({ files: [WA.file], text: WA.teks })) await navigator.share({ files: [WA.file], text: WA.teks });
+    else if (navigator.canShare && navigator.canShare({ files: [WA.file] })) await navigator.share({ files: [WA.file] });
+    else { const a = document.createElement('a'); a.href = URL.createObjectURL(WA.file); a.download = WA.file.name; a.click(); }
+  } catch (e) { if (e.name === 'AbortError') return; }
+  tampil('btnWaTeks', true);
+  infoWa((tersalin ? 'Teks laporan sudah disalin. ' : '') + 'Kalau teks belum ikut terkirim bersama gambar, tekan tombol 2 di bawah' + (tersalin ? ' atau tempel (paste) di grup.' : '.'));
+};
+$('btnWaTeks').onclick = async () => {
+  if (!WA) return;
+  try { await navigator.clipboard.writeText(WA.teks); } catch (e) { /* abaikan */ }
+  location.href = 'https://wa.me/?text=' + encodeURIComponent(WA.teks);
 };
 function infoWa(t) { $('infoWa').textContent = t; tampil('infoWa', true); }
 
