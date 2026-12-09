@@ -44,6 +44,12 @@
   .dua { display: flex; gap: 8px; }
   .dua button { margin-top: 0; }
   .foto-img { width: 100%; border-radius: 14px; display: block; max-height: 55vh; object-fit: contain; background: #000; margin-top: 8px; }
+  .foto-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 8px; margin-top: 8px; }
+  .foto-grid:empty { display: none; }
+  .foto-grid .fg { position: relative; aspect-ratio: 3 / 4; border-radius: 12px; overflow: hidden; background: #000; }
+  .foto-grid img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .foto-grid .no { position: absolute; left: 6px; top: 6px; background: rgba(0,0,0,.6); color: #fff; font-size: 12px; font-weight: 700; border-radius: 8px; padding: 1px 7px; }
+  .foto-grid .hapus { position: absolute; right: 4px; top: 4px; width: 32px; height: 32px; margin: 0; padding: 0; border: 0; border-radius: 50%; background: rgba(185,28,28,.92); color: #fff; font-size: 18px; line-height: 32px; }
   .ringkas { display: flex; gap: 10px; margin-top: 12px; }
   .ringkas div { flex: 1; background: #0d1530; border-radius: 12px; padding: 10px; }
   .ringkas b { display: block; font-size: 20px; }
@@ -108,7 +114,7 @@
   <section id="layarForm" class="sembunyi">
     <div class="kartu">
       <div class="nama">Input Pengeluaran</div>
-      <div class="redup">Satu nota = satu input. Akan dicek admin sebelum dicatat.</div>
+      <div class="redup">Satu input untuk satu keperluan; boleh lampirkan sampai 5 foto nota. Akan dicek admin sebelum dicatat.</div>
 
       <label>1. Jenis pengeluaran</label>
       <div class="jenis" id="pilihJenis"></div>
@@ -116,12 +122,14 @@
       <label for="tanggal">2. Tanggal nota</label>
       <input id="tanggal" type="date">
 
-      <label for="nominal">3. Nominal (sesuai nota)</label>
+      <label for="nominal">3. Nominal (total sesuai nota)</label>
       <div class="rp"><span>Rp</span><input id="nominal" type="text" inputmode="numeric" autocomplete="off" placeholder="0"></div>
       <div class="redup" id="infoNominal"></div>
 
       <label for="plat">4. Unit</label>
-      <select id="plat"></select>
+      <input id="plat" list="daftarUnit" maxlength="40" autocomplete="off" autocapitalize="characters" placeholder="Pilih dari daftar atau ketik plat">
+      <datalist id="daftarUnit"></datalist>
+      <div class="redup" id="infoPlat">Kosongkan bila tidak terkait unit. Unit belum ada di daftar? Ketik platnya.</div>
 
       <label for="keperluan">5. Keperluan</label>
       <textarea id="keperluan" maxlength="300" placeholder="Contoh: antar Pak Tutur (HSE) ke Bandara Jambi"></textarea>
@@ -130,11 +138,11 @@
       <input id="driver" list="daftarDriver" maxlength="80" placeholder="Nama driver atau PIC">
       <datalist id="daftarDriver"></datalist>
 
-      <label>7. Foto nota</label>
-      <div class="redup">Foto seluruh nota, angka total harus terbaca.</div>
-      <img id="fotoNota" class="foto-img sembunyi" alt="Foto nota">
+      <label>7. Foto nota (maks. 5)</label>
+      <div class="redup">Foto seluruh nota, angka total harus terbaca. Nominal di atas = total semua nota.</div>
+      <div id="fotoNota" class="foto-grid"></div>
       <input id="inKamera" type="file" accept="image/*" capture="environment" class="sembunyi">
-      <input id="inGaleri" type="file" accept="image/*" class="sembunyi">
+      <input id="inGaleri" type="file" accept="image/*" multiple class="sembunyi">
       <div class="dua" style="margin-top:10px">
         <button type="button" class="b-dua" id="btnKamera">📷 Foto nota</button>
         <button type="button" class="b-dua" id="btnGaleri">🖼️ Dari galeri</button>
@@ -155,8 +163,9 @@
       <div class="nominal" id="suksesNominal"></div>
       <div class="redup" id="suksesInfo"></div>
       <div id="suksesDobel" class="peringatan sembunyi" style="text-align:left"></div>
-      <button type="button" class="b-wa" id="btnWa">📲 Kirim laporan ke grup WA</button>
+      <button type="button" class="b-wa" id="btnWa">📲 1. Kirim gambar laporan ke WA</button>
       <div id="infoWa" class="redup sembunyi" style="margin-top:8px"></div>
+      <button type="button" class="b-wa sembunyi" id="btnWaTeks">📝 2. Kirim teks laporan ke WA</button>
       <button class="b-dua" id="btnLagi">＋ Input pengeluaran lain</button>
       <button class="b-teks" id="btnSelesai">Kembali</button>
     </div>
@@ -268,7 +277,7 @@ function tampilUtama() {
     lbl.textContent = x.status === 'Menunggu' ? '⏳ Menunggu' : x.status === 'Disetujui' ? '✅ Disetujui' : '❌ Ditolak';
     atas.append(kiri, lbl);
     const bawah = document.createElement('div'); bawah.className = 'redup';
-    bawah.textContent = fTglPendek(x.tanggal) + (x.plat ? ' · ' + x.plat : '') + ' · ' + x.keperluan + (x.driver ? ' (' + x.driver + ')' : '');
+    bawah.textContent = fTglPendek(x.tanggal) + (x.plat ? ' · ' + x.plat : '') + ' · ' + x.keperluan + (x.driver ? ' (' + x.driver + ')' : '') + (x.n_foto > 1 ? ' · 📎 ' + x.n_foto + ' nota' : '');
     d.append(atas, bawah);
     if (x.status === 'Ditolak' && x.alasan_tolak) {
       const a = document.createElement('div'); a.className = 'galat'; a.style.marginTop = '6px'; a.style.fontSize = '14px';
@@ -296,7 +305,7 @@ $('btnKeluar').onclick = async () => {
 
 /* ---------- Form ---------- */
 function bukaForm() {
-  F = { jenis: null, foto: null };
+  F = { jenis: null, foto: [] };
   const pj = $('pilihJenis'); pj.innerHTML = '';
   (ST.jenis || []).forEach(j => {
     const b = document.createElement('button'); b.type = 'button'; b.textContent = (IKON[j] || '') + ' ' + j; b.dataset.jenis = j;
@@ -307,14 +316,13 @@ function bukaForm() {
   $('tanggal').value = hari; $('tanggal').max = hari;
   $('tanggal').min = tglWib(new Date(sekarang().getTime() - 30 * 864e5));
   $('nominal').value = ''; $('infoNominal').textContent = '';
-  const pl = $('plat'); pl.innerHTML = '';
-  const o0 = document.createElement('option'); o0.value = ''; o0.textContent = '- Tanpa unit / tidak terkait unit -'; pl.append(o0);
-  (ST.plat_list || []).forEach(p => { const o = document.createElement('option'); o.value = p; o.textContent = p; pl.append(o); });
+  $('plat').value = ''; infoPlat();
+  const du = $('daftarUnit'); du.innerHTML = '';
+  (ST.plat_list || []).forEach(p => { const o = document.createElement('option'); o.value = p; du.append(o); });
   $('keperluan').value = ''; $('driver').value = '';
   const dl = $('daftarDriver'); dl.innerHTML = '';
   (ST.driver_list || []).forEach(n => { const o = document.createElement('option'); o.value = n; dl.append(o); });
-  $('fotoNota').removeAttribute('src'); tampil('fotoNota', false);
-  $('btnKamera').textContent = '📷 Foto nota';
+  gambarFoto();
   tampil('galatForm', false);
   $('btnKirim').textContent = 'KIRIM';
   cekSiap();
@@ -322,7 +330,7 @@ function bukaForm() {
 }
 $('btnTambah').onclick = bukaForm;
 $('btnLagi').onclick = bukaForm;
-$('btnBatal').onclick = () => { if (!F || !(F.foto || angka($('nominal').value)) || confirm('Batalkan isian ini?')) tampilUtama(); };
+$('btnBatal').onclick = () => { if (!F || !(F.foto.length || angka($('nominal').value)) || confirm('Batalkan isian ini?')) tampilUtama(); };
 $('btnSelesai').onclick = muatStatus;
 
 $('nominal').addEventListener('input', () => {
@@ -342,15 +350,47 @@ function terbilangPendek(n) {
 }
 ['tanggal', 'plat', 'keperluan', 'driver'].forEach(id => $(id).addEventListener('input', cekSiap));
 
-$('btnKamera').onclick = () => $('inKamera').click();
-$('btnGaleri').onclick = () => $('inGaleri').click();
-['inKamera', 'inGaleri'].forEach(id => $(id).addEventListener('change', ev => {
-  const f = ev.target.files && ev.target.files[0]; ev.target.value = '';
-  if (f) prosesFoto(f);
+// Unit: pilih dari daftar, atau ketik manual bila belum ada di Master Unit
+const kunciPlat = t => String(t || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+function cariPlat(t) { const k = kunciPlat(t); return k ? (ST.plat_list || []).find(p => kunciPlat(p) === k) || null : null; }
+function infoPlat() {
+  const v = $('plat').value.trim(), el = $('infoPlat');
+  if (!v) { el.textContent = 'Kosongkan bila tidak terkait unit. Unit belum ada di daftar? Ketik platnya.'; el.style.color = ''; return; }
+  const p = cariPlat(v);
+  if (p) { el.textContent = '✓ Unit terdaftar: ' + p; el.style.color = '#15803d'; }
+  else { el.textContent = '✎ Unit diketik manual (tidak ada di daftar ' + ST.client + '). Pastikan plat benar.'; el.style.color = '#b45309'; }
+}
+$('plat').addEventListener('input', infoPlat);
+$('plat').addEventListener('change', () => { const p = cariPlat($('plat').value); $('plat').value = p || $('plat').value.trim().replace(/\s+/g, ' ').toUpperCase(); infoPlat(); });
+
+const MAKS_NOTA = 5;
+$('btnKamera').onclick = () => { if (F.foto.length >= MAKS_NOTA) return alert('Maksimal ' + MAKS_NOTA + ' foto nota per input.'); $('inKamera').click(); };
+$('btnGaleri').onclick = () => { if (F.foto.length >= MAKS_NOTA) return alert('Maksimal ' + MAKS_NOTA + ' foto nota per input.'); $('inGaleri').click(); };
+['inKamera', 'inGaleri'].forEach(id => $(id).addEventListener('change', async ev => {
+  const fs = Array.from(ev.target.files || []); ev.target.value = '';
+  const muat = MAKS_NOTA - F.foto.length;
+  if (fs.length > muat) alert('Maksimal ' + MAKS_NOTA + ' foto nota. Hanya ' + muat + ' foto pertama yang dipakai.');
+  for (const f of fs.slice(0, Math.max(0, muat))) await prosesFoto(f);
 }));
+function gambarFoto() {
+  const box = $('fotoNota'); box.innerHTML = '';
+  F.foto.forEach((x, i) => {
+    const d = document.createElement('div'); d.className = 'fg';
+    const im = document.createElement('img'); im.src = x.url; im.alt = 'Foto nota ' + (i + 1);
+    const no = document.createElement('span'); no.className = 'no'; no.textContent = i + 1;
+    const h = document.createElement('button'); h.type = 'button'; h.className = 'hapus'; h.textContent = '×'; h.title = 'Hapus foto';
+    h.onclick = () => { if (!confirm('Hapus foto nota ' + (i + 1) + '?')) return; URL.revokeObjectURL(x.url); F.foto.splice(i, 1); gambarFoto(); };
+    d.append(im, no, h); box.append(d);
+  });
+  const n = F.foto.length;
+  $('btnKamera').textContent = n ? '📷 Tambah foto (' + n + '/' + MAKS_NOTA + ')' : '📷 Foto nota';
+  $('btnKamera').disabled = $('btnGaleri').disabled = n >= MAKS_NOTA;
+  cekSiap();
+}
 
 // Perkecil foto nota (maks. 1600 px, ±450 KB) dan beri cap nama + waktu
 function prosesFoto(file) {
+  return new Promise(selesai => {
   const img = new Image();
   img.onload = () => {
     const maks = 1600, s = Math.min(1, maks / Math.max(img.width, img.height));
@@ -364,17 +404,16 @@ function prosesFoto(file) {
     URL.revokeObjectURL(img.src);
     let q = 0.85;
     const coba = () => c.toBlob(b => {
-      if (!b) return galat('galatForm', 'Gagal memproses foto. Coba lagi.');
+      if (!b) { galat('galatForm', 'Gagal memproses foto. Coba lagi.'); return selesai(); }
       if (b.size > MAKS_FOTO && q > 0.4) { q -= 0.1; return coba(); }
-      F.foto = b; F.path = null;
-      $('fotoNota').src = URL.createObjectURL(b); tampil('fotoNota', true);
-      $('btnKamera').textContent = '📷 Foto ulang';
-      cekSiap();
+      if (F.foto.length < MAKS_NOTA) F.foto.push({ blob: b, url: URL.createObjectURL(b), path: null });
+      gambarFoto(); selesai();
     }, 'image/jpeg', q);
     coba();
   };
-  img.onerror = () => galat('galatForm', 'File ini bukan gambar. Pilih foto nota.');
+  img.onerror = () => { URL.revokeObjectURL(img.src); galat('galatForm', 'File ini bukan gambar. Pilih foto nota.'); selesai(); };
   img.src = URL.createObjectURL(file);
+  });
 }
 
 function kurang() {
@@ -382,7 +421,7 @@ function kurang() {
   if (!F.jenis) k.push('jenis');
   if (angka($('nominal').value) < 1000) k.push('nominal');
   if ($('keperluan').value.trim().length < 5) k.push('keperluan');
-  if (!F.foto) k.push('foto nota');
+  if (!F.foto.length) k.push('foto nota');
   return k;
 }
 function cekSiap() {
@@ -398,19 +437,23 @@ $('btnKirim').onclick = async () => {
   const n = angka($('nominal').value);
   if (n >= 2000000 && !confirm('Nominal ' + rp(n) + ' (' + terbilangPendek(n) + '). Sudah benar?')) { btn.disabled = false; return; }
   try {
-    if (!F.path) {
-      btn.textContent = 'Mengunggah foto…';
+    for (let i = 0; i < F.foto.length; i++) {
+      const x = F.foto[i];
+      if (x.path) continue;
+      btn.textContent = 'Mengunggah foto ' + (F.foto.length > 1 ? (i + 1) + '/' + F.foto.length : '') + '…';
       const path = ST.id + '/' + $('tanggal').value + '-' + Math.random().toString(36).slice(2, 10) + '.jpg';
-      const { error } = await sb.storage.from(BUCKET).upload(path, F.foto, { contentType: 'image/jpeg', upsert: false });
+      const { error } = await sb.storage.from(BUCKET).upload(path, x.blob, { contentType: 'image/jpeg', upsert: false });
       if (error) throw error;
-      F.path = path;
+      x.path = path;
     }
     btn.textContent = 'Mengirim…';
-    const isi = { p_tanggal: $('tanggal').value, p_jenis: F.jenis, p_plat: $('plat').value || null, p_nominal: n,
-      p_keperluan: $('keperluan').value.trim(), p_driver: $('driver').value.trim() || null, p_foto: F.path };
+    const plat = $('plat').value.trim();
+    const isi = { p_tanggal: $('tanggal').value, p_jenis: F.jenis, p_plat: plat ? (cariPlat(plat) || plat) : null, p_nominal: n,
+      p_keperluan: $('keperluan').value.trim(), p_driver: $('driver').value.trim() || null,
+      p_foto: F.foto[0].path, p_foto_lain: F.foto.slice(1).map(x => x.path) };
     const { data, error } = await sb.rpc('pl_kirim', isi);
     if (error) throw error;
-    tampilSukses(Object.assign({}, isi, data));
+    tampilSukses(Object.assign({}, isi, data, { p_plat: data && 'plat' in data ? data.plat : isi.p_plat }));
   } catch (e) {
     galat('galatForm', pesanGalat(e));
     btn.textContent = 'COBA KIRIM LAGI'; btn.disabled = false;
@@ -420,13 +463,13 @@ $('btnKirim').onclick = async () => {
 /* ---------- Berhasil + laporan WA ---------- */
 function tampilSukses(d) {
   $('suksesNominal').textContent = rp(d.p_nominal);
-  $('suksesInfo').textContent = (IKON[d.p_jenis] || '') + ' ' + d.p_jenis + ' · ' + fTglPendek(d.p_tanggal) + (d.p_plat ? ' · ' + d.p_plat : '') + '. Menunggu persetujuan admin.';
+  $('suksesInfo').textContent = (IKON[d.p_jenis] || '') + ' ' + d.p_jenis + ' · ' + fTglPendek(d.p_tanggal) + (d.p_plat ? ' · ' + d.p_plat + (d.plat_manual ? ' (manual)' : '') : '') + ' · ' + F.foto.length + ' foto nota. Menunggu persetujuan admin.';
   tampil('suksesDobel', !!d.dobel_nominal);
   $('suksesDobel').textContent = '⚠️ Sudah ada pengeluaran lain dengan nominal, tanggal, dan unit yang sama. Kalau ini nota yang sama (terkirim dua kali), batalkan salah satunya di riwayat.';
   WA = { teks: teksWa(d), file: null, nama: 'Pengeluaran-' + d.p_jenis.replace(/\W+/g, '-') + '-' + d.p_tanggal + '.jpg' };
-  tampil('infoWa', false); $('btnWa').disabled = true; $('btnWa').textContent = '⏳ Menyiapkan gambar laporan…';
-  buatGambarWa(d, F.foto).then(f => { WA.file = f; }).catch(() => { WA.file = null; })
-    .finally(() => { $('btnWa').disabled = false; $('btnWa').textContent = '📲 Kirim laporan ke grup WA'; });
+  tampil('infoWa', false); tampil('btnWaTeks', false); $('btnWa').disabled = true; $('btnWa').textContent = '⏳ Menyiapkan gambar laporan…';
+  buatGambarWa(d, F.foto.map(x => x.blob)).then(f => { WA.file = f; }).catch(() => { WA.file = null; })
+    .finally(() => { $('btnWa').disabled = false; $('btnWa').textContent = '📲 1. Kirim gambar laporan ke WA'; });
   ke('layarSukses');
 }
 
@@ -435,46 +478,52 @@ function teksWa(d) {
     '🏢 ' + ST.client,
     '📅 ' + fTgl(d.p_tanggal),
     (IKON[d.p_jenis] || '•') + ' ' + d.p_jenis + ' · *' + rp(d.p_nominal) + '*',
-    '🚗 ' + (d.p_plat || '-'),
+    '🚗 ' + (d.p_plat || '-') + (d.plat_manual ? ' (manual)' : ''),
     '📝 ' + d.p_keperluan,
     '👤 Driver/PIC: ' + (d.p_driver || '-'),
+    '📎 ' + F.foto.length + ' foto nota',
     '✍️ Input: ' + ST.nama + ' · ' + fJam(sekarang()) + ' WIB',
     '⏳ Menunggu persetujuan admin'].join('\n');
 }
 
+// Gambar dan teks dikirim terpisah: WhatsApp (terutama di laptop/Windows) sering membuang teks
+// saat berbagi gambar. Langkah 1 kirim gambar, langkah 2 kirim teks laporan.
 $('btnWa').onclick = async () => {
   if (!WA) return;
   let tersalin = false;
   try { await navigator.clipboard.writeText(WA.teks); tersalin = true; } catch (e) { /* clipboard tidak tersedia */ }
+  if (!WA.file) { location.href = 'https://wa.me/?text=' + encodeURIComponent(WA.teks); return; }
   try {
-    if (WA.file && navigator.canShare && navigator.canShare({ files: [WA.file], text: WA.teks })) {
-      await navigator.share({ files: [WA.file], text: WA.teks });
-    } else if (WA.file && navigator.canShare && navigator.canShare({ files: [WA.file] })) {
-      await navigator.share({ files: [WA.file] });
-      if (tersalin) infoWa('Teks laporan sudah disalin. Tempel (paste) di kolom keterangan gambar WhatsApp.');
-    } else {
-      if (WA.file) { const a = document.createElement('a'); a.href = URL.createObjectURL(WA.file); a.download = WA.file.name; a.click(); }
-      location.href = 'https://wa.me/?text=' + encodeURIComponent(WA.teks);
-      if (WA.file) infoWa('Gambar laporan sudah diunduh ke galeri. Lampirkan di grup WhatsApp.');
-    }
-  } catch (e) {
-    if (e.name !== 'AbortError') location.href = 'https://wa.me/?text=' + encodeURIComponent(WA.teks);
-  }
+    if (navigator.canShare && navigator.canShare({ files: [WA.file], text: WA.teks })) await navigator.share({ files: [WA.file], text: WA.teks });
+    else if (navigator.canShare && navigator.canShare({ files: [WA.file] })) await navigator.share({ files: [WA.file] });
+    else { const a = document.createElement('a'); a.href = URL.createObjectURL(WA.file); a.download = WA.file.name; a.click(); }
+  } catch (e) { if (e.name === 'AbortError') return; }
+  tampil('btnWaTeks', true);
+  infoWa((tersalin ? 'Teks laporan sudah disalin. ' : '') + 'Kalau teks belum ikut terkirim bersama gambar, tekan tombol 2 di bawah' + (tersalin ? ' atau tempel (paste) di grup.' : '.'));
+};
+$('btnWaTeks').onclick = async () => {
+  if (!WA) return;
+  try { await navigator.clipboard.writeText(WA.teks); } catch (e) { /* abaikan */ }
+  location.href = 'https://wa.me/?text=' + encodeURIComponent(WA.teks);
 };
 function infoWa(t) { $('infoWa').textContent = t; tampil('infoWa', true); }
 
 // Gambar laporan: kop JMM, data pengeluaran, foto nota
-async function buatGambarWa(d, foto) {
+async function buatGambarWa(d, fotos) {
   const muat = src => new Promise((ok, gagal) => { const i = new Image(); i.onload = () => ok(i); i.onerror = gagal; i.src = src; });
   const baris = [['Client', ST.client], ['Tanggal', fTgl(d.p_tanggal)], ['Jenis', d.p_jenis], ['Nominal', rp(d.p_nominal), '#b91c1c'],
-    ['Unit', d.p_plat || '-'], ['Keperluan', d.p_keperluan], ['Driver/PIC', d.p_driver || '-'], ['Input', ST.nama + ' · ' + fJam(sekarang()) + ' WIB'],
+    ['Unit', (d.p_plat || '-') + (d.plat_manual ? ' (manual)' : '')], ['Keperluan', d.p_keperluan], ['Driver/PIC', d.p_driver || '-'], ['Input', ST.nama + ' · ' + fJam(sekarang()) + ' WIB'],
     ['Status', 'Menunggu persetujuan admin', '#b45309']];
   const W = 1080, P = 48, LBL = 230, c = document.createElement('canvas'), g = c.getContext('2d');
   const potong = (t, w, font) => { g.font = font; const out = []; let s = ''; String(t).split(' ').forEach(k => { const u = s ? s + ' ' + k : k; if (g.measureText(u).width > w && s) { out.push(s); s = k; } else s = u; }); out.push(s); return out; };
   const FONT = '34px sans-serif', FONTB = 'bold 34px sans-serif', LH = 48;
   const isi = baris.map(b => potong(b[1], W - 2 * P - LBL, FONTB));
-  let im = null; try { if (foto) im = await muat(URL.createObjectURL(foto)); } catch (e) { /* tanpa foto */ }
-  const fw = W - 2 * P, FH = im ? Math.min(1100, fw * im.height / im.width) : 0;
+  const ims = [];
+  for (const f of fotos || []) { try { ims.push(await muat(URL.createObjectURL(f))); } catch (e) { /* lewati foto rusak */ } }
+  // 1 foto: lebar penuh; 2+ foto: kisi 2 kolom
+  const fw = W - 2 * P, kol = ims.length > 1 ? 2 : 1, GAP = 16, cw = (fw - (kol - 1) * GAP) / kol;
+  const ch = ims.length === 1 ? Math.min(1100, fw * ims[0].height / ims[0].width) : ims.length ? cw * 4 / 3 : 0;
+  const nb = Math.ceil(ims.length / kol), FH = nb ? nb * ch + (nb - 1) * GAP : 0;
   c.width = W; c.height = 190 + 40 + isi.reduce((s, x) => s + x.length * LH + 14, 0) + 30 + (FH ? FH + 90 : 0) + 80;
   g.fillStyle = '#fff'; g.fillRect(0, 0, W, c.height);
   g.fillStyle = '#b91c1c'; g.fillRect(0, 0, W, 190);
@@ -491,11 +540,19 @@ async function buatGambarWa(d, foto) {
   });
   y += 30;
   if (FH) {
-    const s = Math.min(fw / im.width, FH / im.height), dw = im.width * s, dh = im.height * s;
-    g.fillStyle = '#f1f5f9'; g.fillRect(P, y, fw, FH);
-    g.drawImage(im, P + (fw - dw) / 2, y + (FH - dh) / 2, dw, dh);
-    g.strokeStyle = '#cbd5e1'; g.lineWidth = 2; g.strokeRect(P, y, fw, FH); g.lineWidth = 1;
-    g.font = 'bold 30px sans-serif'; g.fillStyle = '#334155'; g.fillText('Foto nota', P, y + FH + 44);
+    ims.forEach((im, i) => {
+      const x0 = P + (i % kol) * (cw + GAP), y0 = y + Math.floor(i / kol) * (ch + GAP);
+      const s = Math.min(cw / im.width, ch / im.height), dw = im.width * s, dh = im.height * s;
+      g.fillStyle = '#f1f5f9'; g.fillRect(x0, y0, cw, ch);
+      g.drawImage(im, x0 + (cw - dw) / 2, y0 + (ch - dh) / 2, dw, dh);
+      g.strokeStyle = '#cbd5e1'; g.lineWidth = 2; g.strokeRect(x0, y0, cw, ch); g.lineWidth = 1;
+      if (ims.length > 1) {
+        g.fillStyle = 'rgba(15,23,42,.75)'; g.fillRect(x0 + 10, y0 + 10, 64, 44);
+        g.fillStyle = '#fff'; g.font = 'bold 28px sans-serif'; g.fillText(String(i + 1), x0 + 32, y0 + 42);
+      }
+    });
+    g.font = 'bold 30px sans-serif'; g.fillStyle = '#334155';
+    g.fillText(ims.length > 1 ? ims.length + ' foto nota' : 'Foto nota', P, y + FH + 44);
     y += FH + 90;
   }
   g.font = '26px sans-serif'; g.fillStyle = '#94a3b8'; g.fillText('Dicatat oleh sistem JMM · ' + fJam(sekarang()) + ' WIB', P, y + 30);
