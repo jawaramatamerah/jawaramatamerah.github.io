@@ -416,7 +416,7 @@ function pilihShift(sh) {
   cekBeda(); cekSiap();
 }
 document.querySelectorAll('[data-shift]').forEach(b => b.onclick = () => pilihShift(b.dataset.shift));
-$('plat').onchange = () => { cekBeda(); cekSiap(); };
+$('plat').onchange = () => { cekBeda(); tampilLokasi(); cekSiap(); };
 $('km').addEventListener('input', () => { cekKm(); cekSiap(); });
 
 function cekBeda() {
@@ -445,17 +445,39 @@ function akhirJamKerja(r) {
 
 // Lokasi absen dipilih otomatis dari GPS (aturannya sama dengan server):
 // absen pulang memakai lokasi absen masuknya; absen masuk memakai lokasi aktif yang radiusnya memuat
-// posisi driver (lokasi akun didahulukan, lalu yang terdekat); di luar semua radius: lokasi akun.
+// posisi driver (yang client-nya sama dengan unit didahulukan, lalu lokasi akun, lalu yang terdekat);
+// di luar semua radius: lokasi akun.
 let LOK = null;
 function pilihLokasi(lat, lng) {
   const daftar = ST.lokasi_list || [], own = ST.lokasi && ST.lokasi.id;
   if (absen && absen.jenis === 'pulang' && ST.absen && ST.absen.lokasi_id) return daftar.find(x => x.id === ST.absen.lokasi_id) || ST.lokasi;
+  // client unit yang dibawa: di lokasi bersama (mis. Rebon Jaro: RSK, Bukaka) unit menentukan client
+  const pl = $('plat').value, unit = (ST.plat_list || []).find(u => u.plat === pl), uc = unit && unit.client;
   const dalam = daftar.map(x => ({ x, j: jarakM(lat, lng, x.lat, x.lng) })).filter(o => o.j <= o.x.radius)
-    .sort((p, q) => ((q.x.id === own) - (p.x.id === own)) || p.j - q.j);
+    .sort((p, q) => ((q.x.client === uc) - (p.x.client === uc)) || ((q.x.id === own) - (p.x.id === own)) || p.j - q.j);
   return dalam.length ? dalam[0].x : ST.lokasi;
 }
 const lokNama = () => (LOK || ST.lokasi || {}).nama || '';
 const lokClient = () => (LOK && LOK.client) || ST.client;
+
+// Tampilkan hasil pilih lokasi; dipanggil ulang saat unit diganti (unit menentukan client di lokasi bersama)
+function tampilLokasi() {
+  if (!absen || absen.lat == null) return;
+  const info = $('infoGps');
+  let teks = 'Lokasi didapat (akurasi ±' + absen.akurasi + ' m).';
+  LOK = pilihLokasi(absen.lat, absen.lng);
+  absen.luar = false;
+  if (LOK) {
+    const j = jarakM(absen.lat, absen.lng, LOK.lat, LOK.lng);
+    absen.luar = j > LOK.radius;
+    const lain = LOK.client && ST.client && LOK.client !== ST.client ? ' (' + LOK.client + ')' : '';
+    teks = (absen.luar ? '' : '✓ Di lokasi ' + LOK.nama + lain + ' · ') + teks;
+    if (absen.luar) $('infoLuar').textContent = 'Kamu berada ' + (j >= 1000 ? (j / 1000).toFixed(1) + ' km' : j + ' m') + ' dari ' + LOK.nama + ' (batas ' + LOK.radius + ' m). Absen tetap bisa, tapi wajib isi alasan.';
+  }
+  tampil('alasanBox', absen.luar);
+  info.className = 'info'; info.textContent = teks;
+  if (absen.akurasi > 150) { info.className = 'peringatan'; info.textContent = teks + ' Sinyal GPS lemah; kalau bisa, pindah ke tempat terbuka lalu ambil lokasi lagi.'; tampil('btnUlangGps', true); }
+}
 
 function ambilGps() {
   const info = $('infoGps');
@@ -464,19 +486,7 @@ function ambilGps() {
   navigator.geolocation.getCurrentPosition(pos => {
     if (!absen) return;
     absen.lat = pos.coords.latitude; absen.lng = pos.coords.longitude; absen.akurasi = Math.round(pos.coords.accuracy);
-    let teks = 'Lokasi didapat (akurasi ±' + absen.akurasi + ' m).';
-    LOK = pilihLokasi(absen.lat, absen.lng);
-    absen.luar = false;
-    if (LOK) {
-      const j = jarakM(absen.lat, absen.lng, LOK.lat, LOK.lng);
-      absen.luar = j > LOK.radius;
-      const lain = LOK.client && ST.client && LOK.client !== ST.client ? ' (' + LOK.client + ')' : '';
-      teks = (absen.luar ? '' : '✓ Di lokasi ' + LOK.nama + lain + ' · ') + teks;
-      if (absen.luar) $('infoLuar').textContent = 'Kamu berada ' + (j >= 1000 ? (j / 1000).toFixed(1) + ' km' : j + ' m') + ' dari ' + LOK.nama + ' (batas ' + LOK.radius + ' m). Absen tetap bisa, tapi wajib isi alasan.';
-    }
-    tampil('alasanBox', absen.luar);
-    info.className = 'info'; info.textContent = teks;
-    if (absen.akurasi > 150) { info.className = 'peringatan'; info.textContent = teks + ' Sinyal GPS lemah; kalau bisa, pindah ke tempat terbuka lalu ambil lokasi lagi.'; tampil('btnUlangGps', true); }
+    tampilLokasi();
     cekSiap();
   }, err => {
     info.className = 'galat';
