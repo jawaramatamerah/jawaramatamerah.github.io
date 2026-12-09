@@ -1,0 +1,512 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0a1124">
+<title>Pengeluaran Lapangan - CV. Jawara Mata Merah</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="32x32" href="../favicon-32.png">
+<link rel="apple-touch-icon" href="../apple-touch-icon.png">
+<style>
+  :root { --bg:#0a1124; --kartu:#121b36; --garis:#24304f; --teks:#f4f6fb; --redup:#a9b3cc; --merah:#e5333b; --hijau:#16a34a; --kuning:#facc15; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--bg); color: var(--teks); font: 18px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif; }
+  body { min-height: 100vh; padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom); }
+  main { max-width: 480px; margin: 0 auto; padding: 16px; }
+  header { display: flex; align-items: center; gap: 12px; margin-bottom: 16px; }
+  header img { width: 48px; height: 48px; border-radius: 10px; }
+  header b { display: block; font-size: 18px; }
+  header small { color: var(--redup); font-size: 14px; }
+  .kartu { background: var(--kartu); border: 1px solid var(--garis); border-radius: 16px; padding: 16px; margin-bottom: 14px; }
+  .nama { font-size: 22px; font-weight: 700; }
+  .redup { color: var(--redup); font-size: 15px; }
+  label { display: block; font-weight: 600; margin: 14px 0 6px; }
+  input, textarea, select { width: 100%; font: inherit; font-size: 20px; padding: 14px; border-radius: 12px; border: 2px solid var(--garis); background: #0d1530; color: var(--teks); }
+  input:focus, textarea:focus, select:focus { outline: none; border-color: #4f7cff; }
+  textarea { font-size: 18px; min-height: 84px; }
+  .rp { position: relative; }
+  .rp span { position: absolute; left: 14px; top: 50%; transform: translateY(-50%); color: var(--redup); font-weight: 700; font-size: 20px; }
+  .rp input { padding-left: 52px; font-size: 26px; font-weight: 800; letter-spacing: .5px; }
+  button { width: 100%; font: inherit; font-weight: 800; font-size: 22px; padding: 18px; border: 0; border-radius: 14px; color: #fff; cursor: pointer; margin-top: 12px; }
+  button:disabled { opacity: .35; cursor: not-allowed; }
+  .b-utama { background: var(--merah); }
+  .b-tambah { background: var(--hijau); }
+  .b-dua { background: #24304f; font-size: 18px; padding: 14px; }
+  .b-wa { background: #1fa855; font-size: 19px; padding: 15px; margin-top: 14px; }
+  .b-teks { background: none; color: var(--redup); font-size: 16px; font-weight: 600; text-decoration: underline; padding: 10px; }
+  .galat { background: rgba(229,51,59,.15); color: #fecaca; border: 1px solid rgba(229,51,59,.5); padding: 12px; border-radius: 12px; margin-top: 12px; font-weight: 600; }
+  .info { background: rgba(79,124,255,.12); color: #c7d4ff; padding: 12px; border-radius: 12px; margin-top: 12px; }
+  .peringatan { background: rgba(250,204,21,.12); color: #fde68a; padding: 12px; border-radius: 12px; margin-top: 12px; font-weight: 600; }
+  .jenis { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .jenis button { margin: 0; background: #24304f; font-size: 17px; padding: 14px 8px; font-weight: 700; }
+  .jenis button.aktif { background: #2563eb; outline: 3px solid #93c5fd; }
+  .dua { display: flex; gap: 8px; }
+  .dua button { margin-top: 0; }
+  .foto-img { width: 100%; border-radius: 14px; display: block; max-height: 55vh; object-fit: contain; background: #000; margin-top: 8px; }
+  .ringkas { display: flex; gap: 10px; margin-top: 12px; }
+  .ringkas div { flex: 1; background: #0d1530; border-radius: 12px; padding: 10px; }
+  .ringkas b { display: block; font-size: 20px; }
+  .item { border-top: 1px solid var(--garis); padding: 10px 0; font-size: 15px; }
+  .item .atas { display: flex; justify-content: space-between; gap: 8px; font-weight: 700; font-size: 16px; }
+  .lbl { display: inline-block; font-size: 13px; font-weight: 700; padding: 2px 8px; border-radius: 99px; }
+  .lbl.Menunggu { background: rgba(250,204,21,.18); color: #fde68a; }
+  .lbl.Disetujui { background: rgba(22,163,74,.2); color: #86efac; }
+  .lbl.Ditolak { background: rgba(229,51,59,.2); color: #fecaca; }
+  .item .b-teks { width: auto; padding: 4px 0; margin: 4px 0 0; font-size: 14px; }
+  .sukses { text-align: center; padding: 24px 16px; }
+  .sukses .ikon { font-size: 64px; line-height: 1; }
+  .sukses .besar { font-size: 26px; font-weight: 800; margin-top: 8px; }
+  .sukses .nominal { font-size: 34px; font-weight: 800; margin-top: 4px; }
+  .sembunyi { display: none !important; }
+  .muat { text-align: center; color: var(--redup); padding: 40px 0; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <img src="../icon-192.png" alt="">
+    <div><b>Pengeluaran Lapangan</b><small>CV. Jawara Mata Merah</small></div>
+  </header>
+
+  <div id="layarMuat" class="muat">Memuat…</div>
+
+  <!-- Login -->
+  <section id="layarLogin" class="sembunyi">
+    <div class="kartu">
+      <form id="formLogin" autocomplete="on">
+        <label for="hp">Nomor HP</label>
+        <input id="hp" type="tel" inputmode="numeric" autocomplete="username" placeholder="0812xxxxxxx" required>
+        <label for="pin">PIN (6 angka)</label>
+        <input id="pin" type="password" inputmode="numeric" autocomplete="current-password" maxlength="6" pattern="[0-9]{6}" placeholder="••••••" required>
+        <button class="b-utama" type="submit" id="btnLogin">MASUK</button>
+        <div id="galatLogin" class="galat sembunyi"></div>
+      </form>
+    </div>
+    <p class="redup">Lupa PIN atau belum punya akun? Hubungi admin JMM.</p>
+  </section>
+
+  <!-- Beranda -->
+  <section id="layarUtama" class="sembunyi">
+    <div class="kartu">
+      <div class="nama" id="nmUser"></div>
+      <div class="redup" id="nmClient"></div>
+      <div class="ringkas">
+        <div><span class="redup">Menunggu</span><b id="rkTunggu">-</b></div>
+        <div><span class="redup">Disetujui bulan ini</span><b id="rkSetuju">-</b></div>
+      </div>
+    </div>
+    <button class="b-tambah" id="btnTambah">＋ INPUT PENGELUARAN</button>
+    <div class="kartu" style="margin-top:18px">
+      <b>Riwayat 30 hari</b>
+      <div id="riwayat"></div>
+    </div>
+    <button class="b-teks" id="btnKeluar">Keluar dari akun</button>
+  </section>
+
+  <!-- Form -->
+  <section id="layarForm" class="sembunyi">
+    <div class="kartu">
+      <div class="nama">Input Pengeluaran</div>
+      <div class="redup">Satu nota = satu input. Akan dicek admin sebelum dicatat.</div>
+
+      <label>1. Jenis pengeluaran</label>
+      <div class="jenis" id="pilihJenis"></div>
+
+      <label for="tanggal">2. Tanggal nota</label>
+      <input id="tanggal" type="date">
+
+      <label for="nominal">3. Nominal (sesuai nota)</label>
+      <div class="rp"><span>Rp</span><input id="nominal" type="text" inputmode="numeric" autocomplete="off" placeholder="0"></div>
+      <div class="redup" id="infoNominal"></div>
+
+      <label for="plat">4. Unit</label>
+      <select id="plat"></select>
+
+      <label for="keperluan">5. Keperluan</label>
+      <textarea id="keperluan" maxlength="300" placeholder="Contoh: antar Pak Tutur (HSE) ke Bandara Jambi"></textarea>
+
+      <label for="driver">6. Driver / PIC</label>
+      <input id="driver" list="daftarDriver" maxlength="80" placeholder="Nama driver atau PIC">
+      <datalist id="daftarDriver"></datalist>
+
+      <label>7. Foto nota</label>
+      <div class="redup">Foto seluruh nota, angka total harus terbaca.</div>
+      <img id="fotoNota" class="foto-img sembunyi" alt="Foto nota">
+      <input id="inKamera" type="file" accept="image/*" capture="environment" class="sembunyi">
+      <input id="inGaleri" type="file" accept="image/*" class="sembunyi">
+      <div class="dua" style="margin-top:10px">
+        <button type="button" class="b-dua" id="btnKamera">📷 Foto nota</button>
+        <button type="button" class="b-dua" id="btnGaleri">🖼️ Dari galeri</button>
+      </div>
+
+      <div id="sisa" class="redup" style="margin-top:14px"></div>
+      <button class="b-utama" id="btnKirim" disabled>KIRIM</button>
+      <div id="galatForm" class="galat sembunyi"></div>
+      <button class="b-teks" id="btnBatal">Batal</button>
+    </div>
+  </section>
+
+  <!-- Berhasil -->
+  <section id="layarSukses" class="sembunyi">
+    <div class="kartu sukses">
+      <div class="ikon">✅</div>
+      <div class="besar">Pengeluaran terkirim</div>
+      <div class="nominal" id="suksesNominal"></div>
+      <div class="redup" id="suksesInfo"></div>
+      <div id="suksesDobel" class="peringatan sembunyi" style="text-align:left"></div>
+      <button type="button" class="b-wa" id="btnWa">📲 Kirim laporan ke grup WA</button>
+      <div id="infoWa" class="redup sembunyi" style="margin-top:8px"></div>
+      <button class="b-dua" id="btnLagi">＋ Input pengeluaran lain</button>
+      <button class="b-teks" id="btnSelesai">Kembali</button>
+    </div>
+  </section>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+'use strict';
+const SB_URL = 'https://vszschqmkpxezoyyrqio.supabase.co';
+const SB_KEY = 'sb_publishable_nSIX8QzK4R4xHJvv--V0rg_HbFzomup';
+const DOMAIN = 'dispatcher.jmm.invalid';     // sama dengan DISPATCHER_EMAIL_DOMAIN di Edge Function akun-dispatcher
+const BUCKET = 'pengeluaran-foto';
+const MAKS_FOTO = 450 * 1024;                // ±450 KB, cukup untuk nota terbaca
+const IKON = { 'Tol & Parkir': '🛣️', 'Bandara': '✈️', 'BBM': '⛽', 'Servis': '🔧', 'Cuci Mobil': '🚿', 'Sparepart & Ban': '🛞', 'Makan': '🍽️', 'Lain-lain': '📦' };
+
+const $ = id => document.getElementById(id);
+const tampil = (id, ya) => $(id).classList.toggle('sembunyi', !ya);
+const LAYAR = ['layarMuat', 'layarLogin', 'layarUtama', 'layarForm', 'layarSukses'];
+const ke = id => { LAYAR.forEach(x => tampil(x, x === id)); window.scrollTo(0, 0); };
+
+let sb, ST = null, selisihJam = 0, F = null, WA = null;
+
+const rp = n => 'Rp ' + Math.round(Number(n) || 0).toLocaleString('id-ID');
+const fJam = d => new Date(d).toLocaleTimeString('id-ID', { timeZone: 'Asia/Jakarta', hour: '2-digit', minute: '2-digit' });
+const fTgl = s => new Date(s + 'T12:00:00+07:00').toLocaleDateString('id-ID', { timeZone: 'Asia/Jakarta', weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+const fTglPendek = s => new Date(s + 'T12:00:00+07:00').toLocaleDateString('id-ID', { timeZone: 'Asia/Jakarta', weekday: 'short', day: 'numeric', month: 'short' });
+const sekarang = () => new Date(Date.now() + selisihJam);
+const tglWib = d => new Date(d).toLocaleDateString('en-CA', { timeZone: 'Asia/Jakarta' });
+const angka = s => Number(String(s || '').replace(/\D/g, '')) || 0;
+
+function normalHp(v) {
+  let s = String(v || '').replace(/\D/g, '');
+  if (s.startsWith('0')) s = '62' + s.slice(1); else if (s.startsWith('8')) s = '62' + s;
+  return /^628\d{7,12}$/.test(s) ? s : '';
+}
+function pesanGalat(e) {
+  const m = String((e && (e.message || e.error_description)) || e || '');
+  if (/invalid login credentials/i.test(m)) return 'Nomor HP atau PIN salah.';
+  if (/rate limit|too many/i.test(m)) return 'Terlalu banyak percobaan. Tunggu beberapa menit, lalu coba lagi.';
+  if (/failed to fetch|network|load failed|timeout/i.test(m)) return 'Tidak ada sinyal atau koneksi terputus. Cari sinyal, lalu tekan kirim lagi. Isian tidak hilang.';
+  if (/jwt|session|refresh token/i.test(m)) return 'Sesi login habis. Silakan masuk lagi.';
+  return m || 'Terjadi kesalahan. Coba lagi.';
+}
+function galat(id, pesan) { $(id).textContent = pesan; tampil(id, true); }
+
+/* ---------- Mulai & login ---------- */
+async function mulai() {
+  if (!window.supabase) { $('layarMuat').textContent = 'Gagal memuat. Periksa internet, lalu muat ulang halaman.'; return; }
+  sb = window.supabase.createClient(SB_URL, SB_KEY, {
+    auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false, storageKey: 'jmm-pengeluaran-auth' }
+  });
+  const { data } = await sb.auth.getSession().catch(() => ({ data: {} }));
+  if (data && data.session) await muatStatus(); else ke('layarLogin');
+}
+
+$('formLogin').addEventListener('submit', async ev => {
+  ev.preventDefault();
+  tampil('galatLogin', false);
+  const hp = normalHp($('hp').value), pin = $('pin').value.trim();
+  if (!hp) return galat('galatLogin', 'Nomor HP tidak valid. Contoh: 081234567890');
+  if (!/^\d{6}$/.test(pin)) return galat('galatLogin', 'PIN harus 6 angka.');
+  $('btnLogin').disabled = true; $('btnLogin').textContent = 'Memeriksa…';
+  try {
+    const { error } = await sb.auth.signInWithPassword({ email: hp + '@' + DOMAIN, password: pin });
+    if (error) throw error;
+    $('pin').value = '';
+    await muatStatus();
+  } catch (e) { galat('galatLogin', pesanGalat(e)); }
+  finally { $('btnLogin').disabled = false; $('btnLogin').textContent = 'MASUK'; }
+});
+
+async function muatStatus() {
+  ke('layarMuat'); $('layarMuat').textContent = 'Memuat…';
+  try {
+    const { data, error } = await sb.rpc('pl_status');
+    if (error) throw error;
+    if (!data) {
+      await sb.auth.signOut();
+      ke('layarLogin'); galat('galatLogin', 'Akun ini tidak terdaftar sebagai akun input pengeluaran, atau sudah dinonaktifkan. Hubungi admin.');
+      return;
+    }
+    ST = data; selisihJam = new Date(data.sekarang).getTime() - Date.now();
+    tampilUtama();
+  } catch (e) {
+    const m = pesanGalat(e);
+    if (/sesi login/i.test(m)) { await sb.auth.signOut(); ke('layarLogin'); galat('galatLogin', m); return; }
+    $('layarMuat').innerHTML = '';
+    const p = document.createElement('div'); p.className = 'galat'; p.textContent = m;
+    const b = document.createElement('button'); b.className = 'b-dua'; b.textContent = 'Coba lagi'; b.onclick = muatStatus;
+    $('layarMuat').append(p, b);
+  }
+}
+
+function tampilUtama() {
+  $('nmUser').textContent = ST.nama;
+  $('nmClient').textContent = ST.client;
+  const r = ST.riwayat || [], bln = tglWib(sekarang()).slice(0, 7);
+  const tunggu = r.filter(x => x.status === 'Menunggu');
+  $('rkTunggu').textContent = tunggu.length ? tunggu.length + ' · ' + rp(tunggu.reduce((s, x) => s + Number(x.nominal), 0)) : '0';
+  $('rkSetuju').textContent = rp(r.filter(x => x.status === 'Disetujui' && String(x.tanggal).slice(0, 7) === bln).reduce((s, x) => s + Number(x.nominal), 0));
+  const box = $('riwayat'); box.innerHTML = '';
+  if (!r.length) { const p = document.createElement('p'); p.className = 'redup'; p.textContent = 'Belum ada pengeluaran.'; box.append(p); }
+  r.forEach(x => {
+    const d = document.createElement('div'); d.className = 'item';
+    const atas = document.createElement('div'); atas.className = 'atas';
+    const kiri = document.createElement('span'); kiri.textContent = (IKON[x.jenis] || '') + ' ' + x.jenis + ' · ' + rp(x.nominal);
+    const lbl = document.createElement('span'); lbl.className = 'lbl ' + x.status;
+    lbl.textContent = x.status === 'Menunggu' ? '⏳ Menunggu' : x.status === 'Disetujui' ? '✅ Disetujui' : '❌ Ditolak';
+    atas.append(kiri, lbl);
+    const bawah = document.createElement('div'); bawah.className = 'redup';
+    bawah.textContent = fTglPendek(x.tanggal) + (x.plat ? ' · ' + x.plat : '') + ' · ' + x.keperluan + (x.driver ? ' (' + x.driver + ')' : '');
+    d.append(atas, bawah);
+    if (x.status === 'Ditolak' && x.alasan_tolak) {
+      const a = document.createElement('div'); a.className = 'galat'; a.style.marginTop = '6px'; a.style.fontSize = '14px';
+      a.textContent = 'Alasan ditolak: ' + x.alasan_tolak; d.append(a);
+    }
+    if (x.status === 'Menunggu') {
+      const b = document.createElement('button'); b.className = 'b-teks'; b.textContent = 'Batalkan (salah input)';
+      b.onclick = async () => {
+        if (!confirm('Batalkan pengeluaran ' + rp(x.nominal) + ' ini? Setelah dibatalkan, input ulang dengan data yang benar.')) return;
+        const { error } = await sb.rpc('pl_batal', { p_id: x.id });
+        if (error) return alert(pesanGalat(error));
+        muatStatus();
+      };
+      d.append(b);
+    }
+    box.append(d);
+  });
+  ke('layarUtama');
+}
+
+$('btnKeluar').onclick = async () => {
+  if (!confirm('Keluar dari akun?')) return;
+  await sb.auth.signOut(); ST = null; ke('layarLogin');
+};
+
+/* ---------- Form ---------- */
+function bukaForm() {
+  F = { jenis: null, foto: null };
+  const pj = $('pilihJenis'); pj.innerHTML = '';
+  (ST.jenis || []).forEach(j => {
+    const b = document.createElement('button'); b.type = 'button'; b.textContent = (IKON[j] || '') + ' ' + j; b.dataset.jenis = j;
+    b.onclick = () => { F.jenis = j; pj.querySelectorAll('button').forEach(x => x.classList.toggle('aktif', x === b)); cekSiap(); };
+    pj.append(b);
+  });
+  const hari = tglWib(sekarang());
+  $('tanggal').value = hari; $('tanggal').max = hari;
+  $('tanggal').min = tglWib(new Date(sekarang().getTime() - 30 * 864e5));
+  $('nominal').value = ''; $('infoNominal').textContent = '';
+  const pl = $('plat'); pl.innerHTML = '';
+  const o0 = document.createElement('option'); o0.value = ''; o0.textContent = '- Tanpa unit / tidak terkait unit -'; pl.append(o0);
+  (ST.plat_list || []).forEach(p => { const o = document.createElement('option'); o.value = p; o.textContent = p; pl.append(o); });
+  $('keperluan').value = ''; $('driver').value = '';
+  const dl = $('daftarDriver'); dl.innerHTML = '';
+  (ST.driver_list || []).forEach(n => { const o = document.createElement('option'); o.value = n; dl.append(o); });
+  $('fotoNota').removeAttribute('src'); tampil('fotoNota', false);
+  $('btnKamera').textContent = '📷 Foto nota';
+  tampil('galatForm', false);
+  $('btnKirim').textContent = 'KIRIM';
+  cekSiap();
+  ke('layarForm');
+}
+$('btnTambah').onclick = bukaForm;
+$('btnLagi').onclick = bukaForm;
+$('btnBatal').onclick = () => { if (!F || !(F.foto || angka($('nominal').value)) || confirm('Batalkan isian ini?')) tampilUtama(); };
+$('btnSelesai').onclick = muatStatus;
+
+$('nominal').addEventListener('input', () => {
+  const n = angka($('nominal').value);
+  $('nominal').value = n ? n.toLocaleString('id-ID') : '';
+  $('infoNominal').textContent = n ? terbilangPendek(n) : '';
+  cekSiap();
+});
+// Bantu baca angka: 121.000 -> "seratus dua puluh satu ribu rupiah"
+function terbilangPendek(n) {
+  const s = ['', 'satu', 'dua', 'tiga', 'empat', 'lima', 'enam', 'tujuh', 'delapan', 'sembilan', 'sepuluh', 'sebelas'];
+  const t = x => x < 12 ? s[x] : x < 20 ? t(x - 10) + ' belas' : x < 100 ? t(Math.floor(x / 10)) + ' puluh ' + t(x % 10)
+    : x < 200 ? 'seratus ' + t(x - 100) : x < 1000 ? t(Math.floor(x / 100)) + ' ratus ' + t(x % 100)
+    : x < 2000 ? 'seribu ' + t(x - 1000) : x < 1e6 ? t(Math.floor(x / 1000)) + ' ribu ' + t(x % 1000)
+    : x < 1e9 ? t(Math.floor(x / 1e6)) + ' juta ' + t(x % 1e6) : String(x);
+  return t(n).replace(/\s+/g, ' ').trim() + ' rupiah';
+}
+['tanggal', 'plat', 'keperluan', 'driver'].forEach(id => $(id).addEventListener('input', cekSiap));
+
+$('btnKamera').onclick = () => $('inKamera').click();
+$('btnGaleri').onclick = () => $('inGaleri').click();
+['inKamera', 'inGaleri'].forEach(id => $(id).addEventListener('change', ev => {
+  const f = ev.target.files && ev.target.files[0]; ev.target.value = '';
+  if (f) prosesFoto(f);
+}));
+
+// Perkecil foto nota (maks. 1600 px, ±450 KB) dan beri cap nama + waktu
+function prosesFoto(file) {
+  const img = new Image();
+  img.onload = () => {
+    const maks = 1600, s = Math.min(1, maks / Math.max(img.width, img.height));
+    const c = document.createElement('canvas'); c.width = Math.round(img.width * s); c.height = Math.round(img.height * s);
+    const g = c.getContext('2d'); g.drawImage(img, 0, 0, c.width, c.height);
+    const cap = ST.nama + ' · ' + fJam(sekarang()) + ' WIB ' + tglWib(sekarang());
+    const tinggi = Math.round(c.width / 16);
+    g.font = 'bold ' + Math.max(14, Math.round(c.width / 34)) + 'px sans-serif';
+    g.fillStyle = 'rgba(0,0,0,.55)'; g.fillRect(0, c.height - tinggi, c.width, tinggi);
+    g.fillStyle = '#fff'; g.fillText(cap, 10, c.height - Math.round(tinggi / 3));
+    URL.revokeObjectURL(img.src);
+    let q = 0.85;
+    const coba = () => c.toBlob(b => {
+      if (!b) return galat('galatForm', 'Gagal memproses foto. Coba lagi.');
+      if (b.size > MAKS_FOTO && q > 0.4) { q -= 0.1; return coba(); }
+      F.foto = b; F.path = null;
+      $('fotoNota').src = URL.createObjectURL(b); tampil('fotoNota', true);
+      $('btnKamera').textContent = '📷 Foto ulang';
+      cekSiap();
+    }, 'image/jpeg', q);
+    coba();
+  };
+  img.onerror = () => galat('galatForm', 'File ini bukan gambar. Pilih foto nota.');
+  img.src = URL.createObjectURL(file);
+}
+
+function kurang() {
+  const k = [];
+  if (!F.jenis) k.push('jenis');
+  if (angka($('nominal').value) < 1000) k.push('nominal');
+  if ($('keperluan').value.trim().length < 5) k.push('keperluan');
+  if (!F.foto) k.push('foto nota');
+  return k;
+}
+function cekSiap() {
+  if (!F) return;
+  const k = kurang();
+  $('sisa').textContent = k.length ? 'Belum diisi: ' + k.join(', ') + '.' : 'Siap dikirim. Periksa lagi nominal dengan nota.';
+  $('btnKirim').disabled = k.length > 0;
+}
+
+$('btnKirim').onclick = async () => {
+  if (kurang().length) return;
+  const btn = $('btnKirim'); btn.disabled = true; tampil('galatForm', false);
+  const n = angka($('nominal').value);
+  if (n >= 2000000 && !confirm('Nominal ' + rp(n) + ' (' + terbilangPendek(n) + '). Sudah benar?')) { btn.disabled = false; return; }
+  try {
+    if (!F.path) {
+      btn.textContent = 'Mengunggah foto…';
+      const path = ST.id + '/' + $('tanggal').value + '-' + Math.random().toString(36).slice(2, 10) + '.jpg';
+      const { error } = await sb.storage.from(BUCKET).upload(path, F.foto, { contentType: 'image/jpeg', upsert: false });
+      if (error) throw error;
+      F.path = path;
+    }
+    btn.textContent = 'Mengirim…';
+    const isi = { p_tanggal: $('tanggal').value, p_jenis: F.jenis, p_plat: $('plat').value || null, p_nominal: n,
+      p_keperluan: $('keperluan').value.trim(), p_driver: $('driver').value.trim() || null, p_foto: F.path };
+    const { data, error } = await sb.rpc('pl_kirim', isi);
+    if (error) throw error;
+    tampilSukses(Object.assign({}, isi, data));
+  } catch (e) {
+    galat('galatForm', pesanGalat(e));
+    btn.textContent = 'COBA KIRIM LAGI'; btn.disabled = false;
+  }
+};
+
+/* ---------- Berhasil + laporan WA ---------- */
+function tampilSukses(d) {
+  $('suksesNominal').textContent = rp(d.p_nominal);
+  $('suksesInfo').textContent = (IKON[d.p_jenis] || '') + ' ' + d.p_jenis + ' · ' + fTglPendek(d.p_tanggal) + (d.p_plat ? ' · ' + d.p_plat : '') + '. Menunggu persetujuan admin.';
+  tampil('suksesDobel', !!d.dobel_nominal);
+  $('suksesDobel').textContent = '⚠️ Sudah ada pengeluaran lain dengan nominal, tanggal, dan unit yang sama. Kalau ini nota yang sama (terkirim dua kali), batalkan salah satunya di riwayat.';
+  WA = { teks: teksWa(d), file: null, nama: 'Pengeluaran-' + d.p_jenis.replace(/\W+/g, '-') + '-' + d.p_tanggal + '.jpg' };
+  tampil('infoWa', false); $('btnWa').disabled = true; $('btnWa').textContent = '⏳ Menyiapkan gambar laporan…';
+  buatGambarWa(d, F.foto).then(f => { WA.file = f; }).catch(() => { WA.file = null; })
+    .finally(() => { $('btnWa').disabled = false; $('btnWa').textContent = '📲 Kirim laporan ke grup WA'; });
+  ke('layarSukses');
+}
+
+function teksWa(d) {
+  return ['🧾 *PENGELUARAN LAPANGAN*',
+    '🏢 ' + ST.client,
+    '📅 ' + fTgl(d.p_tanggal),
+    (IKON[d.p_jenis] || '•') + ' ' + d.p_jenis + ' · *' + rp(d.p_nominal) + '*',
+    '🚗 ' + (d.p_plat || '-'),
+    '📝 ' + d.p_keperluan,
+    '👤 Driver/PIC: ' + (d.p_driver || '-'),
+    '✍️ Input: ' + ST.nama + ' · ' + fJam(sekarang()) + ' WIB',
+    '⏳ Menunggu persetujuan admin'].join('\n');
+}
+
+$('btnWa').onclick = async () => {
+  if (!WA) return;
+  let tersalin = false;
+  try { await navigator.clipboard.writeText(WA.teks); tersalin = true; } catch (e) { /* clipboard tidak tersedia */ }
+  try {
+    if (WA.file && navigator.canShare && navigator.canShare({ files: [WA.file], text: WA.teks })) {
+      await navigator.share({ files: [WA.file], text: WA.teks });
+    } else if (WA.file && navigator.canShare && navigator.canShare({ files: [WA.file] })) {
+      await navigator.share({ files: [WA.file] });
+      if (tersalin) infoWa('Teks laporan sudah disalin. Tempel (paste) di kolom keterangan gambar WhatsApp.');
+    } else {
+      if (WA.file) { const a = document.createElement('a'); a.href = URL.createObjectURL(WA.file); a.download = WA.file.name; a.click(); }
+      location.href = 'https://wa.me/?text=' + encodeURIComponent(WA.teks);
+      if (WA.file) infoWa('Gambar laporan sudah diunduh ke galeri. Lampirkan di grup WhatsApp.');
+    }
+  } catch (e) {
+    if (e.name !== 'AbortError') location.href = 'https://wa.me/?text=' + encodeURIComponent(WA.teks);
+  }
+};
+function infoWa(t) { $('infoWa').textContent = t; tampil('infoWa', true); }
+
+// Gambar laporan: kop JMM, data pengeluaran, foto nota
+async function buatGambarWa(d, foto) {
+  const muat = src => new Promise((ok, gagal) => { const i = new Image(); i.onload = () => ok(i); i.onerror = gagal; i.src = src; });
+  const baris = [['Client', ST.client], ['Tanggal', fTgl(d.p_tanggal)], ['Jenis', d.p_jenis], ['Nominal', rp(d.p_nominal), '#b91c1c'],
+    ['Unit', d.p_plat || '-'], ['Keperluan', d.p_keperluan], ['Driver/PIC', d.p_driver || '-'], ['Input', ST.nama + ' · ' + fJam(sekarang()) + ' WIB'],
+    ['Status', 'Menunggu persetujuan admin', '#b45309']];
+  const W = 1080, P = 48, LBL = 230, c = document.createElement('canvas'), g = c.getContext('2d');
+  const potong = (t, w, font) => { g.font = font; const out = []; let s = ''; String(t).split(' ').forEach(k => { const u = s ? s + ' ' + k : k; if (g.measureText(u).width > w && s) { out.push(s); s = k; } else s = u; }); out.push(s); return out; };
+  const FONT = '34px sans-serif', FONTB = 'bold 34px sans-serif', LH = 48;
+  const isi = baris.map(b => potong(b[1], W - 2 * P - LBL, FONTB));
+  let im = null; try { if (foto) im = await muat(URL.createObjectURL(foto)); } catch (e) { /* tanpa foto */ }
+  const fw = W - 2 * P, FH = im ? Math.min(1100, fw * im.height / im.width) : 0;
+  c.width = W; c.height = 190 + 40 + isi.reduce((s, x) => s + x.length * LH + 14, 0) + 30 + (FH ? FH + 90 : 0) + 80;
+  g.fillStyle = '#fff'; g.fillRect(0, 0, W, c.height);
+  g.fillStyle = '#b91c1c'; g.fillRect(0, 0, W, 190);
+  try { const logo = await muat('../icon-192.png'); g.fillStyle = '#fff'; g.fillRect(P - 6, 29, 132, 132); g.drawImage(logo, P, 35, 120, 120); } catch (e) { /* tanpa logo */ }
+  g.fillStyle = '#fff'; g.font = 'bold 52px sans-serif'; g.fillText('PENGELUARAN', P + 160, 98);
+  g.font = '32px sans-serif'; g.fillText('CV. Jawara Mata Merah · Laporan Lapangan', P + 160, 146);
+  let y = 190 + 40;
+  baris.forEach((b, i) => {
+    g.font = FONT; g.fillStyle = '#64748b'; g.fillText(b[0], P, y + 34);
+    g.font = FONTB; g.fillStyle = b[2] || '#0f172a';
+    isi[i].forEach((t, j) => g.fillText(t, P + LBL, y + 34 + j * LH));
+    y += isi[i].length * LH + 14;
+    g.strokeStyle = '#e2e8f0'; g.setLineDash([8, 8]); g.beginPath(); g.moveTo(P, y - 4); g.lineTo(W - P, y - 4); g.stroke(); g.setLineDash([]);
+  });
+  y += 30;
+  if (FH) {
+    const s = Math.min(fw / im.width, FH / im.height), dw = im.width * s, dh = im.height * s;
+    g.fillStyle = '#f1f5f9'; g.fillRect(P, y, fw, FH);
+    g.drawImage(im, P + (fw - dw) / 2, y + (FH - dh) / 2, dw, dh);
+    g.strokeStyle = '#cbd5e1'; g.lineWidth = 2; g.strokeRect(P, y, fw, FH); g.lineWidth = 1;
+    g.font = 'bold 30px sans-serif'; g.fillStyle = '#334155'; g.fillText('Foto nota', P, y + FH + 44);
+    y += FH + 90;
+  }
+  g.font = '26px sans-serif'; g.fillStyle = '#94a3b8'; g.fillText('Dicatat oleh sistem JMM · ' + fJam(sekarang()) + ' WIB', P, y + 30);
+  const blob = await new Promise(ok => c.toBlob(ok, 'image/jpeg', 0.85));
+  return new File([blob], WA.nama, { type: 'image/jpeg' });
+}
+
+if ('serviceWorker' in navigator && location.protocol === 'https:') {
+  window.addEventListener('load', () => { navigator.serviceWorker.register('../sw.js', { scope: '../' }).catch(() => {}); });
+}
+mulai();
+</script>
+</body>
+</html>

@@ -2,9 +2,10 @@
 // Halaman selalu diambil dari jaringan lebih dulu (supaya versi baru langsung terpakai); cadangan lokal hanya bila offline.
 // Permintaan ke Supabase tidak disentuh sama sekali. Dari CDN hanya pustaka supabase-js yang disimpan,
 // supaya halaman absen driver tetap terbuka saat tidak ada sinyal (mode offline).
-// Halaman absen driver (/absen/) memakai service worker yang sama; cadangan offline-nya halaman absen, bukan dashboard.
-const CACHE = 'jmm-shell-v11';
-const SHELL = ['./', 'index.html', 'absen/', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png'];
+// Halaman absen driver (/absen/) dan pengeluaran lapangan (/pengeluaran/) memakai service worker yang sama;
+// cadangan offline-nya halaman masing-masing, bukan dashboard.
+const CACHE = 'jmm-shell-v12';
+const SHELL = ['./', 'index.html', 'absen/', 'pengeluaran/', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png'];
 const SB_JS = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2';
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => Promise.all([
@@ -26,6 +27,6 @@ self.addEventListener('fetch', e => {
     fetch(r, { cache: 'no-cache' }).then(res => {
       if (res && res.ok) { const copy = res.clone(); caches.open(CACHE).then(c => c.put(r, copy)).catch(() => {}); }
       return res;
-    }).catch(() => caches.match(r, { ignoreSearch: true }).then(m => m || caches.match(u.pathname.indexOf('/absen/') >= 0 ? 'absen/' : 'index.html')))
+    }).catch(() => caches.match(r, { ignoreSearch: true }).then(m => m || caches.match(u.pathname.indexOf('/absen/') >= 0 ? 'absen/' : u.pathname.indexOf('/pengeluaran/') >= 0 ? 'pengeluaran/' : 'index.html')))
   );
 });
