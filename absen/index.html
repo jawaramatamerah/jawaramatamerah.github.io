@@ -302,7 +302,9 @@ async function muatStatus() {
 const shiftSisa = () => { const a = ST && ST.absen; if (!a || !a.pulang) return []; const dp = a.shift_dipakai || [a.shift]; return ['Siang', 'Malam'].filter(s => !dp.includes(s)); };
 function tampilUtama() {
   $('nmDriver').textContent = ST.nama || '-';
-  $('nmLokasi').textContent = [ST.client, ST.lokasi && ('Lokasi: ' + ST.lokasi.nama)].filter(Boolean).join(' · ') || '';
+  // lokasi absen yang sedang berjalan (bisa beda dengan lokasi akun, mis. driver spare); kalau tidak ada: lokasi akun
+  const lokAktif = (ST.absen && !ST.absen.pulang && ST.absen.lokasi_id && (ST.lokasi_list || []).find(x => x.id === ST.absen.lokasi_id)) || ST.lokasi;
+  $('nmLokasi').textContent = [(lokAktif && lokAktif.client) || ST.client, lokAktif && ('Lokasi: ' + lokAktif.nama)].filter(Boolean).join(' · ') || '';
   const a = ST.absen;
   const st = $('statusHari');
   st.className = 'status';
@@ -368,6 +370,7 @@ const slotEl = (k, sel) => $(SLOT[k].el).querySelector(sel);
 
 function mulaiAbsen(jenis, sisa) {
   tutupKamera();
+  LOK = null;
   absen = { jenis, dobel: !!sisa, lat: null, lng: null, akurasi: null, luar: false, shift: null, foto: { km: null, selfie: null }, path: { km: null, selfie: null } };
   const masuk = jenis === 'masuk';
   $('judulAbsen').textContent = masuk ? 'Absen Masuk' : 'Absen Pulang';
@@ -440,6 +443,20 @@ function akhirJamKerja(r) {
   return new Date(Math.max(new Date(r.masuk).getTime(), mulaiShift.getTime()) + Number(ST.jam_kerja || 12) * 36e5);
 }
 
+// Lokasi absen dipilih otomatis dari GPS (aturannya sama dengan server):
+// absen pulang memakai lokasi absen masuknya; absen masuk memakai lokasi aktif yang radiusnya memuat
+// posisi driver (lokasi akun didahulukan, lalu yang terdekat); di luar semua radius: lokasi akun.
+let LOK = null;
+function pilihLokasi(lat, lng) {
+  const daftar = ST.lokasi_list || [], own = ST.lokasi && ST.lokasi.id;
+  if (absen && absen.jenis === 'pulang' && ST.absen && ST.absen.lokasi_id) return daftar.find(x => x.id === ST.absen.lokasi_id) || ST.lokasi;
+  const dalam = daftar.map(x => ({ x, j: jarakM(lat, lng, x.lat, x.lng) })).filter(o => o.j <= o.x.radius)
+    .sort((p, q) => ((q.x.id === own) - (p.x.id === own)) || p.j - q.j);
+  return dalam.length ? dalam[0].x : ST.lokasi;
+}
+const lokNama = () => (LOK || ST.lokasi || {}).nama || '';
+const lokClient = () => (LOK && LOK.client) || ST.client;
+
 function ambilGps() {
   const info = $('infoGps');
   info.className = 'info'; info.textContent = 'Mengambil lokasi GPS…'; tampil('btnUlangGps', false);
@@ -448,15 +465,16 @@ function ambilGps() {
     if (!absen) return;
     absen.lat = pos.coords.latitude; absen.lng = pos.coords.longitude; absen.akurasi = Math.round(pos.coords.accuracy);
     let teks = 'Lokasi didapat (akurasi ±' + absen.akurasi + ' m).';
-    if (ST.lokasi) {
-      const j = jarakM(absen.lat, absen.lng, ST.lokasi.lat, ST.lokasi.lng);
-      absen.luar = j > ST.lokasi.radius;
-      teks = (absen.luar ? '' : '✓ Di lokasi ' + ST.lokasi.nama + ' · ') + teks;
-      if (absen.luar) {
-        $('infoLuar').textContent = 'Kamu berada ' + (j >= 1000 ? (j / 1000).toFixed(1) + ' km' : j + ' m') + ' dari ' + ST.lokasi.nama + ' (batas ' + ST.lokasi.radius + ' m). Absen tetap bisa, tapi wajib isi alasan.';
-        tampil('alasanBox', true);
-      }
+    LOK = pilihLokasi(absen.lat, absen.lng);
+    absen.luar = false;
+    if (LOK) {
+      const j = jarakM(absen.lat, absen.lng, LOK.lat, LOK.lng);
+      absen.luar = j > LOK.radius;
+      const lain = LOK.client && ST.client && LOK.client !== ST.client ? ' (' + LOK.client + ')' : '';
+      teks = (absen.luar ? '' : '✓ Di lokasi ' + LOK.nama + lain + ' · ') + teks;
+      if (absen.luar) $('infoLuar').textContent = 'Kamu berada ' + (j >= 1000 ? (j / 1000).toFixed(1) + ' km' : j + ' m') + ' dari ' + LOK.nama + ' (batas ' + LOK.radius + ' m). Absen tetap bisa, tapi wajib isi alasan.';
     }
+    tampil('alasanBox', absen.luar);
     info.className = 'info'; info.textContent = teks;
     if (absen.akurasi > 150) { info.className = 'peringatan'; info.textContent = teks + ' Sinyal GPS lemah; kalau bisa, pindah ke tempat terbuka lalu ambil lokasi lagi.'; tampil('btnUlangGps', true); }
     cekSiap();
@@ -656,8 +674,8 @@ async function buatGambarWa(d, masuk, foto) {
   const a = ST.absen || {}, ang = n => Number(n).toLocaleString('id-ID');
   const shift = masuk ? d.shift : a.shift, plat = masuk ? d.plat : a.plat, km = Number($('km').value);
   const jamShift = shift === 'Siang' ? ST.jam_siang + '–' + ST.jam_malam : ST.jam_malam + '–' + ST.jam_siang;
-  const waktu = masuk ? d.masuk : d.pulang, lok = ST.lokasi ? ST.lokasi.nama : '-';
-  const baris = [['Nama', ST.nama || '-'], ['Client', ST.client || '-'], ['Tanggal', fTgl(waktu)], ['Jam', fJam(waktu) + ' WIB'],
+  const waktu = masuk ? d.masuk : d.pulang, lok = lokNama() || '-';
+  const baris = [['Nama', ST.nama || '-'], ['Client', lokClient() || '-'], ['Tanggal', fTgl(waktu)], ['Jam', fJam(waktu) + ' WIB'],
     ['Shift', (shift || '-') + ' (' + jamShift + ')' + (masuk && d.dobel ? ' · DOBEL' : '')], ['Unit', plat || '-']];
   if (masuk) baris.push(['KM', ang(km)]);
   else baris.push(['KM', (a.km_masuk != null ? ang(a.km_masuk) : '-') + ' → ' + ang(km)], ['Jarak', ang(d.km) + ' km'], ['Lama kerja', String(d.jam).replace('.', ',') + ' jam']);
@@ -713,7 +731,7 @@ function teksWa(d, masuk) {
   const shift = masuk ? d.shift : a.shift, plat = masuk ? d.plat : a.plat;
   const jamShift = shift === 'Siang' ? ST.jam_siang + '–' + ST.jam_malam : ST.jam_malam + '–' + ST.jam_siang;
   const t = [masuk ? '✅ *ABSEN MASUK*' : '🏁 *ABSEN PULANG*',
-    '👤 ' + (ST.nama || '') + (ST.client ? ' (' + ST.client + ')' : ''),
+    '👤 ' + (ST.nama || '') + (lokClient() ? ' (' + lokClient() + ')' : ''),
     '📅 ' + fTgl(masuk ? d.masuk : d.pulang) + ' · ' + fJam(masuk ? d.masuk : d.pulang) + ' WIB',
     (shift === 'Malam' ? '🌙' : '☀️') + ' Shift ' + (shift || '-') + ' (' + jamShift + ')' + (masuk && d.dobel ? ' · SHIFT DOBEL' : ''),
     '🚗 ' + (plat || '-')];
@@ -721,7 +739,7 @@ function teksWa(d, masuk) {
   if (masuk) t.push('🔢 KM ' + ang(km));
   else t.push('🔢 KM ' + (a.km_masuk != null ? ang(a.km_masuk) : '-') + ' → ' + ang(km) + ' (' + ang(d.km) + ' km)', '⏱️ Lama kerja ' + String(d.jam).replace('.', ',') + ' jam');
   if (masuk && d.telat > 0) t.push('⏰ Telat ' + d.telat + ' menit');
-  const lok = ST.lokasi ? ST.lokasi.nama : '';
+  const lok = lokNama();
   t.push(d.luar ? '⚠️ Di luar lokasi ' + (d.jarak != null ? ang(d.jarak) + ' m dari ' : '') + lok + ($('alasan').value.trim() ? ': ' + $('alasan').value.trim() : '') : '📍 ' + (lok || 'Lokasi') + ' (dalam radius)');
   return t.join('\n');
 }
