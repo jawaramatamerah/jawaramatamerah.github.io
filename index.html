@@ -3049,6 +3049,7 @@ function rgModel() {
       const o = Object.assign({}, L[0]), otq = f(L, 'otQty'), hari = f(L, 'gajiQty') + f(L, 'regQty') + f(L, 'coQty'), pc = {};
       L.forEach(r => { const c = clCode(r.client); pc[c] = (pc[c] || 0) + (Number(r.gajiQty) || 0) + (Number(r.regQty) || 0) + (Number(r.coQty) || 0); });
       ['gajiQty', 'regQty', 'coQty', 'otQty', 'kotor', 'potongan', 'bersih', 'jhtC', 'jpC', 'kesC'].forEach(k => { o[k] = f(L, k); });
+      o.umQty = 1; o.umNom = L.reduce((t, r) => t + (Number(r.umQty) || 0) * (Number(r.umNom) || 0), 0);   // total uang makan semua client
       o.otNom = otq ? L.reduce((t, r) => t + (Number(r.otQty) || 0) * (Number(r.otNom) || tOt), 0) / otq : 0;
       o.posisi = Object.keys(pc).sort().map(c => c + ' ' + pc[c] + ' hari').join(', ') + (hari ? '' : '');
       return o;
@@ -3110,10 +3111,10 @@ function gajiLines(g) {
   const tOt = Number(DB.settings.TARIF_OVERTIME) || 0, tCo = Number(DB.settings.TARIF_CALLOUT) || 0;
   const lines = g.rows.map((r, i) => {
     const id = idPick(r.nama, r.client, () => true) || {}, reg = (Number(r.gajiQty) || 0) + (Number(r.regQty) || 0), co = Number(r.coQty) || 0, otq = Number(r.otQty) || 0;
-    return { no: i + 1, nama: g.merged && r.posisi ? r.nama + ' (' + r.posisi + ')' : r.nama, bank: id.bank || '', rek: id.rek || '', reg, co, hari: reg + co, otq, ott: otq * (Number(r.otNom) || tOt), pot: Number(r.potongan) || 0, pend: Number(r.kotor) || 0, bersih: Number(r.bersih) || 0 };
+    return { no: i + 1, nama: g.merged && r.posisi ? r.nama + ' (' + r.posisi + ')' : r.nama, bank: id.bank || '', rek: id.rek || '', reg, co, hari: reg + co, otq, ott: otq * (Number(r.otNom) || tOt), um: (Number(r.umQty) || 0) * (Number(r.umNom) || 0), pot: Number(r.potongan) || 0, pend: Number(r.kotor) || 0, bersih: Number(r.bersih) || 0 };
   });
   const sum = f => lines.reduce((t, x) => t + x[f], 0);
-  const tot = { reg: sum('reg'), co: sum('co'), hari: sum('hari'), otq: sum('otq'), ott: sum('ott'), pot: sum('pot'), pend: sum('pend'), bersih: sum('bersih') };
+  const tot = { reg: sum('reg'), co: sum('co'), hari: sum('hari'), otq: sum('otq'), ott: sum('ott'), um: sum('um'), pot: sum('pot'), pend: sum('pend'), bersih: sum('bersih') };
   const rateDay = mode_(g.rows.map(r => Number(r.gajiNom) || 0)) || mode_(g.rows.map(r => Number(r.coNom) || tCo)), rateOt = mode_(g.rows.map(r => Number(r.otNom) || tOt));
   const yms = [...new Set(g.rows.map(slipYm).filter(Boolean))].sort(), cap = x => x.charAt(0) + x.slice(1).toLowerCase(), nm = ym => cap(MON_NAMA[Number(ym.slice(5)) - 1]);
   const per = !yms.length ? '' : yms.length === 1 ? nm(yms[0]) + ' ' + yms[0].slice(0, 4) : nm(yms[0]) + ' ' + yms[0].slice(0, 4) + ' - ' + nm(yms[yms.length - 1]) + ' ' + yms[yms.length - 1].slice(0, 4);
@@ -3179,19 +3180,22 @@ function exportDataRaw() {
     if (q) info.push('Pencarian: ' + q);
     const H = (c, o) => Object.assign({ content: c }, o || {}), P = n => rp(n).replace('Rp ', 'Rp ');
     const RED = [255, 0, 0], GREEN = [0, 176, 80], YELLOW = [255, 255, 0];
-    const flat = ['No', 'Nama', 'Bank', 'Rekening', 'Reguler', 'Callout', 'Total Hari Kerja', 'Overtime', 'Overtime Total', 'Potong BPJS', 'Pendapatan', 'Total Bersih'];
-    const cs = { 0: { cellWidth: 24, halign: 'center' }, 1: { cellWidth: 146, halign: 'left' }, 2: { cellWidth: 50, halign: 'center' }, 3: { cellWidth: 100, halign: 'left' }, 4: { cellWidth: 46, halign: 'center' }, 5: { cellWidth: 46, halign: 'center' }, 6: { cellWidth: 56, halign: 'center' }, 7: { cellWidth: 42, halign: 'center' }, 8: { cellWidth: 70, halign: 'right' }, 9: { cellWidth: 66, halign: 'right' }, 10: { cellWidth: 80, halign: 'right' }, 11: { cellWidth: 82, halign: 'right', fontStyle: 'bold' } };
+    const flat0 = ['No', 'Nama', 'Bank', 'Rekening', 'Reguler', 'Callout', 'Total Hari Kerja', 'Overtime', 'Overtime Total', 'Potong BPJS', 'Pendapatan', 'Total Bersih'];
+    const cs0 = [{ cellWidth: 24, halign: 'center' }, { cellWidth: 146, halign: 'left' }, { cellWidth: 50, halign: 'center' }, { cellWidth: 100, halign: 'left' }, { cellWidth: 46, halign: 'center' }, { cellWidth: 46, halign: 'center' }, { cellWidth: 56, halign: 'center' }, { cellWidth: 42, halign: 'center' }, { cellWidth: 70, halign: 'right' }, { cellWidth: 66, halign: 'right' }, { cellWidth: 80, halign: 'right' }, { cellWidth: 82, halign: 'right', fontStyle: 'bold' }];
     const sections = m.groups.map(g => {
-      const G = gajiLines(g), tf = { fillColor: RED, textColor: 255, fontStyle: 'bold' }, T = (c, o) => { o = o || {}; const cell = H(c, { styles: Object.assign({}, tf, { halign: o.halign || 'center', valign: 'middle', cellPadding: 3 }) }); if (o.colSpan) cell.colSpan = o.colSpan; return cell; };
+      const G = gajiLines(g), U = G.lines.some(x => x.um), ins = (a, v, i) => U ? a.slice(0, i).concat([v], a.slice(i)) : a;   // kolom Uang Makan hanya bila ada yang terisi
+      const flat = ins(flat0, 'Uang Makan', 9);
+      const cs = Object.assign({}, ins(cs0.map((c, i) => U && i === 1 ? Object.assign({}, c, { cellWidth: 120 }) : U && i === 3 ? Object.assign({}, c, { cellWidth: 86 }) : c), { cellWidth: 64, halign: 'right' }, 9));
+      const tf = { fillColor: RED, textColor: 255, fontStyle: 'bold' }, T = (c, o) => { o = o || {}; const cell = H(c, { styles: Object.assign({}, tf, { halign: o.halign || 'center', valign: 'middle', cellPadding: 3 }) }); if (o.colSpan) cell.colSpan = o.colSpan; return cell; };
       const z = n => n ? String(n) : '';
       return {
         title: G.title, center: true, sheet: g.merged ? 'Gabungan' : shortCl(g.client), head: flat, grid: true, fs: 7.5, pad: 2.4, colStyles: cs,
-        pdfHead: [[H('NO', { rowSpan: 2 }), H('NAMA', { rowSpan: 2 }), H('BANK', { rowSpan: 2 }), H('REKENING', { rowSpan: 2 }), H('REGULER', {}), H('CALLOUT', {}), H('TOTAL HARI KERJA', {}), H('OVERTIME', { colSpan: 2 }), H('POTONG BPJS', { rowSpan: 2 }), H('PENDAPATAN', { rowSpan: 2 }), H('TOTAL BERSIH', { rowSpan: 2 })],
+        pdfHead: [[H('NO', { rowSpan: 2 }), H('NAMA', { rowSpan: 2 }), H('BANK', { rowSpan: 2 }), H('REKENING', { rowSpan: 2 }), H('REGULER', {}), H('CALLOUT', {}), H('TOTAL HARI KERJA', {}), H('OVERTIME', { colSpan: 2 })].concat(U ? [H('UANG MAKAN', { rowSpan: 2 })] : [], [H('POTONG BPJS', { rowSpan: 2 }), H('PENDAPATAN', { rowSpan: 2 }), H('TOTAL BERSIH', { rowSpan: 2 })]),
           ['A', 'B', G.rateDay ? rp(G.rateDay) : '', G.rateOt ? rp(G.rateOt) : '', 'TOTAL']].map(r => r.map(c => typeof c === 'object' ? Object.assign({}, c, { styles: { halign: 'center' } }) : H(c, { styles: { halign: 'center' } }))),
-        rows: G.lines.map(x => [x.no, x.nama, x.bank, x.rek, z(x.reg), z(x.co), z(x.hari), z(x.otq), x.ott ? rp(x.ott) : '', rp(x.pot), rp(x.pend), rp(x.bersih)]),
-        pdfRows: G.lines.map((x, i) => [x.no, x.nama, x.bank, x.rek, z(x.reg), z(x.co), z(x.hari), z(x.otq), x.ott ? rp(x.ott) : '', rp(x.pot), rp(x.pend), rp(x.bersih)].map(c => H(c, { styles: { fillColor: i % 2 ? YELLOW : GREEN } }))),
-        foot: [[T('TOTAL GAJI DRIVER', { colSpan: 4, halign: 'center' }), T(z(G.tot.reg), { halign: 'center' }), T(z(G.tot.co), { halign: 'center' }), T(z(G.tot.hari), { halign: 'center' }), T(z(G.tot.otq), { halign: 'center' }), T(rp(G.tot.ott), { halign: 'right' }), T(rp(G.tot.pot), { halign: 'right' }), T(rp(G.tot.pend), { halign: 'right' }), T('', {})],
-          [T('GRAND TOTAL', { colSpan: 11, halign: 'right' }), T(rp(G.tot.bersih), { halign: 'right' })]],
+        rows: G.lines.map(x => ins([x.no, x.nama, x.bank, x.rek, z(x.reg), z(x.co), z(x.hari), z(x.otq), x.ott ? rp(x.ott) : '', rp(x.pot), rp(x.pend), rp(x.bersih)], x.um ? rp(x.um) : '', 9)),
+        pdfRows: G.lines.map((x, i) => ins([x.no, x.nama, x.bank, x.rek, z(x.reg), z(x.co), z(x.hari), z(x.otq), x.ott ? rp(x.ott) : '', rp(x.pot), rp(x.pend), rp(x.bersih)], x.um ? rp(x.um) : '', 9).map(c => H(c, { styles: { fillColor: i % 2 ? YELLOW : GREEN } }))),
+        foot: [[T('TOTAL GAJI DRIVER', { colSpan: 4, halign: 'center' }), T(z(G.tot.reg), { halign: 'center' }), T(z(G.tot.co), { halign: 'center' }), T(z(G.tot.hari), { halign: 'center' }), T(z(G.tot.otq), { halign: 'center' }), T(rp(G.tot.ott), { halign: 'right' })].concat(U ? [T(rp(G.tot.um), { halign: 'right' })] : [], [T(rp(G.tot.pot), { halign: 'right' }), T(rp(G.tot.pend), { halign: 'right' }), T('', {})]),
+          [T('GRAND TOTAL', { colSpan: U ? 12 : 11, halign: 'right' }), T(rp(G.tot.bersih), { halign: 'right' })]],
         g: G
       };
     });
@@ -3767,10 +3771,11 @@ async function rgXlsx(ex) {
   const fh = { fill: RED, border: BOX, font: { name: 'Arial', bold: true, size: 10, color: { argb: 'FFFFFFFF' } }, alignment: { horizontal: 'center', vertical: 'middle', wrapText: true } };
   m.groups.forEach(g => {
     const G = gajiLines(g), ws = wb.addWorksheet(uname(g.merged ? 'Gabungan' : shortCl(g.client)), { pageSetup: page, views: [{ state: 'frozen', ySplit: 4 }] });
-    [5, 32, 12, 22, 10, 10, 14, 10, 15, 15, 17, 17].forEach((w, i) => { ws.getColumn(i + 1).width = w; });
-    ws.mergeCells(1, 1, 1, 12); put(ws, 1, 1, G.title, { font: { name: 'Times New Roman', size: 18, bold: true }, alignment: { horizontal: 'center', vertical: 'middle' } });
+    const U = G.lines.some(x => x.um) ? 1 : 0, CP = 10 + U, CK = 11 + U, CB = 12 + U, LT = i => String.fromCharCode(64 + i);   // kolom Uang Makan (J) hanya bila ada yang terisi
+    (U ? [5, 32, 12, 22, 10, 10, 14, 10, 15, 15, 15, 17, 17] : [5, 32, 12, 22, 10, 10, 14, 10, 15, 15, 17, 17]).forEach((w, i) => { ws.getColumn(i + 1).width = w; });
+    ws.mergeCells(1, 1, 1, CB); put(ws, 1, 1, G.title, { font: { name: 'Times New Roman', size: 18, bold: true }, alignment: { horizontal: 'center', vertical: 'middle' } });
     ws.getRow(1).height = 30;
-    [['NO', 1], ['NAMA', 2], ['BANK', 3], ['REKENING', 4], ['POTONG BPJS', 10], ['PENDAPATAN', 11], ['TOTAL BERSIH', 12]].forEach(([t, c]) => { ws.mergeCells(3, c, 4, c); put(ws, 3, c, t, fh); put(ws, 4, c, null, fh); });
+    [['NO', 1], ['NAMA', 2], ['BANK', 3], ['REKENING', 4], ['POTONG BPJS', CP], ['PENDAPATAN', CK], ['TOTAL BERSIH', CB]].concat(U ? [['UANG MAKAN', 10]] : []).forEach(([t, c]) => { ws.mergeCells(3, c, 4, c); put(ws, 3, c, t, fh); put(ws, 4, c, null, fh); });
     put(ws, 3, 5, 'REGULER', fh); put(ws, 3, 6, 'CALLOUT', fh); put(ws, 3, 7, 'TOTAL HARI KERJA', fh);
     ws.mergeCells(3, 8, 3, 9); put(ws, 3, 8, 'OVERTIME', fh); put(ws, 3, 9, null, fh);
     put(ws, 4, 5, 'A', fh); put(ws, 4, 6, 'B', fh); put(ws, 4, 7, G.rateDay || null, Object.assign({}, fh, { numFmt: MONEY })); put(ws, 4, 8, G.rateOt || null, Object.assign({}, fh, { numFmt: MONEY })); put(ws, 4, 9, 'TOTAL', fh);
@@ -3782,17 +3787,18 @@ async function rgXlsx(ex) {
       put(ws, n, 5, x.reg || null, ctr); put(ws, n, 6, x.co || null, ctr);
       put(ws, n, 7, { formula: 'E' + n + '+F' + n, result: x.hari }, ctr);
       put(ws, n, 8, x.otq || null, ctr); put(ws, n, 9, x.ott || null, money);
-      put(ws, n, 10, x.pot, money); put(ws, n, 11, x.pend, money);
-      put(ws, n, 12, { formula: 'K' + n + '-J' + n, result: x.bersih }, Object.assign({}, money, { font: { name: 'Arial', size: 10, bold: true } }));
+      if (U) put(ws, n, 10, x.um || null, money);
+      put(ws, n, CP, x.pot, money); put(ws, n, CK, x.pend, money);
+      put(ws, n, CB, { formula: LT(CK) + n + '-' + LT(CP) + n, result: x.bersih }, Object.assign({}, money, { font: { name: 'Arial', size: 10, bold: true } }));
     });
     const f = z + 2, fm = Object.assign({}, fh, { numFmt: MONEY, alignment: { horizontal: 'right', vertical: 'middle' } }), fc = Object.assign({}, fh, { numFmt: '0;-0;;@' });
     ws.mergeCells(f, 1, f, 4); put(ws, f, 1, 'TOTAL GAJI DRIVER', fh); [2, 3, 4].forEach(c => put(ws, f, c, null, fh));
     [['E', 'reg', 5], ['F', 'co', 6], ['G', 'hari', 7], ['H', 'otq', 8]].forEach(([c, k, ci]) => put(ws, f, ci, { formula: 'SUM(' + c + a + ':' + c + z + ')', result: G.tot[k] }, fc));
-    [['I', 'ott', 9], ['J', 'pot', 10], ['K', 'pend', 11]].forEach(([c, k, ci]) => put(ws, f, ci, { formula: 'SUM(' + c + a + ':' + c + z + ')', result: G.tot[k] }, fm));
-    put(ws, f, 12, null, fh);
-    ws.mergeCells(f + 1, 1, f + 1, 11); put(ws, f + 1, 1, 'GRAND TOTAL', Object.assign({}, fh, { alignment: { horizontal: 'right', vertical: 'middle' } })); for (let c = 2; c <= 11; c++) put(ws, f + 1, c, null, fh);
-    put(ws, f + 1, 12, { formula: 'L' + f + '', result: G.tot.bersih }, fm);
-    ws.getCell(f + 1, 12).value = { formula: 'SUM(L' + a + ':L' + z + ')', result: G.tot.bersih };
+    [['I', 'ott', 9]].concat(U ? [['J', 'um', 10]] : [], [[LT(CP), 'pot', CP], [LT(CK), 'pend', CK]]).forEach(([c, k, ci]) => put(ws, f, ci, { formula: 'SUM(' + c + a + ':' + c + z + ')', result: G.tot[k] }, fm));
+    put(ws, f, CB, null, fh);
+    ws.mergeCells(f + 1, 1, f + 1, CK); put(ws, f + 1, 1, 'GRAND TOTAL', Object.assign({}, fh, { alignment: { horizontal: 'right', vertical: 'middle' } })); for (let c = 2; c <= CK; c++) put(ws, f + 1, c, null, fh);
+    put(ws, f + 1, CB, { formula: LT(CB) + f + '', result: G.tot.bersih }, fm);
+    ws.getCell(f + 1, CB).value = { formula: 'SUM(' + LT(CB) + a + ':' + LT(CB) + z + ')', result: G.tot.bersih };
     ws.getRow(f).height = 20; ws.getRow(f + 1).height = 20;
   });
   if (ex.recap) {
