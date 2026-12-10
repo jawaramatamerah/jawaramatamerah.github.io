@@ -53,6 +53,10 @@
   .foto-grid img { width: 100%; height: 100%; object-fit: cover; display: block; }
   .foto-grid .no { position: absolute; left: 6px; top: 6px; background: rgba(0,0,0,.6); color: #fff; font-size: 12px; font-weight: 700; border-radius: 8px; padding: 1px 7px; }
   .foto-grid .hapus { position: absolute; right: 4px; top: 4px; width: 32px; height: 32px; margin: 0; padding: 0; border: 0; border-radius: 50%; background: rgba(185,28,28,.92); color: #fff; font-size: 18px; line-height: 32px; }
+  .saldo { margin-top: 12px; background: #0d1530; border-radius: 12px; padding: 12px; }
+  .saldo b { display: block; font-size: 28px; white-space: nowrap; }
+  .saldo b.minus { color: #fca5a5; }
+  .saldo button { width: 100%; margin: 10px 0 0; padding: 11px 14px; font-size: 16px; font-weight: 700; border-radius: 10px; border: 0; background: #2563eb; color: #fff; }
   .ringkas { display: flex; gap: 10px; margin-top: 12px; }
   .ringkas div { flex: 1; background: #0d1530; border-radius: 12px; padding: 10px; }
   .ringkas b { display: block; font-size: 20px; }
@@ -100,6 +104,10 @@
     <div class="kartu">
       <div class="nama" id="nmUser"></div>
       <div class="redup" id="nmClient"></div>
+      <div class="saldo">
+        <div class="isi"><span class="redup">Sisa saldo</span><b id="rkSaldo">-</b><span class="redup" id="rkSaldoKet" style="font-size:13px"></span></div>
+        <button type="button" id="btnSaldo">＋ Saldo awal</button>
+      </div>
       <div class="ringkas">
         <div><span class="redup">Menunggu</span><b id="rkTunggu">-</b></div>
         <div><span class="redup">Disetujui bulan ini</span><b id="rkSetuju">-</b></div>
@@ -111,6 +119,28 @@
       <div id="riwayat"></div>
     </div>
     <button class="b-teks" id="btnKeluar">Keluar dari akun</button>
+  </section>
+
+  <!-- Saldo -->
+  <section id="layarSaldo" class="sembunyi">
+    <div class="kartu">
+      <div class="nama" id="judulSaldo">Input Saldo Awal</div>
+      <div class="redup">Catat uang operasional yang Anda terima dari kantor. Sisa saldo = saldo masuk − pengeluaran (yang ditolak tidak dihitung).</div>
+      <label for="sTanggal">1. Tanggal terima</label>
+      <input id="sTanggal" type="date">
+      <label for="sNominal">2. Nominal</label>
+      <div class="rp"><span>Rp</span><input id="sNominal" type="text" inputmode="numeric" autocomplete="off" placeholder="0"></div>
+      <div class="redup" id="sInfo"></div>
+      <label for="sKet">3. Keterangan (opsional)</label>
+      <input id="sKet" maxlength="150" placeholder="Contoh: transfer dari kantor / kas bon minggu 2">
+      <button class="b-utama" id="btnSimpanSaldo" disabled>SIMPAN SALDO</button>
+      <div id="galatSaldo" class="galat sembunyi"></div>
+      <button class="b-teks" id="btnBatalSaldo">Kembali</button>
+    </div>
+    <div class="kartu" style="margin-top:18px">
+      <b>Riwayat saldo masuk</b>
+      <div id="riwayatSaldo"></div>
+    </div>
   </section>
 
   <!-- Form -->
@@ -187,7 +217,7 @@ const IKON = { 'Tol & Parkir': '🛣️', 'Bandara': '✈️', 'BBM': '⛽', 'Se
 
 const $ = id => document.getElementById(id);
 const tampil = (id, ya) => $(id).classList.toggle('sembunyi', !ya);
-const LAYAR = ['layarMuat', 'layarLogin', 'layarUtama', 'layarForm', 'layarSukses'];
+const LAYAR = ['layarMuat', 'layarLogin', 'layarUtama', 'layarForm', 'layarSukses', 'layarSaldo'];
 const ke = id => { LAYAR.forEach(x => tampil(x, x === id)); window.scrollTo(0, 0); };
 
 let sb, ST = null, selisihJam = 0, F = null, WA = null;
@@ -268,6 +298,12 @@ function tampilUtama() {
   $('nmClient').textContent = ST.client;
   const r = ST.riwayat || [], bln = tglWib(sekarang()).slice(0, 7);
   const tunggu = r.filter(x => x.status === 'Menunggu');
+  const sd = ST.saldo || {}, adaSaldo = (ST.saldo_list || []).length > 0;
+  $('rkSaldo').textContent = adaSaldo ? rp(sd.sisa) : 'Belum diisi';
+  $('rkSaldo').classList.toggle('minus', adaSaldo && Number(sd.sisa) < 0);
+  $('rkSaldoKet').textContent = adaSaldo ? 'Masuk ' + rp(sd.masuk) + ' − keluar ' + rp(sd.keluar) + ' sejak ' + fTglPendek(sd.mulai)
+    + (Number(sd.menunggu) ? ' (termasuk ' + rp(sd.menunggu) + ' menunggu persetujuan)' : '') : 'Isi saldo awal uang operasional Anda.';
+  $('btnSaldo').textContent = adaSaldo ? '＋ Tambah saldo' : '＋ Saldo awal';
   $('rkTunggu').textContent = tunggu.length ? tunggu.length + ' · ' + rp(tunggu.reduce((s, x) => s + Number(x.nominal), 0)) : '0';
   $('rkSetuju').textContent = rp(r.filter(x => x.status === 'Disetujui' && String(x.tanggal).slice(0, 7) === bln).reduce((s, x) => s + Number(x.nominal), 0));
   const box = $('riwayat'); box.innerHTML = '';
@@ -309,6 +345,54 @@ function tampilUtama() {
 $('btnKeluar').onclick = async () => {
   if (!confirm('Keluar dari akun?')) return;
   await sb.auth.signOut(); ST = null; ke('layarLogin');
+};
+
+/* ---------- Saldo ---------- */
+function bukaSaldo() {
+  const ada = (ST.saldo_list || []).length > 0, hari = tglWib(sekarang());
+  $('judulSaldo').textContent = ada ? 'Tambah Saldo' : 'Input Saldo Awal';
+  $('sTanggal').value = hari; $('sTanggal').max = hari;
+  $('sTanggal').min = tglWib(new Date(sekarang().getTime() - 90 * 864e5));
+  $('sNominal').value = ''; $('sInfo').textContent = ''; $('sKet').value = ada ? '' : 'Saldo awal';
+  tampil('galatSaldo', false); $('btnSimpanSaldo').disabled = true; $('btnSimpanSaldo').textContent = 'SIMPAN SALDO';
+  const box = $('riwayatSaldo'); box.innerHTML = '';
+  if (!ada) { const p = document.createElement('p'); p.className = 'redup'; p.textContent = 'Belum ada saldo.'; box.append(p); }
+  (ST.saldo_list || []).forEach(x => {
+    const d = document.createElement('div'); d.className = 'item';
+    const atas = document.createElement('div'); atas.className = 'atas';
+    const kiri = document.createElement('span'); kiri.textContent = '💰 ' + rp(x.nominal);
+    const kanan = document.createElement('span'); kanan.className = 'redup'; kanan.textContent = fTglPendek(x.tanggal);
+    atas.append(kiri, kanan); d.append(atas);
+    if (x.keterangan) { const k = document.createElement('div'); k.className = 'redup'; k.textContent = x.keterangan; d.append(k); }
+    const aksi = document.createElement('div'); aksi.className = 'aksi';
+    const h = document.createElement('button'); h.type = 'button'; h.className = 'b-kecil merah'; h.textContent = '🗑️ Hapus (salah input)';
+    h.onclick = async () => {
+      if (!confirm('Hapus saldo ' + rp(x.nominal) + ' tanggal ' + fTglPendek(x.tanggal) + '?')) return;
+      h.disabled = true;
+      const { error } = await sb.rpc('pl_saldo_hapus', { p_id: x.id });
+      if (error) { h.disabled = false; return alert(pesanGalat(error)); }
+      await muatStatus(); bukaSaldo();
+    };
+    aksi.append(h); d.append(aksi); box.append(d);
+  });
+  ke('layarSaldo');
+}
+$('btnSaldo').onclick = bukaSaldo;
+$('btnBatalSaldo').onclick = () => tampilUtama();
+$('sNominal').addEventListener('input', () => {
+  const n = angka($('sNominal').value);
+  $('sNominal').value = n ? n.toLocaleString('id-ID') : '';
+  $('sInfo').textContent = n ? terbilangPendek(n) : '';
+  $('btnSimpanSaldo').disabled = n < 1000 || !$('sTanggal').value;
+});
+$('btnSimpanSaldo').onclick = async () => {
+  const n = angka($('sNominal').value), btn = $('btnSimpanSaldo');
+  if (n < 1000) return;
+  if (!confirm('Simpan saldo ' + rp(n) + ' (' + terbilangPendek(n) + ')?')) return;
+  btn.disabled = true; btn.textContent = 'Menyimpan…'; tampil('galatSaldo', false);
+  const { error } = await sb.rpc('pl_saldo_tambah', { p_tanggal: $('sTanggal').value, p_nominal: n, p_keterangan: $('sKet').value.trim() || null });
+  if (error) { galat('galatSaldo', pesanGalat(error)); btn.disabled = false; btn.textContent = 'SIMPAN SALDO'; return; }
+  await muatStatus();
 };
 
 /* ---------- Form ---------- */
