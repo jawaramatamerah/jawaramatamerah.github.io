@@ -1002,7 +1002,6 @@ const API = {
     const tabs = c.tabs.slice();
     if (tabs.indexOf('beranda') < 0) tabs.push('beranda'); // halaman Ringkasan tersedia untuk semua akun
     if (['invoice', 'pengeluaran', 'slip'].every(k => tabs.indexOf(k) >= 0)) tabs.push('rekaplaba'); // menu hitungan (tanpa tabel sendiri): butuh akses invoice, pengeluaran, dan slip
-    if (tabs.indexOf('timesheet') >= 0 && tabs.indexOf('slip') >= 0) tabs.push('unggah'); // Unggah scan timesheet & lembur
     if (['dailyLogs', 'units', 'drivers'].every(k => tabs.indexOf(k) >= 0)) tabs.push('papan'); // Papan Penugasan Harian: tulis ke Rekap Harian, butuh juga Master Unit dan Master Driver
     if (tabs.indexOf('dailyLogs') >= 0 && LAST_SYNC !== todayIso_()) { await syncDaily_(); LAST_SYNC = todayIso_(); }
     if (tabs.indexOf('invoice') >= 0 && LAST_INV !== todayIso_()) { try { await sb.rpc('app_sync_invoice'); } catch (e) { /* abaikan */ } LAST_INV = todayIso_(); } // invoice EPI bulanan
@@ -1308,30 +1307,6 @@ const API = {
     const r = await callFn_('backup-data', { mode: 'run' });
     return { success: r.success !== false, message: r.message || 'Backup selesai.' };
   },
-  async bacaScan(o) {
-    const c = await me_(); if (c.tabs.indexOf('timesheet') < 0) throw denied();
-    const r = await callFn_('baca-timesheet', { nama: o.nama, mime: o.mime, b64: o.b64 });
-    if (!r.success) throw new Error(/Failed to send|belum dipasang|not found|404/i.test(String(r.message)) ? 'Pembaca otomatis belum dipasang di Supabase (fungsi baca-timesheet dan kunci API). Sementara itu pakai tombol Impor lembur (tempel tabel).' : (r.message || 'Pembaca scan gagal.'));
-    return r.data;
-  },
-  async lemburSimpan(rows) {
-    const c = await me_(); if (c.tabs.indexOf('timesheet') < 0) throw denied();
-    const L = (rows || []).filter(x => x && x.driver && /^\d{4}-\d{2}-\d{2}$/.test(x.tanggal) && Number(x.jam) > 0);
-    if (!L.length) return { success: true, tambah: 0, lewati: 0 };
-    const ds = L.map(x => x.tanggal).sort(), ex = must(await sb.from('lembur').select('driver,tanggal,mulai').gte('tanggal', ds[0]).lte('tanggal', ds[ds.length - 1]));
-    const key = x => String(x.driver).trim().toLowerCase().replace(/\s+/g, ' ') + '|' + x.tanggal + '|' + x.mulai, have = new Set(ex.map(key));
-    const baru = L.filter(x => { const k = key(x); if (have.has(k)) return false; have.add(k); return true; })
-      .map(x => ({ id: 'LMB-' + uid8().slice(0, 8), client: String(x.client || '').trim(), driver: String(x.driver).trim(), tanggal: x.tanggal, mulai: x.mulai, selesai: x.selesai,
-                   jam: Math.round(Number(x.jam) * 100) / 100, tugas: x.tugas || '', unit: x.unit || '', sumber: 'Scan', oleh: c.email }));
-    if (baru.length) must(await sb.from('lembur').insert(baru));
-    return { success: true, tambah: baru.length, lewati: L.length - baru.length };
-  },
-  async lemburTerapkan(ym, client) {
-    const c = await me_(); if (c.tabs.indexOf('timesheet') < 0) throw denied();
-    const r = await sb.rpc('app_terapkan_lembur', { p_ym: ym, p_client: client || null });
-    if (r.error) throw new Error(r.error.message.indexOf('app_terapkan_lembur') >= 0 ? 'Jalankan patch_lembur.sql di Supabase dulu.' : r.error.message);
-    return r.data;
-  },
   async backupResend(dari) {
     const r = await callFn_('backup-data', { mode: 'resend', dari: String(dari || '') });
     return { success: r.success !== false, message: r.message || 'Kirim ulang selesai.' };
@@ -1537,7 +1512,6 @@ const TABS = [
   { k:'rekaplaba', l:'Rekap Keuntungan', t:'Rekapitulasi Keuntungan Per Client', i:'dollar', rng:1, dlabel:'Periode', ph:'Cari client...' },
   { k:'papan', l:'Papan Penugasan', t:'Papan Penugasan Harian', i:'grid' },
   { k:'absensi', l:'Absensi Driver', t:'Absensi Driver (dari HP driver)', i:'calendar' },
-  { k:'unggah', l:'Unggah Timesheet', t:'Unggah Timesheet dan Lembur', i:'file' },
   { k:'rekapgaji', l:'Rekap Gaji', t:'Rekapitulasi Gaji Personel Per Client', i:'wallet', rng:1, xf:['periode', 'tsmode'], dlabel:'Periode gaji', ph:'Cari nama, posisi, client...' },
   { k:'pengeluaran', l:'Pengeluaran', t:'Tabel Pengeluaran Biaya Operasional', i:'receipt', r:1, ph:'Cari kategori, uraian, plat...', date:'tanggal',
     cols:[['client','Client'],['tanggal','Tanggal',r=>fd(r.tanggal)],['kategori','Kategori',r=>badge(r.kategori||'-','bg-rose-600/20 text-rose-300')],['uraian','Uraian'],['plat','Plat'],['nominal','Nominal',r=>`<b class="text-rose-300">${rp(r.nominal)}</b>`],['keterangan','Keterangan']],
@@ -1576,11 +1550,8 @@ TABS.splice(0, TABS.length, ...TAB_ORDER.map(k => TABS.find(t => t.k === k)).fil
 // Menu yang disembunyikan dari sidebar (data tetap tersimpan; hapus dari daftar ini untuk menampilkan lagi)
 const MENU_SEMBUNYI = ['pemasukan', 'kategori', 'penawaran'];
 // Absensi jadi sumber utama mulai 1 Januari 2027: Sinkron dari CCF berhenti dipakai.
-// Timesheet lama dan Unggah Timesheet masih tampil selama Januari untuk menutup gaji Desember.
-const TGL_ABSENSI_UTAMA = '2027-01-01', TGL_PENSIUN_MENU = '2027-02-01';
+const TGL_ABSENSI_UTAMA = '2027-01-01';
 const hariIniWib = () => new Date(Date.now() + 7 * 36e5).toISOString().slice(0, 10);
-// Menu Timesheet (rekap per client untuk tagihan) tetap dipakai; hanya Unggah Timesheet yang dipensiunkan
-const menuPensiun = () => hariIniWib() >= TGL_PENSIUN_MENU ? ['unggah'] : [];
 const MENUS = [
   ['Operasional', 'briefcase', 'text-amber-400', [
     ['ccf', 'CCF Medco', 'filelist', 'text-emerald-400'],
@@ -1847,7 +1818,7 @@ function renderOps(rows) {
 const DETAIL_TABS = ['po', 'penawaran', 'kontrak', 'pemasukan', 'kategori'];
 let ATT_LM = '', BK_CACHE = null;
 
-const isSpecial = () => cur === 'beranda' || cur === 'papan' || cur === 'absensi' || cur === 'unggah' || cur === 'matrix' || cur === 'pengaturan' || cur === 'users' || cur === 'backup';
+const isSpecial = () => cur === 'beranda' || cur === 'papan' || cur === 'absensi' || cur === 'matrix' || cur === 'pengaturan' || cur === 'users' || cur === 'backup';
 const visibleTabs = () => TABS.filter(t => (DB.tabs || []).includes(t.k)); // hak akses ditentukan server menurut peran
 
 /* ---------- Tampilan ---------- */
@@ -1865,10 +1836,10 @@ function renderChrome() {
   $('rf').value = rsel;
 
   // Sidebar: satu navigasi, dikelompokkan (isi dari MENUS + menu sistem); hanya menu yang diizinkan peran
-  const sembunyi = MENU_SEMBUNYI.concat(menuPensiun());
+  const sembunyi = MENU_SEMBUNYI;
   const okKeys = visibleTabs().map(t => t.k).filter(k => !sembunyi.includes(k));
   const addKeys = new Set(MENUS.flatMap(g => g[3].map(x => x[0])));
-  const groups = MENUS.map(([name, icon, , items]) => [name, items.map(x => x[0]).flatMap(k => k === 'timesheet' ? [k, 'rekapgaji', 'unggah'] : k === 'dailyLogs' ? [k, 'papan', 'absensi'] : [k]).concat(name === 'Keuangan & SDM' ? ['rekaplaba'] : [])])
+  const groups = MENUS.map(([name, icon, , items]) => [name, items.map(x => x[0]).flatMap(k => k === 'timesheet' ? [k, 'rekapgaji'] : k === 'dailyLogs' ? [k, 'papan', 'absensi'] : [k]).concat(name === 'Keuangan & SDM' ? ['rekaplaba'] : [])])
     .concat([['Sistem', ['backup', 'pengaturan', 'users']]]);
   const mkRow = k => {
     const t = TABS.find(x => x.k === k); if (!t) return '';
@@ -1979,7 +1950,7 @@ function render() {
   $('btnSlipTs').classList.toggle('hidden', !['slip', 'rekapgaji', 'timesheet'].includes(cur) || !CAN());
   $('btnAll').classList.toggle('hidden', cur !== 'slip' || !ISC());
   $('btnSlipPv').classList.toggle('hidden', cur !== 'slip' || !CANPREV());
-  const noExp = cur === 'beranda' || cur === 'papan' || cur === 'absensi' || cur === 'unggah' || cur === 'pengaturan' || cur === 'users' || cur === 'backup';
+  const noExp = cur === 'beranda' || cur === 'papan' || cur === 'absensi' || cur === 'pengaturan' || cur === 'users' || cur === 'backup';
   $('opsBox').classList.add('hidden');
   const noExpBtn = noExp && cur !== 'papan';
   // Satu tombol Export PDF: membuka pratinjau dulu (unduh dari layar pratinjau). Slip dan CCF punya pratinjau sendiri, jadi langsung unduh.
@@ -1990,7 +1961,7 @@ function render() {
   $('btnCcf').classList.toggle('hidden', cur !== 'ccf');
   $('btnCcfPv').classList.toggle('hidden', cur !== 'ccf');
   $('btnTsx').classList.toggle('hidden', cur !== 'timesheet' || !CAN());
-  $('btnSwap').classList.toggle('hidden', !(DB.tabs || []).includes('drivers') || !CAN() || cur === 'beranda' || cur === 'papan' || cur === 'absensi' || cur === 'unggah');
+  $('btnSwap').classList.toggle('hidden', !(DB.tabs || []).includes('drivers') || !CAN() || cur === 'beranda' || cur === 'papan' || cur === 'absensi');
   $('filters').classList.toggle('hidden', noExp);
   renderXf();
   $('q').placeholder = t.ph || 'Cari...';
@@ -2005,7 +1976,6 @@ function render() {
   if (cur === 'beranda') return renderBeranda();
   if (cur === 'papan') { $('count').textContent = ''; return renderPapan(); }
   if (cur === 'absensi') return renderAbsensi();
-  if (cur === 'unggah') return renderUnggah();
   if (cur === 'backup') { $('count').textContent = ''; return renderBackup(); }
   if (cur === 'matrix') { $('q').placeholder = 'Cari nama driver...'; return renderMatrix(); }
   if (cur === 'pengaturan') { $('count').textContent = ''; return renderSettings(); }
@@ -4363,191 +4333,6 @@ function backupHtml(s) {
     `<div class="text-xs text-slate-400 space-y-1"><p>Backup otomatis: setiap hari pukul 03.00 WIB seluruh data dibuat menjadi satu file Excel (.xlsx), disimpan di Supabase (30 file terakhir), lalu dikirim ke email penerima di atas. Kalau gagal, notifikasi dikirim lewat email dan muncul sebagai peringatan di Dashboard.</p><p>Ke laptop: pakai tombol "Unduh backup ke laptop". Email penerima diatur di Pengaturan (BACKUP_EMAIL); kosong berarti email creator.</p></div>` +
     `<div><p class="text-xs font-semibold text-slate-300 mb-2">Riwayat backup</p><div class="overflow-x-auto"><table class="w-full text-xs text-left"><thead><tr class="text-slate-400"><th class="py-1 pr-3">Waktu</th><th class="pr-3">Jenis</th><th class="pr-3">Status</th><th class="pr-3">Detail</th><th>Detik</th></tr></thead><tbody class="divide-y divide-[#1f2437]">${(s.log || []).length ? s.log.map(l => `<tr><td class="py-1 pr-3 whitespace-nowrap">${esc(l.waktu)}</td><td class="pr-3">${esc(l.jenis)}</td><td class="pr-3 ${/gagal/i.test(l.status) ? 'text-red-300' : 'text-emerald-300'}">${esc(l.status)}</td><td class="pr-3 break-words">${esc(l.detail)}</td><td>${l.dtk}</td></tr>`).join('') : '<tr><td colspan="5" class="py-3 text-slate-400">Belum ada riwayat.</td></tr>'}</tbody></table></div></div></div>`;
 }
-/* ---------- Unggah Timesheet & Lembur: scan -> draf (dibaca otomatis) -> cek -> setujui ---------- */
-const UNG = { items: [], busy: 0, seq: 0 };
-const UNG_MAX = 10 * 1024 * 1024, UNG_OK = { 'application/pdf': 1, 'image/jpeg': 1, 'image/png': 1, 'image/webp': 1 };
-const ungMin = t => { const m = String(t || '').match(/^(\d{1,2})[:.](\d{2})/); return m ? (+m[1]) * 60 + (+m[2]) : null; };
-const ungHm = t => { const n = ungMin(t); return n == null ? '' : String(Math.floor(n / 60) % 24).padStart(2, '0') + ':' + String(n % 60).padStart(2, '0'); };
-const ungJam = (a, b) => { const x = ungMin(a), y = ungMin(b); if (x == null || y == null) return 0; let d = y - x; if (d <= 0) d += 1440; return Math.round(d / 60 * 100) / 100; };
-const ungTok = s => String(s || '').toLowerCase().replace(/[^a-z\s]/g, ' ').split(/\s+/).filter(Boolean);
-function ungMatch(nama) {
-  const A = new Set(ungTok(nama)); let best = null, bs = 0;
-  if (!A.size) return null;
-  (DB.drivers || []).forEach(d => {
-    const B = new Set(ungTok(d.name)); if (!B.size) return;
-    let n = 0; A.forEach(x => { if (B.has(x)) n++; });
-    const sc = n / (A.size + B.size - n);
-    if (sc > bs) { bs = sc; best = d; }
-  });
-  return bs >= 0.6 ? best : null;
-}
-function ungPrep(it) {
-  const d = it.data || {}, dr = ungMatch(d.nama);
-  it.driver = dr ? dr.name : '';
-  it.client = dr ? dr.client : ((DB.clients || []).find(c => d.client_tertulis && String(c.nama).toLowerCase().includes(String(d.client_tertulis).toLowerCase().slice(0, 6))) || {}).nama || '';
-  it.lembur = (d.lembur || []).map(x => ({ tanggal: /^\d{4}-\d{2}-\d{2}$/.test(String(x.tanggal || '')) ? x.tanggal : '', mulai: ungHm(x.mulai), selesai: ungHm(x.selesai), tugas: x.tugas || '', unit: x.unit || '', ragu: !!x.ragu, alt: x.alternatif || '' }));
-  it.hari = (d.hari_kerja || []).filter(x => /^\d{4}-\d{2}-\d{2}$/.test(String(x.tanggal || '')));
-}
-function ungIssues(it) {
-  const red = [], amb = [];
-  if (!it.driver) red.push('Nama "' + (it.data && it.data.nama || '?') + '" belum cocok dengan Data Driver. Pilih driver yang benar.');
-  if (!it.client) red.push('Client belum dipilih.');
-  const mon = it.data && it.data.bulan && it.data.tahun ? it.data.tahun + '-' + String(it.data.bulan).padStart(2, '0') : '';
-  it.lembur.forEach((x, i) => {
-    const n = 'Lembur #' + (i + 1);
-    if (!x.tanggal) red.push(n + ': tanggal belum jelas.');
-    else if (mon && x.tanggal.slice(0, 7) !== mon) red.push(n + ': tanggal ' + fd(x.tanggal) + ' di luar bulan timesheet.');
-    if (ungMin(x.mulai) == null || ungMin(x.selesai) == null) red.push(n + ': jam mulai/selesai belum jelas.');
-    else if (ungJam(x.mulai, x.selesai) > 8) amb.push(n + ': ' + ungJam(x.mulai, x.selesai) + ' jam, cukup panjang. Pastikan benar.');
-    if (x.ragu) red.push(n + ': tulisan tangan meragukan' + (x.alt ? ' (kemungkinan lain: ' + x.alt + ')' : '') + '. Cek gambar aslinya, lalu benarkan atau klik "Sudah dicek".');
-  });
-  const seen = {}; it.lembur.forEach(x => { const k = x.tanggal + '|' + x.mulai; if (x.tanggal && seen[k]) red.push('Ada lembur ganda pada ' + fd(x.tanggal) + ' ' + x.mulai + '.'); seen[k] = 1; });
-  if (it.data && it.data.catatan) amb.push('Catatan pembaca: ' + it.data.catatan);
-  if (it.driver && it.hari.length) {
-    const ds = it.hari.map(h => h.tanggal).sort(), a = ds[0], b = ds[ds.length - 1], k = normNama(it.driver);
-    const rek = new Set((DB.dailyLogs || []).filter(l => normNama(l.driver) === k && l.tanggal >= a && l.tanggal <= b).map(l => l.tanggal)), sc = new Set(ds);
-    const noRek = ds.filter(x => !rek.has(x)), noScan = [...rek].filter(x => !sc.has(x));
-    if (noRek.length) amb.push('Ada di timesheet tapi belum ada di Rekap Harian: ' + noRek.map(fd).join(', ') + '.');
-    if (noScan.length) amb.push('Ada di Rekap Harian tapi tidak ada di timesheet: ' + noScan.map(fd).join(', ') + '.');
-  }
-  return { red, amb };
-}
-function ungCardHtml(it) {
-  const cls = 'bg-[#0b0e1a] border border-[#2b3150] rounded-lg p-2 text-sm', chip = (t, c) => `<span class="px-2 py-0.5 rounded-full text-[11px] font-bold ${c}">${t}</span>`;
-  const st = { antre: chip('Menunggu', 'bg-slate-600/40 text-slate-300'), baca: chip('Sedang dibaca...', 'bg-sky-600/30 text-sky-300'), gagal: chip('Gagal dibaca', 'bg-red-600/30 text-red-300'), siap: chip('Siap dicek', 'bg-amber-600/30 text-amber-300'), selesai: chip('Tersimpan', 'bg-emerald-600/30 text-emerald-300') }[it.status];
-  let h = `<div class="bcard space-y-3" data-uc="${it.id}"><div class="flex flex-wrap items-center gap-2"><b class="text-sm break-all">${esc(it.name)}</b>${st}<span class="flex-1"></span>${it.url ? `<button type="button" data-ua="prev" data-id="${it.id}" class="px-3 py-1.5 text-xs rounded-lg border border-[#2b3150] hover:bg-white/5">Lihat scan</button>` : ''}${it.status === 'selesai' ? '' : `<button type="button" data-ua="del" data-id="${it.id}" class="px-3 py-1.5 text-xs rounded-lg border border-[#2b3150] hover:bg-white/5">Buang</button>`}</div>`;
-  if (it.status === 'antre' || it.status === 'baca') return h + '</div>';
-  if (it.status === 'gagal') return h + `<p class="text-sm text-red-300">${esc(it.err || 'Gagal')}</p><button type="button" data-ua="retry" data-id="${it.id}" class="px-3 py-1.5 text-xs rounded-lg bg-amber-600 hover:bg-amber-500 font-bold">Coba lagi</button></div>`;
-  if (it.status === 'selesai') return h + `<p class="text-sm text-emerald-300">${esc(it.hasil || '')}</p></div>`;
-  const d = it.data || {}, I = ungIssues(it), tot = it.lembur.reduce((t, x) => t + ungJam(x.mulai, x.selesai), 0);
-  const ds = it.hari.map(x => x.tanggal).sort(), unitSet = [...new Set(it.hari.map(x => x.unit).filter(Boolean))];
-  h += `<div class="grid sm:grid-cols-2 gap-3"><label class="block text-xs text-slate-400">Driver (terbaca: ${esc(d.nama || '-')})<select data-uf="driver" data-id="${it.id}" class="${cls} w-full mt-1"><option value="">- pilih driver -</option>${(DB.drivers || []).slice().sort((a, b) => String(a.name).localeCompare(String(b.name))).map(x => `<option ${x.name === it.driver ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select></label><label class="block text-xs text-slate-400">Client<select data-uf="client" data-id="${it.id}" class="${cls} w-full mt-1"><option value="">- pilih client -</option>${(DB.clients || []).map(c => `<option ${c.nama === it.client ? 'selected' : ''}>${esc(c.nama)}</option>`).join('')}</select></label></div>`;
-  if (it.url) h += `<p class="text-xs text-slate-400">Timesheet terbaca: ${it.hari.length ? it.hari.length + ' hari kerja (' + fd(ds[0]) + ' s/d ' + fd(ds[ds.length - 1]) + ')' + (unitSet.length ? ', unit ' + esc(unitSet.join(', ')) : '') : 'tidak ada baris hari kerja'}</p>`;
-  h += `<div class="overflow-x-auto"><table class="w-full text-xs text-left"><thead><tr class="text-slate-400"><th class="py-1 pr-2">Tanggal lembur</th><th class="pr-2">Mulai</th><th class="pr-2">Selesai</th><th class="pr-2">Jam</th><th class="pr-2">Tugas</th><th class="pr-2">Unit</th><th></th></tr></thead><tbody>` +
-    (it.lembur.length ? it.lembur.map((x, i) => `<tr class="${x.ragu ? 'bg-red-950/30' : ''}"><td class="py-1 pr-2"><input type="date" value="${esc(x.tanggal)}" data-uf="tanggal" data-id="${it.id}" data-i="${i}" class="${cls}"></td><td class="pr-2"><input type="time" value="${esc(x.mulai)}" data-uf="mulai" data-id="${it.id}" data-i="${i}" class="${cls}"></td><td class="pr-2"><input type="time" value="${esc(x.selesai)}" data-uf="selesai" data-id="${it.id}" data-i="${i}" class="${cls}"></td><td class="pr-2 font-bold">${ungJam(x.mulai, x.selesai) || '-'}</td><td class="pr-2"><input value="${esc(x.tugas)}" data-uf="tugas" data-id="${it.id}" data-i="${i}" class="${cls} w-full min-w-[140px]"></td><td class="pr-2"><input value="${esc(x.unit)}" data-uf="unit" data-id="${it.id}" data-i="${i}" class="${cls} w-full min-w-[110px]"></td><td class="whitespace-nowrap">${x.ragu ? `<button type="button" data-ua="okrow" data-id="${it.id}" data-i="${i}" class="px-2 py-1 mr-1 rounded border border-emerald-600 text-emerald-300 hover:bg-emerald-600/20">Sudah dicek</button>` : ''}<button type="button" data-ua="delrow" data-id="${it.id}" data-i="${i}" class="px-2 py-1 rounded border border-[#2b3150] hover:bg-white/5" aria-label="Hapus baris">&times;</button></td></tr>`).join('') : `<tr><td colspan="7" class="py-2 text-slate-400">Tidak ada form lembur terbaca di berkas ini.</td></tr>`) + `</tbody></table></div>`;
-  h += `<div class="flex flex-wrap items-center gap-2"><button type="button" data-ua="addrow" data-id="${it.id}" class="px-3 py-1.5 text-xs rounded-lg border border-[#2b3150] hover:bg-white/5">+ Tambah baris lembur</button><span class="flex-1"></span><span class="text-xs text-slate-300">Total lembur: <b>${Math.round(tot * 100) / 100} jam</b></span><button type="button" data-ua="save" data-id="${it.id}" ${I.red.length ? 'disabled' : ''} class="px-4 py-2 rounded-lg bg-amber-600 hover:bg-amber-500 font-bold text-sm disabled:opacity-40">${it.lembur.length ? 'Setujui &amp; simpan lembur' : 'Tandai selesai'}</button></div>`;
-  if (I.red.length) h += `<ul class="text-xs text-red-300 space-y-0.5 list-disc pl-4">${I.red.map(x => `<li>${esc(x)}</li>`).join('')}</ul>`;
-  if (I.amb.length) h += `<ul class="text-xs text-amber-300 space-y-0.5 list-disc pl-4">${I.amb.map(x => `<li>${esc(x)}</li>`).join('')}</ul>`;
-  return h + '</div>';
-}
-function ungRender() {
-  if (cur !== 'unggah') return;
-  const n = UNG.items, siap = n.filter(x => x.status === 'siap'), bersih = siap.filter(x => !ungIssues(x).red.length);
-  $('count').textContent = n.length ? '(' + n.length + ' berkas)' : '';
-  $('view').innerHTML = `<div class="p-5 space-y-4"><div id="ungDrop" class="rounded-2xl border-2 border-dashed border-[#2b3150] p-8 text-center space-y-3"><p class="font-bold">Seret scan timesheet / form lembur ke sini</p><p class="text-xs text-slate-400">PDF, JPG, atau PNG, maksimal 10 MB per berkas. Boleh banyak sekaligus. Hasil bacaan masuk sebagai draf; belum ada yang tersimpan sebelum disetujui. Sudah punya tabel hasil bacaan dari Claude? Pakai Impor lembur.</p><div class="flex flex-wrap justify-center gap-2"><button type="button" data-ua="pick" class="px-4 py-2.5 rounded-lg bg-amber-600 hover:bg-amber-500 font-bold">Pilih berkas</button><button type="button" data-ua="impor" class="px-4 py-2.5 rounded-lg border border-[#2b3150] hover:bg-white/5 font-bold">Impor lembur (tempel tabel)</button></div><input id="ungFile" type="file" multiple accept=".pdf,.jpg,.jpeg,.png,.webp,application/pdf,image/*" class="hidden"></div>` +
-    (n.length ? `<div class="flex flex-wrap items-center gap-2 text-sm"><span class="text-slate-300">${siap.length} siap dicek, ${bersih.length} bersih, ${n.filter(x => x.status === 'selesai').length} tersimpan, ${n.filter(x => x.status === 'gagal').length} gagal</span><span class="flex-1"></span><button type="button" data-ua="saveall" ${bersih.length ? '' : 'disabled'} class="px-4 py-2 rounded-lg bg-emerald-700 hover:bg-emerald-600 font-bold disabled:opacity-40">Setujui semua yang bersih (${bersih.length})</button></div>` : '') +
-    n.map(ungCardHtml).join('') + `</div>`;
-}
-function ungCard(id) {
-  const it = UNG.items.find(x => x.id === id), el = document.querySelector(`[data-uc="${id}"]`);
-  if (it && el) el.outerHTML = ungCardHtml(it);
-  const siap = UNG.items.filter(x => x.status === 'siap'), b = siap.filter(x => !ungIssues(x).red.length).length, sa = document.querySelector('[data-ua="saveall"]');
-  if (sa) { sa.disabled = !b; sa.textContent = 'Setujui semua yang bersih (' + b + ')'; }
-}
-function ungAdd(files) {
-  [...files].forEach(f => {
-    if (!UNG_OK[f.type]) return toast('Dilewati (jenis tidak didukung): ' + f.name, true);
-    if (f.size > UNG_MAX) return toast('Dilewati (lebih dari 10 MB): ' + f.name, true);
-    UNG.items.push({ id: 'u' + (++UNG.seq), name: f.name, mime: f.type, file: f, url: URL.createObjectURL(f), status: 'antre', lembur: [], hari: [] });
-  });
-  ungRender(); ungPump();
-}
-function ungB64(f) { return new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1]); r.onerror = () => no(new Error('Berkas tidak bisa dibuka.')); r.readAsDataURL(f); }); }
-async function ungPump() {
-  while (UNG.busy < 2) {
-    const it = UNG.items.find(x => x.status === 'antre'); if (!it) break;
-    it.status = 'baca'; UNG.busy++; ungCard(it.id);
-    (async () => {
-      try { it.data = await call('bacaScan', { nama: it.name, mime: it.mime, b64: await ungB64(it.file) }); ungPrep(it); it.status = 'siap'; }
-      catch (e) { it.status = 'gagal'; it.err = e.message || String(e); }
-      UNG.busy--; if (cur === 'unggah') { ungCard(it.id); ungRender(); } ungPump();
-    })();
-  }
-}
-async function ungSave(it) {
-  if (it.lembur.length) {
-    const rows = it.lembur.map(x => ({ client: it.client, driver: it.driver, tanggal: x.tanggal, mulai: x.mulai, selesai: x.selesai, jam: ungJam(x.mulai, x.selesai), tugas: x.tugas, unit: x.unit }));
-    const r = await call('lemburSimpan', rows), yms = [...new Set(it.lembur.map(x => x.tanggal.slice(0, 7)))];
-    let ap = { ubah: 0, tanpaSlip: 0 }; for (const ym of yms) { const a = await call('lemburTerapkan', ym, it.client); ap.ubah += a.ubah; ap.tanpaSlip += a.tanpaSlip; }
-    it.hasil = r.tambah + ' baris lembur disimpan' + (r.lewati ? ', ' + r.lewati + ' sudah ada sebelumnya' : '') + '. Slip diperbarui: ' + ap.ubah + (ap.tanpaSlip ? '. Belum ada slip bulan itu untuk driver ini (buat slip dari Timesheet lalu setujui ulang).' : '.');
-  } else it.hasil = 'Tidak ada lembur; timesheet hanya dicek.';
-  it.status = 'selesai';
-}
-document.addEventListener('click', async e => {
-  if (cur !== 'unggah') return;
-  const b = e.target.closest('[data-ua]'); if (!b) return;
-  const a = b.dataset.ua, it = UNG.items.find(x => x.id === b.dataset.id);
-  if (a === 'pick') return $('ungFile').click();
-  if (a === 'impor') return ungImporUi();
-  if (a === 'prev' && it) { const w = window.open(it.url, '_blank'); if (!w) toast('Izinkan pop-up untuk melihat scan.', true); return; }
-  if (a === 'del' && it) { URL.revokeObjectURL(it.url); UNG.items = UNG.items.filter(x => x !== it); return ungRender(); }
-  if (a === 'retry' && it) { it.status = 'antre'; ungCard(it.id); return ungPump(); }
-  if (a === 'addrow' && it) { it.lembur.push({ tanggal: '', mulai: '18:00', selesai: '', tugas: '', unit: (it.hari[0] || {}).unit || '', ragu: false, alt: '' }); return ungCard(it.id); }
-  if (a === 'okrow' && it) { const r = it.lembur[+b.dataset.i]; if (r) r.ragu = false; return ungCard(it.id); }
-  if (a === 'delrow' && it) { it.lembur.splice(+b.dataset.i, 1); return ungCard(it.id); }
-  if ((a === 'save' && it) || a === 'saveall') {
-    const L = a === 'save' ? [it] : UNG.items.filter(x => x.status === 'siap' && !ungIssues(x).red.length);
-    setBusy(b, true, 'Menyimpan...');
-    try { for (const x of L) { await ungSave(x); ungCard(x.id); } toast(L.length + ' berkas disetujui.'); try { await load(); } catch (_) { } }
-    catch (err) { toast(err.message || String(err), true); }
-    finally { setBusy(b, false); ungRender(); }
-  }
-});
-document.addEventListener('change', e => {
-  if (cur !== 'unggah') return;
-  if (e.target.id === 'ungFile') { ungAdd(e.target.files); e.target.value = ''; return; }
-  const f = e.target.dataset && e.target.dataset.uf; if (!f) return;
-  const it = UNG.items.find(x => x.id === e.target.dataset.id); if (!it) return;
-  if (f === 'driver') { it.driver = e.target.value; const d = (DB.drivers || []).find(x => x.name === it.driver); if (d && !it.client) it.client = d.client; }
-  else if (f === 'client') it.client = e.target.value;
-  else { const r = it.lembur[+e.target.dataset.i]; if (!r) return; r[f] = f === 'mulai' || f === 'selesai' ? ungHm(e.target.value) : e.target.value; if (f !== 'tugas' && f !== 'unit') r.ragu = false; }
-  ungCard(it.id);
-});
-['dragover', 'drop'].forEach(t => document.addEventListener(t, e => {
-  if (cur !== 'unggah' || !e.target.closest || !e.target.closest('#ungDrop')) return;
-  e.preventDefault(); if (t === 'drop' && e.dataTransfer) ungAdd(e.dataTransfer.files);
-}));
-
-// Impor lembur: tempel tabel (| kolom |, tab, atau koma) berkolom Driver, Client, Tanggal, Mulai, Selesai, Tugas, Unit, Catatan
-function ungTgl(v) {
-  v = String(v || '').trim(); let m;
-  if ((m = v.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/))) return m[1] + '-' + m[2].padStart(2, '0') + '-' + m[3].padStart(2, '0');
-  if ((m = v.match(/^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{2,4})$/))) return (m[3].length === 2 ? '20' + m[3] : m[3]) + '-' + m[2].padStart(2, '0') + '-' + m[1].padStart(2, '0');
-  return '';
-}
-function ungParse(txt) {
-  const out = [];
-  String(txt || '').split(/\r?\n/).forEach(line => {
-    line = line.trim(); if (!line || /^[\s|:\-]+$/.test(line)) return;
-    let c = line.indexOf('|') >= 0 ? line.split('|') : line.indexOf('\t') >= 0 ? line.split('\t') : line.split(',');
-    if (line.indexOf('|') >= 0) { if (c[0].trim() === '') c.shift(); if (c.length && c[c.length - 1].trim() === '') c.pop(); }
-    c = c.map(x => x.replace(/\*\*/g, '').trim());
-    if (c.length < 5 || /^(driver|nama)$/i.test(c[0])) return;
-    out.push({ driver: c[0], client: c[1], tanggal: ungTgl(c[2]), mulai: ungHm(c[3]), selesai: ungHm(c[4]), tugas: c[5] || '', unit: c[6] || '', cat: c[7] || '' });
-  });
-  return out;
-}
-function ungImporUi() {
-  openModal('Impor lembur', `<p class="text-sm text-slate-300 mb-2">Tempel tabel hasil bacaan (kolom: Driver, Client, Tanggal, Mulai, Selesai, Tugas, Unit, Catatan). Baris yang kolom Catatan-nya berisi tanda cek akan ditandai merah.</p><label class="block"><span class="text-xs text-slate-400">Tabel *</span><textarea name="tabel" required rows="10" class="w-full bg-[#0b0e1a] border border-[#2b3150] rounded-lg p-2.5 mt-1 text-xs font-mono"></textarea></label>`,
-    async o => {
-      const R = ungParse(o.tabel); if (!R.length) throw new Error('Tidak ada baris yang terbaca. Pastikan tabel berisi minimal 5 kolom: Driver, Client, Tanggal, Mulai, Selesai.');
-      const G = {};
-      R.forEach(r => { const k = normNama(r.driver) + '|' + String(r.client).toLowerCase(); (G[k] = G[k] || []).push(r); });
-      Object.values(G).forEach(L => {
-        const dr = ungMatch(L[0].driver), cq = String(L[0].client || '').toLowerCase().trim();
-        const cl = cq && (DB.clients || []).find(c => String(c.nama).toLowerCase().includes(cq) || String(shortCl(c.nama)).toLowerCase() === cq);
-        const d0 = L.map(x => x.tanggal).filter(Boolean).sort()[0] || '';
-        const it = { id: 'u' + (++UNG.seq), name: 'Impor tempel: ' + L[0].driver, status: 'siap', url: '', hari: [], driver: dr ? dr.name : '', client: cl ? cl.nama : (dr ? dr.client : ''),
-          data: { nama: L[0].driver, bulan: d0 ? +d0.slice(5, 7) : 0, tahun: d0 ? +d0.slice(0, 4) : 0 },
-          lembur: L.map(x => ({ tanggal: x.tanggal, mulai: x.mulai, selesai: x.selesai, tugas: x.tugas, unit: x.unit, ragu: /cek|\?|ragu/i.test(x.cat), alt: x.cat.replace(/^cek:?\s*/i, '') })) };
-        UNG.items.push(it);
-      });
-      closeM(); ungRender(); toast(R.length + ' baris lembur dibaca, ' + Object.keys(G).length + ' driver.');
-    });
-  $('ms').textContent = 'Baca tabel';
-}
-function renderUnggah() { ungRender(); }
-
 /* ---------- Absensi Driver (data dari HP driver lewat /absen/) ---------- */
 const abSb = () => window.JMM_SB; // klien Supabase dari lapisan data
 const abMust = r => { if (r && r.error) throw new Error(r.error.message || String(r.error)); return r ? r.data : null; };
@@ -5859,7 +5644,7 @@ $('view').addEventListener('click', e => { const b = e.target.closest('button[da
   const palOpen = () => { g('pal').classList.remove('hidden'); g('palq').value = ''; palRender(); setTimeout(() => g('palq').focus(), 30); document.body.style.overflow = 'hidden'; };
   const palClose = () => { g('pal').classList.add('hidden'); document.body.style.overflow = ''; };
   const palRender = () => {
-    const q = g('palq').value.toLowerCase().trim(), sb = MENU_SEMBUNYI.concat(menuPensiun()), vis = visibleTabs().filter(t => !sb.includes(t.k)), items = [];
+    const q = g('palq').value.toLowerCase().trim(), sb = MENU_SEMBUNYI, vis = visibleTabs().filter(t => !sb.includes(t.k)), items = [];
     vis.filter(t => !q || (t.l + ' ' + (t.t || '')).toLowerCase().includes(q)).slice(0, q ? 6 : 8).forEach(t => items.push({ g: 'Menu', ico: t.i || 'file', t: t.l, s: t.t || '', go: () => goTo(t.k) }));
     if (q.length >= 2) {
       const add = (grp, ico, tab, arr, tt, ss, key) => { if (!hasTab(tab)) return; arr.filter(r => key(r).toLowerCase().includes(q)).slice(0, 4).forEach(r => items.push({ g: grp, ico, t: tt(r), s: ss(r), go: () => { cur = tab; g('q').value = tt(r); render(); window.scrollTo(0, 0); } })); };
@@ -5904,7 +5689,7 @@ $('view').addEventListener('click', e => { const b = e.target.closest('button[da
     if (mb) { const box = mb.parentElement.querySelector('.more'); const o = box.classList.toggle('hidden'); mb.textContent = o ? 'Detail ▾' : 'Tutup ▴'; }
   });
 
-  const GROUP_OF = k => { for (const [name, , , items] of MENUS) if (items.some(x => x[0] === k)) return name; return k === 'rekapgaji' || k === 'papan' || k === 'absensi' || k === 'unggah' ? 'Operasional' : k === 'rekaplaba' ? 'Keuangan & SDM' : k === 'beranda' ? 'Utama' : 'Sistem'; };
+  const GROUP_OF = k => { for (const [name, , , items] of MENUS) if (items.some(x => x[0] === k)) return name; return k === 'rekapgaji' || k === 'papan' || k === 'absensi' ? 'Operasional' : k === 'rekaplaba' ? 'Keuangan & SDM' : k === 'beranda' ? 'Utama' : 'Sistem'; };
   const ICO = {
     'Ubah': 'pencil', 'Hapus': 'trash', 'Ganti status': 'refresh', 'Pratinjau': 'eye', 'Preview PDF': 'eye', 'Cetak PDF': 'printer', 'Detail': 'filelist', 'Lampiran': 'clip'
   };
