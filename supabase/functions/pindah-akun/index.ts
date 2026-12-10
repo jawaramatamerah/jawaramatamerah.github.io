@@ -18,10 +18,14 @@ const RULES: Record<string, string[]> = {
   admin: ["staff"],
   staff: ["admin"],
 };
-// akun tertentu yang tetap tidak boleh dituju walau perannya diizinkan RULES
+// akun tertentu yang tetap tidak boleh dituju walau perannya diizinkan RULES.
+// Ditulis sebagai SHA-256 dari email (huruf kecil) supaya email tidak tampil di repo publik.
+// manager: akun HRD
 const BLOCK: Record<string, string[]> = {
-  manager: ["hrdjmm@gmail.com"],
+  manager: ["b9dbb7d27c9e314ba249048c8043e23b3bbe37f7cce0cbc6152f69ec5122abd9"],
 };
+const sha256 = async (t: string) =>
+  Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", enc.encode(t)))).map((b) => b.toString(16).padStart(2, "0")).join("");
 const ROLE_ORDER = ["creator", "manager", "admin", "staff"];
 const TTL_MS = 12 * 3600 * 1000;
 
@@ -69,7 +73,8 @@ Deno.serve(async (req: Request) => {
 
     const profs = (await admin.from("profiles").select("email,role,aktif").eq("aktif", true)).data || [];
     const blok = BLOCK[org.role] || [];
-    const targets = profs.filter((p) => p.email === org.email || (allowed.includes(p.role) && !blok.includes(String(p.email).toLowerCase())));
+    const hashes = await Promise.all(profs.map((p) => sha256(String(p.email).trim().toLowerCase())));
+    const targets = profs.filter((p, i) => p.email === org.email || (allowed.includes(p.role) && !blok.includes(hashes[i])));
 
     if (body.action === "list") {
       const accounts = targets
