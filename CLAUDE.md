@@ -1,0 +1,73 @@
+# Catatan kerja: Dashboard CV. Jawara Mata Merah (JMM)
+
+Baca ini dulu di setiap sesi baru. Repo ini PUBLIK: jangan menulis password, PIN,
+token, email akun, nomor HP, atau data pribadi driver di repo (termasuk file ini).
+
+## Cara berkomunikasi
+- Semua balasan, teks UI, pesan commit, dan isi PR dalam Bahasa Indonesia, singkat dan jelas.
+- Pemilik bukan programmer: jelaskan hasil, bukan detail teknis. Beri link (PR, halaman, Supabase).
+
+## Aturan wajib
+- Jangan menghapus atau mengubah data asli (baris tabel, akun, foto) sebelum pemilik bilang "ya".
+  Tunjukkan dulu apa yang akan berubah.
+- Jangan mengubah atau menyembunyikan menu/fitur yang ada tanpa ditanya dulu.
+- Jangan pernah meminta atau menerima password, PIN driver/dispatcher, atau kunci API di chat.
+  Password diisi pemilik sendiri; kunci API diisi lewat form aman atau secret Supabase.
+- Preview dan produksi memakai SATU database: semua SQL harus aman dijalankan ulang
+  (`if not exists`, `create or replace`, `on conflict do nothing`) dan tidak merusak data.
+- Jangan memasukkan shift/hari kerja yang tidak benar-benar dikerjakan ke timesheet, Rekap Harian,
+  atau invoice. Timesheet adalah dasar tagihan ke client.
+
+## Struktur
+- `index.html` - dashboard admin (satu file besar: lapisan data `API`, tabel `TBL`, menu `MENUS`, render per menu).
+- `absen/` - aplikasi absen driver di HP (login No. HP + PIN, GPS, foto).
+- `pengeluaran/` - aplikasi dispatcher untuk pengeluaran lapangan dan saldo.
+- `supabase/migrations/*.sql` - perubahan database, berurutan menurut nama file.
+- `supabase/functions/*` - Edge Function: `kirim-slip`, `akun-driver`, `akun-dispatcher`, `pindah-akun`
+  (fungsi `backup-data` aktif di Supabase tapi sumbernya belum ada di repo).
+- Situs: https://jawaramatamerah.github.io/ (GitHub Pages dari branch `main`).
+
+## Supabase
+- Project ref: `vszschqmkpxezoyyrqio`.
+- Di sesi cloud Claude, token Supabase tersimpan di environment sebagai network secret untuk
+  `api.supabase.com` (disisipkan proxy). Jangan menulis token asli; pakai token palsu bila CLI memintanya:
+  isi `SUPABASE_ACCESS_TOKEN` dengan `sbp_` diikuti 40 angka nol (token palsu; proxy menggantinya dengan yang asli).
+- Menjalankan SQL langsung: POST `https://api.supabase.com/v1/projects/vszschqmkpxezoyyrqio/database/query`
+  dengan body `{"query": "..."}`. Hasil yang panjang: bungkus dengan `json_agg` atau ambil per potongan (`substr`).
+- Uji di produksi tanpa efek: `do $$ ... raise exception 'HASIL %', <json>; $$` (transaksi dibatalkan).
+- Pasang Edge Function: `npx -y supabase@latest functions deploy <nama> --project-ref vszschqmkpxezoyyrqio --no-verify-jwt --use-api --yes`.
+  Semua fungsi memakai verify_jwt mati dan memeriksa pemanggil sendiri lewat RPC `app_me`.
+- Workflow `.github/workflows/supabase.yml` berjalan saat push ke `main` atau `claude/**`:
+  menjalankan file SQL yang belum tercatat di `app.migrasi`, lalu memasang semua Edge Function di repo.
+  Saat ini secret GitHub `SUPABASE_DB_URL` belum diisi, jadi SQL TIDAK dijalankan otomatis:
+  jalankan sendiri lewat API di atas, lalu catat di akhir file SQL-nya
+  `insert into app.migrasi(nama) values ('<nama file lengkap dengan .sql>') on conflict do nothing;`
+  (workflow mencocokkan nama file lengkap dengan `.sql`; catatan lama sejak 20261214 ditulis tanpa `.sql`).
+- Menghapus fungsi dari repo tidak menghapusnya di Supabase; hapus juga dengan `functions delete`.
+- Perubahan yang hanya di database/Edge Function langsung berlaku tanpa merge; perubahan `index.html`,
+  `absen/`, `pengeluaran/` baru tampil setelah PR di-merge ke `main`.
+
+## Akses dan peran
+- Peran `profiles.role`: creator, manager, admin, staff. Creator memegang semua menu.
+- Menu yang terlihat: `app.my_tabs()`; untuk peran selain creator, kolom `profiles.akses` (text[]) dipakai
+  bila diisi, kalau kosong semua menu yang bisa diberikan (`app.assignable_tabs()`).
+- `can_tab(k)` dipakai RLS. Hak hapus: `profiles.boleh_hapus` ('Ya'/'Tidak'/null).
+- Menu turunan di klien: 'rekaplaba' butuh invoice+pengeluaran+slip; 'papan' butuh dailyLogs+units+drivers.
+- Pindah akun (`pindah-akun`): aturan di `RULES` dan pengecualian per akun di `BLOCK`.
+
+## Logika penting
+- Slip gaji (`app.sync_slip`): satu slip per driver per bulan di client asal; hari spare di client lain
+  digabung. Shift Malam dihitung sebagai Call Out. Slip yang diubah manual atau sudah terkirim tidak ditimpa.
+- Komponen slip: Gaji Hari, Reguler Shift, Call Out, Overtime, Uang Makan (`um_qty`, `um_nom`), potongan.
+  Perhitungan ada di `hitungSlip_` (index.html) dan di `kirim-slip` (harus sama).
+- Absensi: tabel `absensi`, akun di `driver_akun`, lokasi di `lokasi_absen` (lat/lng, radius_m).
+  Jarak dan tanda "di luar lokasi" dihitung saat absen.
+- Pengeluaran lapangan dispatcher: `pengeluaran_lapangan` (Menunggu/Disetujui/Ditolak), saldo di
+  `pengeluaran_saldo`; disetujui admin di dashboard menjadi baris `pengeluaran`.
+
+## Alur kerja Git
+- Kerjakan di branch kerja sesi, push, lalu buat PR ke `main`; pemilik yang merge.
+- Sebelum membangun ulang branch dari `origin/main`, cek dulu apakah PR sebelumnya sudah di-merge;
+  kalau belum, jangan buang commit-nya.
+- Cek sintaks sebelum commit: ambil isi `<script>` dari HTML lalu `node --check`; untuk Edge Function
+  bundel dengan esbuild.
