@@ -18,6 +18,10 @@ const RULES: Record<string, string[]> = {
   admin: ["staff"],
   staff: ["admin"],
 };
+// akun tertentu yang tetap tidak boleh dituju walau perannya diizinkan RULES
+const BLOCK: Record<string, string[]> = {
+  manager: ["hrdjmm@gmail.com"],
+};
 const ROLE_ORDER = ["creator", "manager", "admin", "staff"];
 const TTL_MS = 12 * 3600 * 1000;
 
@@ -64,7 +68,8 @@ Deno.serve(async (req: Request) => {
     const allowed = RULES[org.role] || [];
 
     const profs = (await admin.from("profiles").select("email,role,aktif").eq("aktif", true)).data || [];
-    const targets = profs.filter((p) => p.email === org.email || allowed.includes(p.role));
+    const blok = BLOCK[org.role] || [];
+    const targets = profs.filter((p) => p.email === org.email || (allowed.includes(p.role) && !blok.includes(String(p.email).toLowerCase())));
 
     if (body.action === "list") {
       const accounts = targets
