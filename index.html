@@ -5497,11 +5497,25 @@ async function plAkun() {
   try {
     const L = abMust(await abSb().from('dispatcher_akun').select('*').order('nama')) || [];
     const hp = s => String(s || '').replace(/^62/, '0');
+    // Sisa saldo tiap dispatcher (rumus sama dengan halaman dispatcher): saldo masuk - pengeluaran selain Ditolak sejak saldo pertama
+    let SM = [], PK = [];
+    try {
+      SM = abMust(await abSb().from('pengeluaran_saldo').select('id,dispatcher_id,tanggal,nominal,keterangan').order('tanggal', { ascending: false })) || [];
+      if (SM.length) PK = abMust(await abSb().from('pengeluaran_lapangan').select('dispatcher_id,tanggal,nominal,status').neq('status', 'Ditolak')) || [];
+    } catch (e) { /* tabel saldo belum ada: lewati */ }
+    const saldoDi = id => {
+      const m = SM.filter(x => x.dispatcher_id === id); if (!m.length) return '<span class="text-xs text-slate-500">Saldo belum diisi</span>';
+      const mulai = m.reduce((a, x) => x.tanggal < a ? x.tanggal : a, m[0].tanggal), masuk = m.reduce((t, x) => t + Number(x.nominal), 0);
+      const kel = PK.filter(x => x.dispatcher_id === id && x.tanggal >= mulai), keluar = kel.reduce((t, x) => t + Number(x.nominal), 0);
+      const tunggu = kel.filter(x => x.status === 'Menunggu').reduce((t, x) => t + Number(x.nominal), 0), sisa = masuk - keluar;
+      return `<details class="text-xs text-slate-400"><summary class="cursor-pointer">Sisa saldo <b class="text-sm ${sisa < 0 ? 'text-red-300' : 'text-emerald-300'}">${esc(rp(sisa))}</b> · masuk ${esc(rp(masuk))} − keluar ${esc(rp(keluar))} sejak ${esc(plTgl(mulai))}${tunggu ? ` (termasuk ${esc(rp(tunggu))} menunggu)` : ''}</summary>
+        <div class="mt-1 space-y-0.5">${m.map(x => `<div>💰 ${esc(plTgl(x.tanggal))} · <b class="text-slate-200">${esc(rp(x.nominal))}</b>${x.keterangan ? ' · ' + esc(x.keterangan) : ''}</div>`).join('')}</div></details>`;
+    };
     const btn = (a, id, t, c) => `<button type="button" data-plak="${a}" data-id="${esc(id)}" class="text-xs underline ${c}">${t}</button>`;
     $('mb').innerHTML = `<div class="rounded-xl border border-[#2b3150] bg-[#141829] p-3 text-sm text-slate-300 mb-3">Link untuk dispatcher: <a class="text-sky-400 underline break-all" target="_blank" rel="noopener" href="${esc(PL_LINK())}">${esc(PL_LINK())}</a><br>Dispatcher login dengan <b>No. HP</b> dan <b>PIN 6 angka</b> yang dibuat di sini.</div>
       <button type="button" id="plAkBaru" class="h-10 px-4 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-semibold mb-3">+ Buat akun dispatcher</button>
       <div class="space-y-2">${L.length ? L.map(a => `<div class="rounded-lg border border-[#2b3150] p-3 text-sm text-slate-200 flex flex-wrap items-center gap-x-4 gap-y-1">
-        <span class="flex-1 min-w-[180px]"><b>${esc(a.nama)}</b> · ${esc(hp(a.login))}<br><span class="text-xs text-slate-400">${esc(a.client)} · ${a.aktif ? '<span class="text-emerald-300">aktif</span>' : '<span class="text-red-300">nonaktif</span>'}</span></span>
+        <span class="flex-1 min-w-[180px]"><b>${esc(a.nama)}</b> · ${esc(hp(a.login))}<br><span class="text-xs text-slate-400">${esc(a.client)} · ${a.aktif ? '<span class="text-emerald-300">aktif</span>' : '<span class="text-red-300">nonaktif</span>'}</span><br>${saldoDi(a.id)}</span>
         ${btn('reset', a.id, 'Reset PIN', 'text-amber-300')}${btn(a.aktif ? 'nonaktif' : 'aktif', a.id, a.aktif ? 'Nonaktifkan' : 'Aktifkan', 'text-sky-300')}${CANDEL() ? btn('hapus', a.id, 'Hapus', 'text-red-300') : ''}</div>`).join('')
         : '<p class="text-sm text-slate-400">Belum ada akun dispatcher.</p>'}</div>`;
     $('plAkBaru').onclick = () => plAkunForm(null);
@@ -5509,7 +5523,7 @@ async function plAkun() {
       const a = L.find(x => x.id === b.dataset.id), k = b.dataset.plak;
       if (k === 'reset') return plAkunForm(a);
       try {
-        if (k === 'hapus') { if (!confirm(`Hapus akun ${a.nama}? Riwayat pengeluarannya tetap tersimpan.`)) return; await plPanggilAkun({ aksi: 'hapus', id: a.id }); toast('Akun dihapus.'); }
+        if (k === 'hapus') { if (!confirm(`Hapus akun ${a.nama}? Riwayat pengeluarannya tetap tersimpan, tetapi catatan saldonya ikut terhapus.`)) return; await plPanggilAkun({ aksi: 'hapus', id: a.id }); toast('Akun dihapus.'); }
         else { abMust(await abSb().from('dispatcher_akun').update({ aktif: k === 'aktif' }).eq('id', a.id)); toast(`Akun ${a.nama} ${k === 'aktif' ? 'diaktifkan' : 'dinonaktifkan'}.`); }
         plAkun();
       } catch (e) { toast(e.message || String(e), true); }
