@@ -25,7 +25,11 @@ token, email akun, nomor HP, atau data pribadi driver di repo (termasuk file ini
 - `supabase/migrations/*.sql` - perubahan database, berurutan menurut nama file.
 - `supabase/functions/*` - Edge Function: `kirim-slip`, `akun-driver`, `akun-dispatcher`, `pindah-akun`
   (fungsi `backup-data` aktif di Supabase tapi sumbernya belum ada di repo).
-- Situs: https://jawaramatamerah.github.io/ (GitHub Pages dari branch `main`).
+- Situs (isi sama, keduanya otomatis tayang dari branch `main`):
+  - GitHub Pages: https://jawaramatamerah.github.io/
+  - Cloudflare Pages, project `jmm-dashboard`: https://jmm-dashboard.pages.dev/
+    (`/absen/`, `/pengeluaran/`). Header Cloudflare diatur di `_headers`.
+    Pengaturan: dash.cloudflare.com, menu Compute, Workers & Pages, jmm-dashboard.
 
 ## Supabase
 - Project ref: `vszschqmkpxezoyyrqio`.
