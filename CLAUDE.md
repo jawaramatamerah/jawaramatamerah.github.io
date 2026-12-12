@@ -60,6 +60,13 @@ token, email akun, nomor HP, atau data pribadi driver di repo (termasuk file ini
 - Pindah akun (`pindah-akun`): aturan di `RULES` dan pengecualian per akun di `BLOCK`.
 
 ## Logika penting
+- Alur data (sejak 12 Des 2026): CCF hanya mengisi Matrix Roster (status ON/OFF dan hari roster, dihitung di
+  dashboard `rosterFromCcf_`; tidak mengisi kolom kendaraan driver). `app.sync_daily` (CCF -> Rekap Harian) tidak aktif.
+  Absensi driver mengisi Rekap Harian lewat trigger `absensi_ke_rekap` mulai `app.tgl_absensi_utama()` (= `TGL_ABSENSI_UTAMA`
+  di index.html); papan penugasan, timesheet, dan slip (`app.sync_slip`) membaca Rekap Harian.
+- Absen: driver memilih plat sendiri dari Master Unit (tidak terisi otomatis, `app.plat_pilih_sendiri`); unit yang masih
+  dipakai driver lain (belum pulang, < 20 jam) ditolak; lembur ditolak bila unit dibawa driver lain di jam itu.
+  Shift ke-2 di tanggal yang sama < jam kerja (12 jam) otomatis diajukan lembur dan tidak dihitung shift (`dobel_lembur`).
 - Slip gaji (`app.sync_slip`): satu slip per driver per bulan di client asal; hari spare di client lain
   digabung. Shift Malam dihitung sebagai Call Out. Slip yang diubah manual atau sudah terkirim tidak ditimpa.
 - Komponen slip: Gaji Hari, Reguler Shift, Call Out, Overtime, Uang Makan (`um_qty`, `um_nom`), potongan.
