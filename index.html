@@ -825,7 +825,8 @@ async function prep_(k, o, id) {
   }
 }
 
-/* Roster driver mengikuti CCF (Mobilization = ON, Demobilization = OFF). Kegagalan di sini tidak menggagalkan penyimpanan. */
+/* Roster driver mengikuti CCF (Mobilization = ON, Demobilization = OFF). Kegagalan di sini tidak menggagalkan penyimpanan.
+   CCF hanya mengubah status dan hari roster (Matrix Roster); kolom kendaraan driver tidak diisi dari CCF. */
 async function syncRosterFromCcf_() {
   try {
     const drivers = await read_('drivers'), rc = rosterFromCcf_(drivers, await read_('ccf'), todayIso_());
@@ -834,7 +835,6 @@ async function syncRosterFromCcf_() {
       const patch = {};
       if (Number(d.rosterDay) !== r.rosterDay) patch.roster_day = r.rosterDay;
       if (String(d.status) !== r.status) patch.status = r.status;
-      if (r.plat && String(d.platKendaraan) !== r.plat) patch.plat_kendaraan = r.plat;
       if (Object.keys(patch).length) await sb.from('drivers').update(patch).eq('id', d.id);
     }
   } catch (e) { /* abaikan */ }
@@ -1013,7 +1013,7 @@ const API = {
     res.forEach(([k, rows]) => { out[k] = rows; });
     out.slip = out.slip.map(x => Object.assign(x, hitungSlip_(x, cfg), { email: emailFor_(x, out.identitas), wa: waFor_(x, out.identitas) }));
     const rc = rosterFromCcf_(out.drivers, out.ccf, todayIso_());
-    out.drivers = out.drivers.map((d, i) => rc[i] ? Object.assign(d, { status: rc[i].status, rosterDay: rc[i].rosterDay, rosterSince: rc[i].since, rosterAuto: true, platKendaraan: rc[i].plat || d.platKendaraan }) : d);
+    out.drivers = out.drivers.map((d, i) => rc[i] ? Object.assign(d, { status: rc[i].status, rosterDay: rc[i].rosterDay, rosterSince: rc[i].since, rosterAuto: true }) : d);
     out.lampiran = (must(att) || []).filter(a => tabs.indexOf(a.tabel) >= 0).map(lampiranRow);
     if (tabs.indexOf('units') >= 0 && tabs.indexOf('bast') >= 0) setTimeout(backfillUnitBast_, 2500);
     return out;
@@ -1470,8 +1470,8 @@ const SET = [
   ['INV_REK', 'Invoice: nomor rekening', 'text'],
   ['INV_TTD', 'Invoice: nama penanda tangan (Hormat Kami)', 'text'],
   ['BACKUP_EMAIL', 'Email penerima backup harian dan notifikasi backup gagal (kosong = email creator; pisahkan dengan koma)', 'text'],
-  ['AUTO_HARIAN', 'Isi Rekap Harian otomatis dari CCF Mobilization', 'select:Ya|Tidak'],
-  ['AUTO_HARIAN_MULAI', 'Isi otomatis mulai tanggal (kosong = semua data CCF)', 'date']
+  ['AUTO_HARIAN', 'Isi Rekap Harian otomatis dari CCF (tidak dipakai lagi: CCF hanya untuk Matrix Roster, Rekap Harian dari absensi)', 'select:Ya|Tidak'],
+  ['AUTO_HARIAN_MULAI', 'Isi otomatis dari CCF mulai tanggal (tidak dipakai lagi)', 'date']
 ];
 
 // k=kunci, l=label tab, t=judul tabel, i=ikon, r=hanya admin
@@ -1549,8 +1549,8 @@ TABS.splice(0, TABS.length, ...TAB_ORDER.map(k => TABS.find(t => t.k === k)).fil
 // Klik item = pindah ke tab itu dan langsung buka form tambah data
 // Menu yang disembunyikan dari sidebar (data tetap tersimpan; hapus dari daftar ini untuk menampilkan lagi)
 const MENU_SEMBUNYI = ['pemasukan', 'kategori', 'penawaran'];
-// Absensi jadi sumber utama mulai 1 Januari 2027: Sinkron dari CCF berhenti dipakai.
-const TGL_ABSENSI_UTAMA = '2027-01-01';
+// Absensi jadi sumber utama Rekap Harian mulai 12 Desember 2026: CCF hanya untuk Matrix Roster (Sinkron CCF tidak dipakai).
+const TGL_ABSENSI_UTAMA = '2026-12-12';
 const hariIniWib = () => new Date(Date.now() + 7 * 36e5).toISOString().slice(0, 10);
 const MENUS = [
   ['Operasional', 'briefcase', 'text-amber-400', [
