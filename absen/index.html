@@ -51,6 +51,11 @@
   .pilih2 button { margin-top: 0; background: #24304f; font-size: 20px; padding: 16px; }
   .pilih2 button.aktif { background: #2563eb; outline: 3px solid #93c5fd; }
   .langkah { border-top: 1px solid var(--garis); margin-top: 16px; padding-top: 6px; }
+  .dir-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 8px; }
+  .dir-grid:empty { display: none; }
+  .dir-grid div { position: relative; }
+  .dir-grid img { width: 100%; aspect-ratio: 3 / 4; object-fit: cover; border-radius: 10px; display: block; }
+  .dir-grid button { position: absolute; top: 4px; right: 4px; width: auto; margin: 0; padding: 2px 10px; font-size: 18px; background: rgba(0,0,0,.7); border-radius: 8px; }
   .langkah > label:first-child { font-size: 19px; }
   .ok-tanda { color: #86efac; }
   table { width: 100%; border-collapse: collapse; font-size: 15px; }
@@ -153,6 +158,14 @@
         <input type="file" accept="image/*" capture="user" class="sembunyi">
         <button class="b-dua" data-aksi="jepret">🤳 Foto selfie</button>
         <button class="b-dua sembunyi" data-aksi="ulang">Ulangi selfie</button>
+      </div>
+
+      <div class="langkah" id="slotDir">
+        <label>6. Foto Daily Inspection Report <span class="redup">(opsional)</span></label>
+        <div class="redup">Foto lembar Daily Inspection Report (Light Vehicle). Boleh lebih dari 1 (maks. 5), boleh juga dilewati.</div>
+        <div id="dirDaftar" class="dir-grid"></div>
+        <input type="file" accept="image/*" multiple id="dirInput" class="sembunyi">
+        <button class="b-dua" id="btnDir" type="button">📄 Tambah foto Daily Inspection</button>
       </div>
 
       <div id="sisaLangkah" class="redup" style="margin-top:12px"></div>
@@ -372,7 +385,8 @@ const slotEl = (k, sel) => $(SLOT[k].el).querySelector(sel);
 function mulaiAbsen(jenis, sisa) {
   tutupKamera();
   LOK = null;
-  absen = { jenis, dobel: !!sisa, lat: null, lng: null, akurasi: null, luar: false, shift: null, foto: { km: null, selfie: null }, path: { km: null, selfie: null } };
+  absen = { jenis, dobel: !!sisa, lat: null, lng: null, akurasi: null, luar: false, shift: null, foto: { km: null, selfie: null }, path: { km: null, selfie: null }, dir: [], dirPath: [] };
+  tampilDir();
   const masuk = jenis === 'masuk';
   $('judulAbsen').textContent = masuk ? 'Absen Masuk' : 'Absen Pulang';
   $('alasan').value = ''; $('km').value = '';
@@ -591,6 +605,69 @@ function kecilkan(k, src, w, h, cermin) {
   coba();
 }
 
+/* ---------- Foto Daily Inspection Report (opsional, maks. 5, dari kamera atau galeri) ---------- */
+const MAKS_DIR = 5;
+function tampilDir() {
+  const box = $('dirDaftar'); box.innerHTML = '';
+  (absen ? absen.dir : []).forEach((b, i) => {
+    const d = document.createElement('div'), img = document.createElement('img'), x = document.createElement('button');
+    img.src = URL.createObjectURL(b); img.alt = 'Foto Daily Inspection ' + (i + 1);
+    x.type = 'button'; x.textContent = '✕'; x.title = 'Hapus foto ini';
+    x.onclick = () => { absen.dir.splice(i, 1); absen.dirPath.splice(i, 1); tampilDir(); };
+    d.append(img, x); box.append(d);
+  });
+  const n = absen ? absen.dir.length : 0;
+  $('btnDir').textContent = n ? '📄 Tambah foto lagi (' + n + '/' + MAKS_DIR + ')' : '📄 Tambah foto Daily Inspection';
+  tampil('btnDir', n < MAKS_DIR);
+}
+// Perkecil ke maks. 1400 px supaya tulisan di lembar tetap terbaca, kompres JPEG sampai ±350 KB, beri cap nama dan waktu.
+function kecilkanDir(src, w, h) {
+  return new Promise(ok => {
+    const skala = Math.min(1, 1400 / Math.max(w, h));
+    const c = document.createElement('canvas');
+    c.width = Math.round(w * skala); c.height = Math.round(h * skala);
+    const g = c.getContext('2d');
+    g.drawImage(src, 0, 0, c.width, c.height);
+    const plat = absen.jenis === 'masuk' ? $('plat').value : (ST.absen && ST.absen.plat) || '';
+    const cap = 'DIR · ' + (ST.nama || '') + (plat ? ' · ' + plat : '') + ' · ' + fJam(sekarang()) + ' WIB ' + tglWib(sekarang());
+    const tinggi = Math.round(c.width / 16);
+    g.font = 'bold ' + Math.max(14, Math.round(c.width / 34)) + 'px sans-serif';
+    g.fillStyle = 'rgba(0,0,0,.55)'; g.fillRect(0, c.height - tinggi, c.width, tinggi);
+    g.fillStyle = '#fff'; g.fillText(cap, 10, c.height - Math.round(tinggi / 3));
+    let q = 0.85;
+    const coba = () => c.toBlob(b => {
+      if (b && b.size > 350 * 1024 && q > 0.4) { q -= 0.1; return coba(); }
+      ok(b);
+    }, 'image/jpeg', q);
+    coba();
+  });
+}
+$('btnDir').onclick = () => $('dirInput').click();
+$('dirInput').onchange = async ev => {
+  const files = Array.from(ev.target.files || []); ev.target.value = '';
+  if (!absen || !files.length) return;
+  const sisa = MAKS_DIR - absen.dir.length;
+  if (files.length > sisa) galat('galatAbsen', 'Foto Daily Inspection maksimal ' + MAKS_DIR + '. Hanya ' + sisa + ' foto pertama yang dipakai.');
+  for (const f of files.slice(0, sisa)) {
+    try {
+      const img = await new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = URL.createObjectURL(f); });
+      const b = await kecilkanDir(img, img.naturalWidth, img.naturalHeight); URL.revokeObjectURL(img.src);
+      if (b) { absen.dir.push(b); absen.dirPath.push(null); }
+    } catch (e) { galat('galatAbsen', 'Ada foto yang tidak bisa dibaca. Coba pilih lagi.'); }
+  }
+  tampilDir();
+};
+async function unggahDir() {
+  for (let i = 0; i < absen.dir.length; i++) {
+    if (absen.dirPath[i]) continue;
+    const path = ST.driver_id + '/' + tglWib(sekarang()) + '-' + absen.jenis + '-dir' + (i + 1) + '-' + Math.random().toString(36).slice(2, 10) + '.jpg';
+    const { error } = await sb.storage.from(BUCKET).upload(path, absen.dir[i], { contentType: 'image/jpeg', upsert: false });
+    if (error) throw error;
+    absen.dirPath[i] = path;   // kalau langkah berikut gagal, foto tidak perlu diunggah ulang
+  }
+  return absen.dirPath.slice();
+}
+
 function cekSiap() {
   if (!absen) return;
   const kurang = [], masuk = absen.jenis === 'masuk', km = $('km').value.trim();
@@ -623,9 +700,11 @@ $('btnKirim').onclick = async () => {
   try {
     btn.textContent = 'Mengunggah foto odometer…'; await unggah('km');
     btn.textContent = 'Mengunggah selfie…'; await unggah('selfie');
+    if (absen.dir.length) { btn.textContent = 'Mengunggah foto Daily Inspection…'; await unggahDir(); }
     btn.textContent = 'Mengirim absen…';
     const umum = { p_lat: absen.lat, p_lng: absen.lng, p_akurasi: absen.akurasi, p_foto: absen.path.selfie, p_foto_km: absen.path.km,
                    p_km: Number($('km').value), p_alasan: absen.luar ? $('alasan').value.trim() : null };
+    if (absen.dir.length) umum.p_dir = absen.dirPath.slice();
     const { data, error } = absen.jenis === 'masuk'
       ? await sb.rpc('absen_masuk', Object.assign(umum, { p_plat: $('plat').value, p_shift: absen.shift }))
       : await sb.rpc('absen_pulang', umum);
@@ -822,7 +901,8 @@ async function simpanOffline(waktuHp) {
     waktu_hp: waktuHp, selisih_lama: Math.round(selisihJam), lat: absen.lat, lng: absen.lng, akurasi: absen.akurasi,
     km: Number($('km').value), alasan: absen.luar ? $('alasan').value.trim() : null,
     plat: masuk ? $('plat').value : null, shift: masuk ? absen.shift : null,
-    foto: { km: absen.foto.km, selfie: absen.foto.selfie }, path: { km: null, selfie: null }, status: 'menunggu', galat: null };
+    foto: { km: absen.foto.km, selfie: absen.foto.selfie }, path: { km: null, selfie: null },
+    dir: absen.dir.slice(), dirPath: absen.dir.map(() => null), status: 'menunggu', galat: null };
   try { await antrianSimpan(x); }
   catch (e) {
     galat('galatAbsen', 'Tidak ada sinyal, dan absen gagal disimpan di HP. Cari sinyal lalu tekan kirim lagi.');
@@ -855,8 +935,17 @@ async function kirimAntrian() {
           if (error) throw error;
           x.path[k] = path; await antrianSimpan(x);
         }
+        const dir = x.dir || [], dirPath = x.dirPath || [];
+        for (let i = 0; i < dir.length; i++) {
+          if (dirPath[i]) continue;
+          const path = x.driver_id + '/' + tglWib(x.waktu_hp + (x.selisih_lama || 0)) + '-' + x.jenis + '-dir' + (i + 1) + '-' + Math.random().toString(36).slice(2, 10) + '.jpg';
+          const { error } = await sb.storage.from(BUCKET).upload(path, dir[i], { contentType: 'image/jpeg', upsert: false });
+          if (error) throw error;
+          dirPath[i] = path; x.dirPath = dirPath; await antrianSimpan(x);
+        }
         const umum = { p_lat: x.lat, p_lng: x.lng, p_akurasi: x.akurasi, p_foto: x.path.selfie, p_foto_km: x.path.km, p_km: x.km, p_alasan: x.alasan,
                        p_waktu_hp: x.waktu_hp, p_hp_kirim: Date.now(), p_selisih_lama: x.selisih_lama };
+        if (dir.length) umum.p_dir = dirPath.slice();
         const { error } = x.jenis === 'masuk'
           ? await sb.rpc('absen_masuk', Object.assign(umum, { p_plat: x.plat, p_shift: x.shift }))
           : await sb.rpc('absen_pulang', umum);
