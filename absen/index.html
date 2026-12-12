@@ -742,7 +742,7 @@ function tampilSukses(d) {
   WA = { teks: teksWa(d, masuk), file: null, nama: 'Absen-' + (masuk ? 'Masuk' : 'Pulang') + '-' + String(ST.nama || '').replace(/\s+/g, '-') + '-' + tglWib(sekarang()) + '.jpg' };
   tampil('infoWa', false); $('btnWa').disabled = true; $('btnWa').textContent = '⏳ Menyiapkan gambar laporan…';
   // Gambar disiapkan lebih dulu supaya saat tombol ditekan menu Bagikan bisa langsung terbuka
-  buatGambarWa(d, masuk, Object.assign({}, absen.foto)).then(f => { WA.file = f; }).catch(() => { WA.file = null; })
+  buatGambarWa(d, masuk, Object.assign({}, absen.foto), absen.dir.slice()).then(f => { WA.file = f; }).catch(() => { WA.file = null; })
     .finally(() => { $('btnWa').disabled = false; $('btnWa').textContent = '📲 Kirim laporan ke grup WA'; });
   absen = null;
   ke('layarSukses');
@@ -773,7 +773,7 @@ $('btnWa').onclick = async () => {
 function infoWa(t) { $('infoWa').textContent = t; tampil('infoWa', true); }
 
 // Gambar laporan seperti struk: kop JMM, data absen, foto odometer dan selfie
-async function buatGambarWa(d, masuk, foto) {
+async function buatGambarWa(d, masuk, foto, dir) {
   const muat = src => new Promise((ok, gagal) => { const i = new Image(); i.onload = () => ok(i); i.onerror = gagal; i.src = src; });
   const a = ST.absen || {}, ang = n => Number(n).toLocaleString('id-ID');
   const shift = masuk ? d.shift : a.shift, plat = masuk ? d.plat : a.plat, km = Number($('km').value);
@@ -795,7 +795,12 @@ async function buatGambarWa(d, masuk, foto) {
   for (const k of ['km', 'selfie']) if (foto[k]) { try { imgs.push([k, await muat(URL.createObjectURL(foto[k]))]); } catch (e) { /* lewati */ } }
   const fw = imgs.length ? (W - 2 * P - 24 * (imgs.length - 1)) / imgs.length : 0;
   const FH = imgs.length ? Math.min(760, Math.max(...imgs.map(([, im]) => fw * im.height / im.width))) : 0;
-  c.width = W; c.height = 190 + 40 + isi.reduce((s, x) => s + x.length * LH + 14, 0) + 30 + (FH ? FH + 90 : 0) + 80;
+  // foto Daily Inspection Report: 2 kolom, tiap foto utuh dalam kotak potret
+  const dirImg = [];
+  for (const b of (dir || [])) { try { dirImg.push(await muat(URL.createObjectURL(b))); } catch (e) { /* lewati */ } }
+  const DW = (W - 2 * P - 24) / 2, DH = Math.round(DW * 4 / 3), dirBaris = Math.ceil(dirImg.length / 2);
+  const DIRH = dirImg.length ? 60 + dirBaris * (DH + 24) + 20 : 0;
+  c.width = W; c.height = 190 + 40 + isi.reduce((s, x) => s + x.length * LH + 14, 0) + 30 + (FH ? FH + 90 : 0) + DIRH + 80;
   g.fillStyle = '#fff'; g.fillRect(0, 0, W, c.height);
   // kop
   g.fillStyle = '#b91c1c'; g.fillRect(0, 0, W, 190);
@@ -824,6 +829,19 @@ async function buatGambarWa(d, masuk, foto) {
     });
     y += FH + 90;
   }
+  if (dirImg.length) {
+    g.font = 'bold 30px sans-serif'; g.fillStyle = '#334155';
+    g.fillText('Daily Inspection Report (' + dirImg.length + ' foto)', P, y + 30);
+    y += 60;
+    dirImg.forEach((im, i) => {
+      const x = P + (i % 2) * (DW + 24), yy = y + Math.floor(i / 2) * (DH + 24);
+      const s = Math.min(DW / im.width, DH / im.height), dw = im.width * s, dh = im.height * s;
+      g.fillStyle = '#f1f5f9'; g.fillRect(x, yy, DW, DH);
+      g.drawImage(im, x + (DW - dw) / 2, yy + (DH - dh) / 2, dw, dh);
+      g.strokeStyle = '#cbd5e1'; g.lineWidth = 2; g.strokeRect(x, yy, DW, DH); g.lineWidth = 1;
+    });
+    y += dirBaris * (DH + 24) + 20;
+  }
   g.font = '26px sans-serif'; g.fillStyle = '#94a3b8'; g.fillText('Dicatat oleh sistem absensi JMM · ' + fJamDetik(sekarang()) + ' WIB', P, y + 30);
   const blob = await new Promise(ok => c.toBlob(ok, 'image/jpeg', 0.85));
   return new File([blob], WA.nama, { type: 'image/jpeg' });
@@ -843,6 +861,8 @@ function teksWa(d, masuk) {
   if (masuk) t.push('🔢 KM ' + ang(km));
   else t.push('🔢 KM ' + (a.km_masuk != null ? ang(a.km_masuk) : '-') + ' → ' + ang(km) + ' (' + ang(d.km) + ' km)', '⏱️ Lama kerja ' + String(d.jam).replace('.', ',') + ' jam');
   if (masuk && d.telat > 0) t.push('⏰ Telat ' + d.telat + ' menit');
+  const nDir = absen && absen.dir ? absen.dir.length : 0;
+  if (nDir) t.push('📄 Daily Inspection Report: ' + nDir + ' foto');
   const lok = lokNama();
   t.push(d.luar ? '⚠️ Di luar lokasi ' + (d.jarak != null ? ang(d.jarak) + ' m dari ' : '') + lok + ($('alasan').value.trim() ? ': ' + $('alasan').value.trim() : '') : '📍 ' + (lok || 'Lokasi') + ' (dalam radius)');
   return t.join('\n');
