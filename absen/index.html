@@ -739,6 +739,8 @@ function tampilSukses(d) {
   tampil('saranLembur', saran); tampil('btnLemburSukses', saran);
   tampil('btnWa', true);
   if (saran) { $('saranLembur').textContent = 'Kamu pulang ±' + durasiTeks(d.lembur_saran) + ' lewat jam kerja. Kalau lembur, ajukan sekarang (isi jam dan tugasnya).'; LB_PILIH = d.id; }
+  // shift kedua kurang dari 12 jam: sudah diajukan otomatis sebagai lembur
+  if (!masuk && d.dobel_lembur) { tampil('saranLembur', true); $('saranLembur').textContent = 'Shift kedua hari ini kurang dari 12 jam, jadi tidak dihitung 1 shift. Sudah otomatis diajukan sebagai lembur ' + durasiTeks(d.dobel_lembur_menit || 0) + ', menunggu persetujuan admin.'; }
   WA = { teks: teksWa(d, masuk), file: null, nama: 'Absen-' + (masuk ? 'Masuk' : 'Pulang') + '-' + String(ST.nama || '').replace(/\s+/g, '-') + '-' + tglWib(sekarang()) + '.jpg' };
   tampil('infoWa', false); $('btnWa').disabled = true; $('btnWa').textContent = '⏳ Menyiapkan gambar laporan…';
   // Gambar disiapkan lebih dulu supaya saat tombol ditekan menu Bagikan bisa langsung terbuka
