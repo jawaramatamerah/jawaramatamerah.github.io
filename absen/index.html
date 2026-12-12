@@ -114,6 +114,8 @@
         <div id="unitMasuk">
           <label for="plat">1. Plat kendaraan</label>
           <select id="plat"></select>
+          <input id="platManual" class="sembunyi" type="text" autocapitalize="characters" autocomplete="off" maxlength="30" placeholder="Tulis plat, contoh: BG 1234 AB" style="margin-top:8px">
+          <div id="infoManual" class="redup sembunyi">Plat ini tidak ada di daftar. Absen tetap bisa, tapi akan ditandai untuk dicek admin.</div>
           <label>2. Shift</label>
           <div class="pilih2"><button type="button" data-shift="Siang">☀️ Siang</button><button type="button" data-shift="Malam">🌙 Malam</button></div>
           <div class="redup" id="infoJadwal"></div>
@@ -411,6 +413,8 @@ function isiPilihanUnit() {
     });
     sel.append(og);
   });
+  const lain = document.createElement('option'); lain.value = PLAT_LAIN; lain.textContent = '✏️ Plat lain (tulis sendiri)'; sel.append(lain);
+  $('platManual').value = ''; tampilManual();
   const cocok = list.find(x => kunciPlat(x.plat) === kunciPlat(u.plat));
   sel.value = cocok && !unitDipakai(cocok.plat) ? cocok.plat : '';
   const pu = u.plat && unitDipakai(u.plat);
@@ -419,6 +423,19 @@ function isiPilihanUnit() {
   tampil('infoDipakai', !!pu);
   pilihShift(u.shift || null);
 }
+// Plat yang dipakai absen masuk: dari daftar, atau ditulis sendiri bila tidak ada di daftar
+const PLAT_LAIN = '__lain';
+function platDipilih() {
+  if ($('plat').value !== PLAT_LAIN) return $('plat').value;
+  const t = $('platManual').value.trim().toUpperCase().replace(/\s+/g, ' ');
+  const ada = (ST.plat_list || []).find(x => kunciPlat(x.plat) === kunciPlat(t));   // ternyata ada di daftar
+  return ada ? ada.plat : (kunciPlat(t).length >= 4 ? t : '');
+}
+function tampilManual() {
+  const lain = $('plat').value === PLAT_LAIN;
+  tampil('platManual', lain); tampil('infoManual', lain);
+}
+$('platManual').addEventListener('input', () => { cekBeda(); tampilLokasi(); cekSiap(); });
 // Unit yang masih tercatat masuk oleh driver lain dan belum absen pulang (dari server)
 function unitDipakai(plat) {
   return (ST.plat_dipakai || []).find(x => kunciPlat(x.plat) === kunciPlat(plat)) || null;
@@ -430,13 +447,13 @@ function pilihShift(sh) {
   cekBeda(); cekSiap();
 }
 document.querySelectorAll('[data-shift]').forEach(b => b.onclick = () => pilihShift(b.dataset.shift));
-$('plat').onchange = () => { cekBeda(); tampilLokasi(); cekSiap(); };
+$('plat').onchange = () => { tampilManual(); if ($('plat').value === PLAT_LAIN) $('platManual').focus(); cekBeda(); tampilLokasi(); cekSiap(); };
 $('km').addEventListener('input', () => { cekKm(); cekSiap(); });
 
 function cekBeda() {
   const u = ST.usul || {}, beda = [];
   if (!u.dari_papan) { tampil('infoBeda', false); return; }
-  if (u.plat && $('plat').value && kunciPlat(u.plat) !== kunciPlat($('plat').value)) beda.push('plat ' + u.plat);
+  if (u.plat && platDipilih() && kunciPlat(u.plat) !== kunciPlat(platDipilih())) beda.push('plat ' + u.plat);
   if (u.shift && absen.shift && u.shift !== absen.shift && !absen.dobel) beda.push('shift ' + u.shift);
   $('infoBeda').textContent = beda.length ? 'Berbeda dari penugasan admin hari ini (' + beda.join(', ') + '). Absen tetap bisa, tapi akan ditandai.' : '';
   tampil('infoBeda', beda.length > 0);
@@ -466,7 +483,7 @@ function pilihLokasi(lat, lng) {
   const daftar = ST.lokasi_list || [], own = ST.lokasi && ST.lokasi.id;
   if (absen && absen.jenis === 'pulang' && ST.absen && ST.absen.lokasi_id) return daftar.find(x => x.id === ST.absen.lokasi_id) || ST.lokasi;
   // client unit yang dibawa: di lokasi bersama (mis. Rebon Jaro: RSK, Bukaka) unit menentukan client
-  const pl = $('plat').value, unit = (ST.plat_list || []).find(u => u.plat === pl), uc = unit && unit.client;
+  const pl = platDipilih(), unit = (ST.plat_list || []).find(u => u.plat === pl), uc = unit && unit.client;
   const dalam = daftar.map(x => ({ x, j: jarakM(lat, lng, x.lat, x.lng) })).filter(o => o.j <= o.x.radius)
     .sort((p, q) => ((q.x.client === uc) - (p.x.client === uc)) || ((q.x.id === own) - (p.x.id === own)) || p.j - q.j);
   return dalam.length ? dalam[0].x : ST.lokasi;
@@ -572,7 +589,7 @@ function kecilkan(k, src, w, h, cermin) {
   if (cermin) { g.translate(c.width, 0); g.scale(-1, 1); }
   g.drawImage(src, 0, 0, c.width, c.height);
   g.setTransform(1, 0, 0, 1, 0, 0);
-  const plat = absen.jenis === 'masuk' ? $('plat').value : (ST.absen && ST.absen.plat) || '';
+  const plat = absen.jenis === 'masuk' ? platDipilih() : (ST.absen && ST.absen.plat) || '';
   const cap = (ST.nama || '') + (plat ? ' · ' + plat : '') + ' · ' + fJamDetik(sekarang()) + ' WIB ' + tglWib(sekarang());
   const tinggi = Math.round(c.width / 14);
   g.font = 'bold ' + Math.max(14, Math.round(c.width / 30)) + 'px sans-serif';
@@ -594,8 +611,8 @@ function kecilkan(k, src, w, h, cermin) {
 function cekSiap() {
   if (!absen) return;
   const kurang = [], masuk = absen.jenis === 'masuk', km = $('km').value.trim();
-  if (masuk && !$('plat').value) kurang.push('plat');
-  else if (masuk && unitDipakai($('plat').value)) kurang.push('unit lain (unit ini masih dipakai driver lain)');
+  if (masuk && !platDipilih()) kurang.push($('plat').value === PLAT_LAIN ? 'tulis plat' : 'plat');
+  else if (masuk && unitDipakai(platDipilih())) kurang.push('unit lain (unit ini masih dipakai driver lain)');
   if (masuk && !absen.shift) kurang.push('shift');
   if (km === '' || !(Number(km) >= 0)) kurang.push('angka KM');
   if (absen.lat == null) kurang.push('lokasi GPS');
@@ -627,7 +644,7 @@ $('btnKirim').onclick = async () => {
     const umum = { p_lat: absen.lat, p_lng: absen.lng, p_akurasi: absen.akurasi, p_foto: absen.path.selfie, p_foto_km: absen.path.km,
                    p_km: Number($('km').value), p_alasan: absen.luar ? $('alasan').value.trim() : null };
     const { data, error } = absen.jenis === 'masuk'
-      ? await sb.rpc('absen_masuk', Object.assign(umum, { p_plat: $('plat').value, p_shift: absen.shift }))
+      ? await sb.rpc('absen_masuk', Object.assign(umum, { p_plat: platDipilih(), p_shift: absen.shift }))
       : await sb.rpc('absen_pulang', umum);
     if (error) throw error;
     tampilSukses(data);
@@ -821,7 +838,7 @@ async function simpanOffline(waktuHp) {
   const x = { id: 'Q' + waktuHp + '-' + Math.random().toString(36).slice(2, 8), driver_id: ST.driver_id, jenis: absen.jenis,
     waktu_hp: waktuHp, selisih_lama: Math.round(selisihJam), lat: absen.lat, lng: absen.lng, akurasi: absen.akurasi,
     km: Number($('km').value), alasan: absen.luar ? $('alasan').value.trim() : null,
-    plat: masuk ? $('plat').value : null, shift: masuk ? absen.shift : null,
+    plat: masuk ? platDipilih() : null, shift: masuk ? absen.shift : null,
     foto: { km: absen.foto.km, selfie: absen.foto.selfie }, path: { km: null, selfie: null }, status: 'menunggu', galat: null };
   try { await antrianSimpan(x); }
   catch (e) {
