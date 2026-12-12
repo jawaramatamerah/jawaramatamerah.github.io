@@ -118,6 +118,7 @@
           <div class="pilih2"><button type="button" data-shift="Siang">☀️ Siang</button><button type="button" data-shift="Malam">🌙 Malam</button></div>
           <div class="redup" id="infoJadwal"></div>
           <div id="infoBeda" class="peringatan sembunyi"></div>
+          <div id="infoDipakai" class="peringatan sembunyi"></div>
         </div>
         <div id="unitPulang" class="info sembunyi"></div>
         <label for="km" id="lblKm">3. Angka KM (odometer)</label>
@@ -402,12 +403,25 @@ function isiPilihanUnit() {
   list.forEach(x => { const g = x.client === ST.client ? 'Unit ' + (ST.client || '') : 'Unit client lain'; (grup[g] = grup[g] || []).push(x); });
   Object.keys(grup).forEach(g => {
     const og = document.createElement('optgroup'); og.label = g;
-    grup[g].forEach(x => { const o = document.createElement('option'); o.value = x.plat; o.textContent = x.plat + (x.client !== ST.client && x.client ? ' (' + x.client + ')' : ''); og.append(o); });
+    grup[g].forEach(x => {
+      const o = document.createElement('option'), p = unitDipakai(x.plat); o.value = x.plat;
+      o.textContent = x.plat + (x.client !== ST.client && x.client ? ' (' + x.client + ')' : '') + (p ? ' - dipakai ' + (p.driver || 'driver lain') : '');
+      if (p) o.disabled = true;   // unit masih dipakai driver lain (belum absen pulang)
+      og.append(o);
+    });
     sel.append(og);
   });
   const cocok = list.find(x => kunciPlat(x.plat) === kunciPlat(u.plat));
-  sel.value = cocok ? cocok.plat : '';
+  sel.value = cocok && !unitDipakai(cocok.plat) ? cocok.plat : '';
+  const pu = u.plat && unitDipakai(u.plat);
+  $('infoDipakai').textContent = pu ? 'Unit ' + u.plat + ' masih dipakai ' + (pu.driver || 'driver lain') + ' (masuk ' + fJam(pu.masuk) +
+    ' WIB) dan belum absen pulang. Minta dia absen pulang dulu, atau hubungi admin.' : '';
+  tampil('infoDipakai', !!pu);
   pilihShift(u.shift || null);
+}
+// Unit yang masih tercatat masuk oleh driver lain dan belum absen pulang (dari server)
+function unitDipakai(plat) {
+  return (ST.plat_dipakai || []).find(x => kunciPlat(x.plat) === kunciPlat(plat)) || null;
 }
 function pilihShift(sh) {
   absen.shift = sh;
@@ -581,6 +595,7 @@ function cekSiap() {
   if (!absen) return;
   const kurang = [], masuk = absen.jenis === 'masuk', km = $('km').value.trim();
   if (masuk && !$('plat').value) kurang.push('plat');
+  else if (masuk && unitDipakai($('plat').value)) kurang.push('unit lain (unit ini masih dipakai driver lain)');
   if (masuk && !absen.shift) kurang.push('shift');
   if (km === '' || !(Number(km) >= 0)) kurang.push('angka KM');
   if (absen.lat == null) kurang.push('lokasi GPS');
