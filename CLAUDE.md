@@ -78,6 +78,9 @@ token, email akun, nomor HP, atau data pribadi driver di repo (termasuk file ini
 
 ## Alur kerja Git
 - Kerjakan di branch kerja sesi, push, lalu buat PR ke `main`; pemilik yang merge.
+- Setiap pesan commit di branch kerja diawali `[CF-Pages-Skip]` supaya Cloudflare Pages tidak membuat preview dan
+  tidak berkomentar di PR (notifikasi terlalu banyak). Merge ke `main` tetap pakai "Create a merge commit"
+  (bukan squash), karena pesan merge tidak memuat kode itu sehingga produksi tetap dipasang.
 - Sebelum membangun ulang branch dari `origin/main`, cek dulu apakah PR sebelumnya sudah di-merge;
   kalau belum, jangan buang commit-nya.
 - Cek sintaks sebelum commit: ambil isi `<script>` dari HTML lalu `node --check`; untuk Edge Function
