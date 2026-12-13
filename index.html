@@ -1469,7 +1469,7 @@ const SET = [
   ['INV_ATAS_NAMA', 'Invoice: atas nama rekening', 'text'],
   ['INV_REK', 'Invoice: nomor rekening', 'text'],
   ['INV_TTD', 'Invoice: nama penanda tangan (Hormat Kami)', 'text'],
-  ['BACKUP_EMAIL', 'Email penerima backup harian dan notifikasi backup gagal (kosong = email creator; pisahkan dengan koma)', 'text'],
+  ['BACKUP_EMAIL', 'Email penerima backup mingguan dan notifikasi backup gagal (kosong = email creator; pisahkan dengan koma)', 'text'],
   ['AUTO_HARIAN', 'Isi Rekap Harian otomatis dari CCF (tidak dipakai lagi: CCF hanya untuk Matrix Roster, Rekap Harian dari absensi)', 'select:Ya|Tidak'],
   ['AUTO_HARIAN_MULAI', 'Isi otomatis dari CCF mulai tanggal (tidak dipakai lagi)', 'date']
 ];
@@ -1914,7 +1914,7 @@ function renderChrome() {
   if (DB.backup) {
     if (DB.backup.status === 'GAGAL') addChip('Backup terakhir GAGAL', 'bad', 'backup');
     else if (!DB.backup.last) addChip('Backup otomatis belum pernah berjalan', 'warn', 'backup');
-    else if (daysTo(String(DB.backup.last).slice(0, 10)) < -1) addChip('Backup terakhir lebih dari 1 hari lalu', 'warn', 'backup');
+    else if (daysTo(String(DB.backup.last).slice(0, 10)) < -8) addChip('Backup terakhir lebih dari 1 minggu lalu', 'warn', 'backup');
   }
   if (DB.pendingPw) addChip(`${DB.pendingPw} permintaan ganti password menunggu`, 'warn', 'users');
   window.ALERT_ITEMS = chips;
@@ -4326,11 +4326,11 @@ function backupHtml(s) {
   return `<div class="p-5 space-y-5"><div class="grid sm:grid-cols-2 lg:grid-cols-4 gap-3">` +
     `<div class="${c}"><p class="${lb}">Backup terakhir berhasil</p><p class="font-bold ${s.last ? 'text-emerald-300' : 'text-amber-300'} mt-1">${esc(s.last || 'Belum pernah')}</p></div>` +
     `<div class="${c}"><p class="${lb}">Status backup terakhir</p><p class="font-bold ${ok ? 'text-emerald-300' : 'text-red-300'} mt-1">${esc(s.status || '-')}${s.lastFail && !ok ? ' (' + esc(s.lastFail) + ')' : ''}</p></div>` +
-    `<div class="${c}"><p class="${lb}">Jadwal otomatis (harian 03:00)</p><p class="font-bold ${s.trigger ? 'text-emerald-300' : 'text-red-300'} mt-1">${s.trigger ? 'Aktif' : 'Belum aktif - jalankan patch_backup.sql di Supabase'}</p></div>` +
+    `<div class="${c}"><p class="${lb}">Jadwal otomatis (mingguan, Minggu 03:00)</p><p class="font-bold ${s.trigger ? 'text-emerald-300' : 'text-red-300'} mt-1">${s.trigger ? 'Aktif' : 'Belum aktif - jalankan patch_backup.sql di Supabase'}</p></div>` +
     `<div class="${c}"><p class="${lb}">Unduhan lokal terakhir</p><p class="font-bold text-slate-200 mt-1">${esc(s.local || 'Belum pernah')}</p></div>` +
     `<div class="${c}"><p class="${lb}">Email notifikasi</p><p class="font-bold text-slate-200 mt-1 break-all">${esc(s.email || 'Creator / ALERT_EMAIL')}</p></div></div>` +
     `<div class="flex flex-wrap gap-2"><button type="button" data-a="bk" data-id="" class="px-4 py-2.5 bg-amber-600 hover:bg-amber-500 font-bold rounded-lg">Backup sekarang</button><button type="button" data-a="bkdl" data-id="" class="px-4 py-2.5 bg-teal-700 hover:bg-teal-600 font-bold rounded-lg">Unduh backup ke laptop (.xlsx)</button><button type="button" data-a="bkre" data-id="" class="px-4 py-2.5 bg-sky-700 hover:bg-sky-600 font-bold rounded-lg">Kirim ulang backup</button></div>` +
-    `<div class="text-xs text-slate-400 space-y-1"><p>Backup otomatis: setiap hari pukul 03.00 WIB seluruh data dibuat menjadi satu file Excel (.xlsx), disimpan di Supabase (30 file terakhir), lalu dikirim ke email penerima di atas. Kalau gagal, notifikasi dikirim lewat email dan muncul sebagai peringatan di Dashboard.</p><p>Ke laptop: pakai tombol "Unduh backup ke laptop". Email penerima diatur di Pengaturan (BACKUP_EMAIL); kosong berarti email creator.</p></div>` +
+    `<div class="text-xs text-slate-400 space-y-1"><p>Backup otomatis: seminggu sekali, hari Minggu pukul 03.00 WIB, seluruh data dibuat menjadi satu file Excel (.xlsx), disimpan di Supabase (30 file terakhir), lalu dikirim ke email penerima di atas. Kalau gagal, notifikasi dikirim lewat email dan muncul sebagai peringatan di Dashboard.</p><p>Ke laptop: pakai tombol "Unduh backup ke laptop". Email penerima diatur di Pengaturan (BACKUP_EMAIL); kosong berarti email creator.</p></div>` +
     `<div><p class="text-xs font-semibold text-slate-300 mb-2">Riwayat backup</p><div class="overflow-x-auto"><table class="w-full text-xs text-left"><thead><tr class="text-slate-400"><th class="py-1 pr-3">Waktu</th><th class="pr-3">Jenis</th><th class="pr-3">Status</th><th class="pr-3">Detail</th><th>Detik</th></tr></thead><tbody class="divide-y divide-[#1f2437]">${(s.log || []).length ? s.log.map(l => `<tr><td class="py-1 pr-3 whitespace-nowrap">${esc(l.waktu)}</td><td class="pr-3">${esc(l.jenis)}</td><td class="pr-3 ${/gagal/i.test(l.status) ? 'text-red-300' : 'text-emerald-300'}">${esc(l.status)}</td><td class="pr-3 break-words">${esc(l.detail)}</td><td>${l.dtk}</td></tr>`).join('') : '<tr><td colspan="5" class="py-3 text-slate-400">Belum ada riwayat.</td></tr>'}</tbody></table></div></div></div>`;
 }
 /* ---------- Absensi Driver (data dari HP driver lewat /absen/) ---------- */
