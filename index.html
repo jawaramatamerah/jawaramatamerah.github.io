@@ -5289,16 +5289,19 @@ async function plAkun() {
   try {
     const L = abMust(await abSb().from('dispatcher_akun').select('*').order('nama')) || [];
     const hp = s => String(s || '').replace(/^62/, '0');
-    // Sisa saldo tiap dispatcher (rumus sama dengan halaman dispatcher): saldo masuk - pengeluaran selain Ditolak sejak saldo pertama
+    // Sisa saldo tiap dispatcher (rumus sama dengan app.pl_saldo): saldo masuk - pengeluaran selain Ditolak sejak saldo pertama atau diinput sesudahnya
     let SM = [], PK = [];
     try {
-      SM = abMust(await abSb().from('pengeluaran_saldo').select('id,dispatcher_id,tanggal,nominal,keterangan').order('tanggal', { ascending: false })) || [];
-      if (SM.length) PK = abMust(await abSb().from('pengeluaran_lapangan').select('dispatcher_id,tanggal,nominal,status').neq('status', 'Ditolak')) || [];
+      SM = abMust(await abSb().from('pengeluaran_saldo').select('id,dispatcher_id,tanggal,nominal,keterangan,ts').order('tanggal', { ascending: false })) || [];
+      if (SM.length) PK = abMust(await abSb().from('pengeluaran_lapangan').select('dispatcher_id,tanggal,nominal,status,ts').neq('status', 'Ditolak')) || [];
     } catch (e) { /* tabel saldo belum ada: lewati */ }
     const saldoDi = id => {
       const m = SM.filter(x => x.dispatcher_id === id); if (!m.length) return '<span class="text-xs text-slate-500">Saldo belum diisi</span>';
-      const mulai = m.reduce((a, x) => x.tanggal < a ? x.tanggal : a, m[0].tanggal), masuk = m.reduce((t, x) => t + Number(x.nominal), 0);
-      const kel = PK.filter(x => x.dispatcher_id === id && x.tanggal >= mulai), keluar = kel.reduce((t, x) => t + Number(x.nominal), 0);
+      const mulai0 = m.reduce((a, x) => x.tanggal < a ? x.tanggal : a, m[0].tanggal), masuk = m.reduce((t, x) => t + Number(x.nominal), 0);
+      const ts0 = m.reduce((a, x) => new Date(x.ts) < a ? new Date(x.ts) : a, new Date(m[0].ts));
+      // nota susulan (bertanggal sebelum saldo awal tapi diinput sesudahnya) ikut dihitung, sama dengan app.pl_saldo
+      const kel = PK.filter(x => x.dispatcher_id === id && (x.tanggal >= mulai0 || new Date(x.ts) >= ts0));
+      const mulai = kel.reduce((a, x) => x.tanggal < a ? x.tanggal : a, mulai0), keluar = kel.reduce((t, x) => t + Number(x.nominal), 0);
       const tunggu = kel.filter(x => x.status === 'Menunggu').reduce((t, x) => t + Number(x.nominal), 0), sisa = masuk - keluar;
       return `<details class="text-xs text-slate-400"><summary class="cursor-pointer">Sisa saldo <b class="text-sm ${sisa < 0 ? 'text-red-300' : 'text-emerald-300'}">${esc(rp(sisa))}</b> · masuk ${esc(rp(masuk))} − keluar ${esc(rp(keluar))} sejak ${esc(plTgl(mulai))}${tunggu ? ` (termasuk ${esc(rp(tunggu))} menunggu)` : ''}</summary>
         <div class="mt-1 space-y-0.5">${m.map(x => `<div>💰 ${esc(plTgl(x.tanggal))} · <b class="text-slate-200">${esc(rp(x.nominal))}</b>${x.keterangan ? ' · ' + esc(x.keterangan) : ''}</div>`).join('')}</div></details>`;
