@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0a1124">
+<title>Monitor - CV. Jawara Mata Merah</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="32x32" href="../favicon-32.png">
+<link rel="apple-touch-icon" href="../apple-touch-icon.png">
+<style>
+  :root { --bg:#0a1124; --kartu:#121b36; --garis:#24304f; --teks:#f4f6fb; --redup:#a9b3cc; --merah:#e5333b; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--bg); color: var(--teks); font: 17px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif; }
+  body { padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom); }
+  main { max-width: 520px; margin: 0 auto; padding: 16px 16px 40px; }
+  header { display: flex; align-items: center; gap: 12px; margin-bottom: 22px; }
+  header img { width: 46px; height: 46px; border-radius: 10px; }
+  header b { display: block; font-size: 21px; }
+  header small { color: var(--redup); font-size: 14px; }
+  a.link { display: flex; align-items: center; gap: 14px; background: var(--kartu); border: 1px solid var(--garis); border-radius: 16px; padding: 18px 16px; margin-bottom: 14px; color: var(--teks); text-decoration: none; }
+  a.link:active { transform: scale(.98); border-color: var(--merah); }
+  a.link .ikon { flex: none; width: 52px; height: 52px; border-radius: 14px; display: grid; place-items: center; font-size: 28px; background: #18244a; }
+  a.link span { flex: 1; }
+  a.link b { display: block; font-size: 18px; }
+  a.link em { display: block; font-style: normal; font-size: 14px; color: var(--redup); }
+  a.link i { font-style: normal; color: var(--redup); font-size: 22px; }
+  details { background: var(--kartu); border: 1px solid var(--garis); border-radius: 16px; padding: 12px 16px; font-size: 14.5px; color: var(--redup); margin-top: 20px; }
+  details summary { color: var(--teks); font-weight: 700; cursor: pointer; }
+  details ol { padding-left: 20px; margin: 8px 0 0; }
+</style>
+</head>
+<body>
+<main>
+  <header><img src="../icon-192.png" alt=""><div><b>Monitor</b><small>CV. Jawara Mata Merah</small></div></header>
+
+  <a class="link" href="../checklist/"><div class="ikon">✅</div><span><b>Ceklis</b><em>Checklist harian admin driver</em></span><i>›</i></a>
+  <a class="link" href="../absen/"><div class="ikon">🕘</div><span><b>Absensi Driver</b><em>Aplikasi absen driver (masuk, pulang, lembur)</em></span><i>›</i></a>
+  <a class="link" href="../pengeluaran/"><div class="ikon">🧾</div><span><b>Pengeluaran Lapangan</b><em>Aplikasi dispatcher: nota &amp; saldo</em></span><i>›</i></a>
+  <a class="link" href="../"><div class="ikon">📊</div><span><b>Dashboard JMM</b><em>Dashboard admin: absensi, timesheet, gaji, invoice</em></span><i>›</i></a>
+
+  <details>
+    <summary>Cara simpan di layar utama HP</summary>
+    <ol>
+      <li>Buka halaman ini di Chrome.</li>
+      <li>Tekan menu ⋮ di kanan atas.</li>
+      <li>Pilih <b>Tambahkan ke layar utama</b>, lalu <b>Tambahkan</b>.</li>
+    </ol>
+  </details>
+</main>
+</body>
+</html>

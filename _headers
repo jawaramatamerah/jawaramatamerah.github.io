@@ -40,3 +40,11 @@
   Cache-Control: no-cache
 /checklist/manifest.webmanifest
   Cache-Control: no-cache
+
+# Halaman Monitor (link cepat)
+/monitor/
+  Cache-Control: no-cache
+/monitor/index.html
+  Cache-Control: no-cache
+/monitor/manifest.webmanifest
+  Cache-Control: no-cache
