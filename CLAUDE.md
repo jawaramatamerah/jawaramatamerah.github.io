@@ -66,9 +66,12 @@ token, email akun, nomor HP, atau data pribadi driver di repo (termasuk file ini
   di index.html); papan penugasan, timesheet, dan slip (`app.sync_slip`) membaca Rekap Harian.
 - Absen: driver memilih plat sendiri dari Master Unit (tidak terisi otomatis, `app.plat_pilih_sendiri`); unit yang masih
   dipakai driver lain (belum pulang, < 20 jam) ditolak; lembur ditolak bila unit dibawa driver lain di jam itu.
-  Shift ke-2 di tanggal yang sama < jam kerja (12 jam) otomatis diajukan lembur dan tidak dihitung shift (`dobel_lembur`).
-- Client tanpa lembur (`app.client_tanpa_lembur`): PT. Devi Mandiri dan PT. Rekayasa Sarana Konstruksi (RSK).
-  Driver tidak bisa mengajukan lembur; shift ke-2 < 12 jam tetap tidak dihitung shift tetapi tidak diajukan lembur.
+  Shift ke-2 di tanggal yang sama < jam kerja (12 jam) tidak dihitung shift (`dobel_lembur`); driver bisa mengajukan lembur.
+- Pengajuan lembur: driver hanya mengisi alasan/tugas; jam lembur otomatis (`app.lembur_otomatis`): shift ke-2 = masuk s/d pulang,
+  selain itu = batas jam kerja (mulai shift + 12 jam) s/d pulang, minimal `lembur_min_menit`.
+- Client tanpa lembur (`app.client_tanpa_lembur`): PT. Devi Mandiri dan PT. Rekayasa Sarana Konstruksi (RSK). Tidak bisa
+  mengajukan lembur; shift ke-2 < 12 jam tetap dihitung 1 shift. Keduanya tidak punya shift malam (`app.client_tanpa_malam`):
+  absen shift Malam di Devi Mandiri / RSK tidak dihitung shift (ditandai `dobel_lembur`).
 - Slip gaji (`app.sync_slip`): satu slip per driver per bulan di client asal; hari spare di client lain
   digabung. Shift Malam dihitung sebagai Call Out. Slip yang diubah manual atau sudah terkirim tidak ditimpa.
 - Komponen slip: Gaji Hari, Reguler Shift, Call Out, Overtime, Uang Makan (`um_qty`, `um_nom`), potongan.
