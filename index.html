@@ -1960,8 +1960,9 @@ function renderChrome() {
 
 const PNBTN = r => cur === 'penawaran' ? `<button data-a="pnpv" data-id="${esc(r.id)}" class="px-1.5 text-sky-300 hover:text-sky-200">Pratinjau</button><button data-a="pnpdf" data-id="${esc(r.id)}" class="px-1.5 text-emerald-300 hover:text-emerald-200">Cetak PDF</button>` : '';
 const POBTN = r => cur === 'po' && /untuk (Client|Supplier)/.test(r.jenis || '') ? `<button data-a="popv" data-id="${esc(r.id)}" class="px-1.5 text-sky-300 hover:text-sky-200">Pratinjau</button><button data-a="popdf" data-id="${esc(r.id)}" class="px-1.5 text-emerald-300 hover:text-emerald-200">Cetak PO</button>` : '';
-const ATTPV = r => (cur === 'proforma' || (cur === 'po' && !/untuk (Client|Supplier)/.test(r.jenis || ''))) ? `<button data-a="attpv" data-id="${esc(r.id)}" class="px-1.5 text-sky-300 hover:text-sky-200">Pratinjau</button>` : '';
-const BASTBTN = r => ATTPV(r) + POBTN(r) + PNBTN(r) + (cur === 'bast' ? `<button data-a="bastpv" data-id="${esc(r.id)}" class="px-1.5 text-sky-300 hover:text-sky-200">Pratinjau</button><button data-a="bastpdf" data-id="${esc(r.id)}" class="px-1.5 text-emerald-300 hover:text-emerald-200">Cetak PDF</button>` : '');
+const SOBTN = r => cur === 'so' && /untuk Vendor/.test(r.jenis || '') ? `<button data-a="sopv" data-id="${esc(r.id)}" class="px-1.5 text-sky-300 hover:text-sky-200">Pratinjau</button><button data-a="sopdf" data-id="${esc(r.id)}" class="px-1.5 text-emerald-300 hover:text-emerald-200">Cetak SO</button>` : '';
+const ATTPV = r => (cur === 'proforma' || (cur === 'po' && !/untuk (Client|Supplier)/.test(r.jenis || '')) || (cur === 'so' && !/untuk Vendor/.test(r.jenis || ''))) ? `<button data-a="attpv" data-id="${esc(r.id)}" class="px-1.5 text-sky-300 hover:text-sky-200">Pratinjau</button>` : '';
+const BASTBTN = r => ATTPV(r) + POBTN(r) + SOBTN(r) + PNBTN(r) + (cur === 'bast' ? `<button data-a="bastpv" data-id="${esc(r.id)}" class="px-1.5 text-sky-300 hover:text-sky-200">Pratinjau</button><button data-a="bastpdf" data-id="${esc(r.id)}" class="px-1.5 text-emerald-300 hover:text-emerald-200">Cetak PDF</button>` : '');
 const actions = r => !CAN()
   ? (cur === 'invoice' ? `<button data-a="invpv" data-id="${esc(r.id)}" class="px-1.5 text-sky-300 hover:text-sky-200">Pratinjau</button><button data-a="inv" data-id="${esc(r.id)}" class="px-1.5 text-emerald-300 hover:text-emerald-200">Cetak PDF</button><button data-a="invx" data-id="${esc(r.id)}" class="px-1.5 text-emerald-300 hover:text-emerald-200">Excel</button>` : '') + (DETAIL_TABS.includes(cur) ? `<button data-a="det" data-id="${esc(r.id)}" class="px-1.5 text-slate-300 hover:text-white">Detail</button>` : '') + (ATT_TABS.includes(cur) ? `<button data-a="att" data-id="${esc(r.id)}" class="px-1.5 text-violet-300 hover:text-violet-200">Lampiran${attOf(cur, r.id).length ? ' (' + attOf(cur, r.id).length + ')' : ''}</button>` : '') + (cur === 'slip' ? `<button data-a="pv" data-id="${esc(r.id)}" class="px-1.5 text-emerald-300 hover:text-emerald-200">Preview PDF</button>` : '') + BASTBTN(r)
   : 
@@ -3473,7 +3474,12 @@ const PO_TERMS = [
   'CV. Jawara Mata Merah telah menerapkan sistem manajemen anti penyuapan sesuai ISO 37001 : 2016',
   'Diwajibkan melampirkan copy PO, Invoice, Faktur Pajak, Surat Jalan dan Berita Acara.'
 ];
-async function poPdfDoc(r) {
+// Service Order (SO untuk Vendor) memakai tata letak cetak PO dengan judul dan label SO
+const SO_OPT = { judul: 'SERVICE ORDER', pihak: 'Vendor', ajak: 'Please carry out the following services in accordance with the terms & conditions and specifications enclosed along with this order', awalan: 'SO_', terms: PO_TERMS.map(t => t.replace('copy PO', 'copy SO')) };
+const soSebagaiPo_ = r => ({ client: r.client, alamat: r.alamat, pic: r.pic, telp: r.telp, noPo: r.noSo, tanggal: r.tanggal, qty: r.qty, satuan: r.satuan || 'JOB', harga: r.harga, nilai: r.nilai, ppn: r.ppn, pph: r.pph,
+  perihal: String(r.perihal || '-') + (r.plat ? '\nUnit / No. Polisi: ' + r.plat : ''), catatan: r.keterangan || '' });
+async function poPdfDoc(r, opt) {
+  opt = opt || {};
   await loadLib(LIB.jspdf);
   const D = poData(r), lat = x => String(x == null ? '' : x).replace(/[^\x20-\xFF\n]/g, '?');
   const doc = new window.jspdf.jsPDF({ orientation: 'portrait', unit: 'pt', format: 'a4' });
@@ -3488,19 +3494,20 @@ async function poPdfDoc(r) {
   ['JL. Lintas Timur Palembang - Jambi', 'RT 005 Dusun II Desa Tampang Baru Kecamatan Bayung Lencir Kabupaten Musi Banyuasin,', 'Sumatera Selatan', 'Telp : 085019985554', 'Email : jawaramatamerah@gmail.com'].forEach((l, i) => txt(l, 156, 60 + i * 8, null));
   doc.line(L, 98, 340, 98);
   doc.setLineWidth(2); doc.rect(398, 34, R - 398, 34); doc.setLineWidth(0.6);
-  doc.setFont('helvetica', 'bold'); doc.setFontSize(8.4); txt('SERVICE PURCHASE ORDER', (398 + R) / 2, 55, { align: 'center' });
+  doc.setFont('helvetica', 'bold'); doc.setFontSize(8.4); txt(opt.judul || 'SERVICE PURCHASE ORDER', (398 + R) / 2, 55, { align: 'center' });
   // Blok data supplier dan order
   let y = 112; const top = y, rh = 14.5, cx = 300;
   doc.setFontSize(7.2);
   const kv = (lab, val, x, yy, vx) => { doc.setFont('helvetica', 'bold'); txt(lab, x, yy); doc.setFont('helvetica', 'normal'); txt(':  ' + val, vx, yy); };
   doc.setFont('helvetica', 'bold'); txt('To:', L + 4, y + 10);
-  kv('Supplier Code', D.kode, L + 4, y + rh + 10, L + 92); kv('Supplier Name', D.sup, L + 4, y + 2 * rh + 10, L + 92); kv('Address', D.alamat.slice(0, 70), L + 4, y + 3 * rh + 10, L + 92);
+  const ph = opt.pihak || 'Supplier';
+  kv(ph + ' Code', D.kode, L + 4, y + rh + 10, L + 92); kv(ph + ' Name', D.sup, L + 4, y + 2 * rh + 10, L + 92); kv('Address', D.alamat.slice(0, 70), L + 4, y + 3 * rh + 10, L + 92);
   kv('PIC / CP', D.pic, L + 4, y + 4 * rh + 10, L + 92); kv('Telp.', D.telp, L + 4, y + 5 * rh + 10, L + 92); kv('E-mail', D.email, L + 4, y + 6 * rh + 10, L + 92);
   kv('Order No.', D.no, cx, y + rh + 10, cx + 72); kv('Rev', D.rev, cx, y + 2 * rh + 10, cx + 72); kv('Date', D.tgl, cx, y + 3 * rh + 10, cx + 72);
   kv('Page', '1 of 1', cx, y + 4 * rh + 10, cx + 72); kv('P/C', D.pc, cx, y + 5 * rh + 10, cx + 72);
   y += 7 * rh;
   doc.line(L, y, R, y); doc.setFont('helvetica', 'bold'); txt('Ref. :  ' + D.ref, L + 4, y + 10); doc.setFont('helvetica', 'normal'); txt('Local', 470, y + 10, { align: 'center' }); y += rh;
-  doc.line(L, y, R, y); doc.setFont('helvetica', 'italic'); doc.setFontSize(6.4); txt('Please supply the following goods in accordance with the terms & conditions and specifications enclosed along with this order', L + 4, y + 9); y += 12;
+  doc.line(L, y, R, y); doc.setFont('helvetica', 'italic'); doc.setFontSize(6.4); txt(opt.ajak || 'Please supply the following goods in accordance with the terms & conditions and specifications enclosed along with this order', L + 4, y + 9); y += 12;
   doc.rect(L, top, W, y - top);
   // Tabel barang
   y += 14; const cw = [40, 205, 45, 48, 90, 95], cxs = [L]; cw.forEach((w, i) => cxs.push(cxs[i] + w));
@@ -3524,7 +3531,7 @@ async function poPdfDoc(r) {
   y += 15;
   // Ketentuan
   y += 16; doc.setFont('helvetica', 'normal'); doc.setFontSize(7.2);
-  PO_TERMS.forEach((tx, i) => { const ls = doc.splitTextToSize(lat(tx), 440); txt((i + 1) + '.', 100, y); ls.forEach((ln, j) => doc.text(ln, 112, y + j * 9.2)); y += ls.length * 9.2 + 3; });
+  (opt.terms || PO_TERMS).forEach((tx, i) => { const ls = doc.splitTextToSize(lat(tx), 440); txt((i + 1) + '.', 100, y); ls.forEach((ln, j) => doc.text(ln, 112, y + j * 9.2)); y += ls.length * 9.2 + 3; });
   y += 8; doc.setFont('helvetica', 'bold'); txt('Notes:', L + 4, y);
   doc.setFont('helvetica', 'normal'); const nl = D.notes ? doc.splitTextToSize(lat(D.notes), W - 20).slice(0, 6) : []; nl.forEach((ln, i) => doc.text(ln, L + 40, y + i * 9.2));
   const bot = Math.max(y + 60, 640); y = bot;
@@ -3537,7 +3544,7 @@ async function poPdfDoc(r) {
   doc.setFont('helvetica', 'bold'); doc.setFontSize(7.6); txt('For:', (344 + R) / 2, y + 11, { align: 'center' }); txt('CV. Jawara Mata Merah', (344 + R) / 2, y + sh - 12, { align: 'center' });
   y += sh + 10; doc.setFont('helvetica', 'normal'); doc.setFontSize(6.2);
   txt('JL. Lintas Timur Palembang Jambi, RT 005 Dusun II Desa Tampang Baru, Kec. Bayung Lencir, Kab. Musi Banyuasin, Sumatera Selatan. Telp: 085019985554', L + 4, y);
-  const nm = 'PO_' + String(D.no || 'PO').replace(/[^\w\-]+/g, '-');
+  const nm = (opt.awalan || 'PO_') + String(D.no || 'PO').replace(/[^\w\-]+/g, '-');
   return { doc, name: nm };
 }
 async function poPreview(r) {
@@ -3555,6 +3562,22 @@ async function poPreview(r) {
 async function poPrint(r) {
   if (!r) return;
   try { const p = await poPdfDoc(r); saveBlob(p.doc.output('blob'), p.name + '.pdf'); toast('PDF PO berhasil diunduh.'); } catch (e) { toast(e.message || String(e), true); }
+}
+async function soPreview(r) {
+  if (!r) return;
+  try {
+    toast('Menyiapkan pratinjau SO...');
+    const p = await poPdfDoc(soSebagaiPo_(r), SO_OPT), blob = p.doc.output('blob'), url = URL.createObjectURL(blob);
+    if (BPV && BPV.url) URL.revokeObjectURL(BPV.url);
+    BPV = { r, blob, url, name: p.name + '.pdf', generik: 'SO' };
+    $('bpvT').textContent = 'Pratinjau SO (PDF)';
+    $('bpvInfo').textContent = 'SO ' + (r.noSo || '') + ' | ' + (r.client || '');
+    $('bpvFrame').src = url; $('bpv').classList.remove('hidden'); $('toast').classList.add('hidden');
+  } catch (e) { toast(e.message || String(e), true); }
+}
+async function soPrint(r) {
+  if (!r) return;
+  try { const p = await poPdfDoc(soSebagaiPo_(r), SO_OPT); saveBlob(p.doc.output('blob'), p.name + '.pdf'); toast('PDF SO berhasil diunduh.'); } catch (e) { toast(e.message || String(e), true); }
 }
 /* ---------- Cetak Invoice (PDF) ---------- */
 // Rumus Excel terbilang (tanpa macro): nominal diubah per kelompok tiga angka (miliar, juta, ribu, satuan) di kolom bantu tersembunyi
@@ -4327,6 +4350,8 @@ async function act(a, id) {
   if (a === 'pnpdf') return pnPrint(row);
   if (a === 'popv') return poPreview(row);
   if (a === 'popdf') return poPrint(row);
+  if (a === 'sopv') return soPreview(row);
+  if (a === 'sopdf') return soPrint(row);
   if (a === 'bastpv') return bastPreview(row);
   if (a === 'bastpdf') return bastPrint(row);
   if (a === 'invpv') return invPreview(row);
