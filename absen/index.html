@@ -783,6 +783,7 @@ async function buatGambarWa(d, masuk, foto, dir) {
   const waktu = masuk ? d.masuk : d.pulang, lok = lokNama() || '-';
   const baris = [['Nama', ST.nama || '-'], ['Client', lokClient() || '-'], ['Tanggal', fTgl(waktu)], ['Jam', fJam(waktu) + ' WIB'],
     ['Shift', (shift || '-') + ' (' + jamShift + ')' + (masuk && d.dobel ? ' · DOBEL' : '')], ['Unit', plat || '-']];
+  if (ST.roster) baris.splice(4, 0, ['Roster', ST.roster.hari + '/' + ST.roster.total]);   // hari ke-x dari jadwal ON
   if (masuk) baris.push(['KM', ang(km)]);
   else baris.push(['KM', (a.km_masuk != null ? ang(a.km_masuk) : '-') + ' → ' + ang(km)], ['Jarak', ang(d.km) + ' km'], ['Lama kerja', String(d.jam).replace('.', ',') + ' jam']);
   if (masuk && d.telat > 0) baris.push(['Telat', d.telat + ' menit', '#b45309']);
@@ -859,6 +860,7 @@ function teksWa(d, masuk) {
     '📅 ' + fTgl(masuk ? d.masuk : d.pulang) + ' · ' + fJam(masuk ? d.masuk : d.pulang) + ' WIB',
     (shift === 'Malam' ? '🌙' : '☀️') + ' Shift ' + (shift || '-') + ' (' + jamShift + ')' + (masuk && d.dobel ? ' · SHIFT DOBEL' : ''),
     '🚗 ' + (plat || '-')];
+  if (ST.roster) t.splice(3, 0, '🗓️ Roster ' + ST.roster.hari + '/' + ST.roster.total);
   const km = Number($('km').value);
   if (masuk) t.push('🔢 KM ' + ang(km));
   else t.push('🔢 KM ' + (a.km_masuk != null ? ang(a.km_masuk) : '-') + ' → ' + ang(km) + ' (' + ang(d.km) + ' km)', '⏱️ Lama kerja ' + String(d.jam).replace('.', ',') + ' jam');
