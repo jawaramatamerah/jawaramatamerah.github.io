@@ -4346,7 +4346,7 @@ async function abAll(tbl, build) {
     if (d.length < 1000) return out;
   }
 }
-const AB = { v: 'harian', tgl: '', bln: '', client: '', q: '', drv: '', st: '', rows: [], akun: [], lok: [], foto: {} };
+const AB = { v: 'harian', tgl: '', bln: '', client: '', q: '', drv: '', st: '', sh: '', rows: [], akun: [], lok: [], foto: {} };
 const AB_CLS = 'bg-[#0b0e1a] border border-[#2b3150] rounded-lg px-3 py-2 text-sm';
 const abJam = ts => ts ? new Date(ts).toLocaleTimeString('id-ID', { timeZone: 'Asia/Jakarta', hour: '2-digit', minute: '2-digit', hour12: false }).replace('.', ':') : '';
 const abTglJam = ts => ts ? fd(new Date(new Date(ts).getTime() + 7 * 36e5).toISOString().slice(0, 10)) + ' ' + abJam(ts) : '';
@@ -4410,6 +4410,7 @@ const abCocok = r => (!AB.client || r.client === AB.client) && (!AB.q || String(
 
 function abHarianHtml() {
   const rows = AB.rows.filter(abCocok).filter(r => !AB.st || (AB.st === 'Belum pulang' ? r.status === 'Hadir' && r.masuk && !r.pulang : AB.st === 'Telat' ? r.telat_menit > 0 : AB.st === 'Luar lokasi' ? r.masuk_luar || r.pulang_luar : AB.st === 'Beda penugasan' ? r.beda_rencana : AB.st === 'Offline' ? r.masuk_offline || r.pulang_offline : r.status === AB.st))
+    .filter(r => !AB.sh || (AB.sh === 'Siang-Malam' ? AB.rows.some(x => x.driver_id === r.driver_id && x.tanggal === r.tanggal && x.shift !== r.shift && x.shift && r.shift) : r.shift === AB.sh))
     .sort((a, b) => String(a.driver).localeCompare(String(b.driver)));
   const sudah = new Set(AB.rows.map(r => r.driver_id));
   const belum = AB.akun.filter(a => a.aktif && !sudah.has(a.driver_id)).map(a => (DB.drivers || []).find(d => d.id === a.driver_id) || { id: a.driver_id, name: a.driver_id, client: '' }).filter(abCocok);
@@ -4432,6 +4433,7 @@ function abHarianHtml() {
       <label class="block"><span class="text-xs text-slate-400 block">Tanggal</span><input type="date" id="abTgl" value="${AB.tgl}" class="${AB_CLS}"></label>
       <label class="block"><span class="text-xs text-slate-400 block">Client</span><select id="abClient" class="${AB_CLS}"><option value="">Semua client</option>${abClients().map(c => `<option ${c === AB.client ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select></label>
       <label class="block"><span class="text-xs text-slate-400 block">Status</span><select id="abSt" class="${AB_CLS}">${sel}</select></label>
+      <label class="block"><span class="text-xs text-slate-400 block">Shift</span><select id="abSh" class="${AB_CLS}">${[['', 'Semua shift'], ['Siang', 'Siang'], ['Malam', 'Malam'], ['Siang-Malam', 'Siang-Malam (dobel)']].map(([v, l]) => `<option value="${v}" ${v === AB.sh ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
       <label class="block"><span class="text-xs text-slate-400 block">Cari driver</span><input id="abQ" value="${esc(AB.q)}" placeholder="Nama driver" class="${AB_CLS}"></label>
       <button type="button" id="abTambah" class="h-10 px-4 rounded-lg bg-red-600 hover:bg-red-500 text-white text-sm font-semibold">+ Isi manual</button>
  <button type="button" id="abWaHarian" class="h-10 px-4 rounded-lg bg-[#1fa855] hover:brightness-110 text-white text-sm font-semibold">Kirim rekap ke WA</button>
@@ -4865,6 +4867,7 @@ function abPasang() {
   on('#abBln', 'onchange', e => { if (e.target.value) { AB.bln = e.target.value; renderAbsensi(); } });
   on('#abClient', 'onchange', e => { AB.client = e.target.value; renderAbsensi(false); });
   on('#abSt', 'onchange', e => { AB.st = e.target.value; renderAbsensi(false); });
+  on('#abSh', 'onchange', e => { AB.sh = e.target.value; renderAbsensi(false); });
   on('#abQ', 'onchange', e => { AB.q = e.target.value.trim(); renderAbsensi(false); });
   on('#abMuat', 'onclick', () => renderAbsensi());
   on('#abTambah', 'onclick', () => abForm(null, ''));
