@@ -318,6 +318,7 @@
   <!-- Judul halaman, filter, aksi -->
   <section id="pageHead" class="space-y-3">
     <nav id="crumb" aria-label="Posisi halaman"></nav>
+    <div id="subTabs" class="hidden flex-wrap gap-2"></div>
     <div class="flex flex-wrap items-baseline gap-x-3 gap-y-1">
       <h2 id="ttl" class="text-lg sm:text-xl font-semibold"></h2>
       <span id="count" class="text-xs text-slate-400 font-normal"></span>
@@ -1556,6 +1557,9 @@ TABS.splice(0, TABS.length, ...TAB_ORDER.map(k => TABS.find(t => t.k === k)).fil
 // Klik item = pindah ke tab itu dan langsung buka form tambah data
 // Menu yang disembunyikan dari sidebar (data tetap tersimpan; hapus dari daftar ini untuk menampilkan lagi)
 const MENU_SEMBUNYI = ['pemasukan', 'kategori', 'penawaran'];
+// Menu yang digabung ke halaman lain sebagai tab: { menu: halaman induk }. Di sidebar hanya induknya yang tampil
+// (kalau akun tidak punya akses induk, menu tetap tampil sendiri); di atas halaman muncul deretan tab induk + menu gabungan.
+const MENU_GABUNG = window.MENU_GABUNG = { bast: 'units' };
 // Absensi jadi sumber utama Rekap Harian mulai 12 Desember 2026: CCF hanya untuk Matrix Roster (Sinkron CCF tidak dipakai).
 const TGL_ABSENSI_UTAMA = '2026-12-12';
 const hariIniWib = () => new Date(Date.now() + 7 * 36e5).toISOString().slice(0, 10);
@@ -1569,8 +1573,7 @@ const MENUS = [
   ['Administrasi', 'folder', 'text-indigo-400', [
     ['kontrak', 'Upload Kontrak', 'file', 'text-amber-400'],
     ['po', 'Input PO (Rekap PO)', 'filelist', 'text-sky-400'],
-    ['penawaran', 'Input Penawaran', 'filecode', 'text-cyan-400'],
-    ['bast', 'Input BAST', 'file', 'text-rose-400']]],
+    ['penawaran', 'Input Penawaran', 'filecode', 'text-cyan-400']]],
   ['Tagihan', 'card', 'text-emerald-400', [
     ['proforma', 'Proforma Invoice', 'filecode', 'text-emerald-400'],
     ['invoice', 'Input Invoice', 'card', 'text-indigo-400']]],
@@ -1582,6 +1585,7 @@ const MENUS = [
     ['clients', 'Master Client', 'building', 'text-slate-400'],
     ['drivers', 'Driver Master', 'userplus', 'text-emerald-400'],
     ['units', 'Tambah Unit Kendaraan', 'truck', 'text-sky-400'],
+    ['bast', 'Input BAST', 'file', 'text-rose-400'],
     ['identitas', 'Input Identitas', 'idcard', 'text-teal-400']]]
 ];
 // Creator, manager, dan admin boleh input/ubah data sesuai menu yang diizinkan server; hapus data hanya creator dan manager.
@@ -1849,13 +1853,14 @@ function renderChrome() {
 
   // Sidebar: satu navigasi, dikelompokkan (isi dari MENUS + menu sistem); hanya menu yang diizinkan peran
   const sembunyi = MENU_SEMBUNYI;
-  const okKeys = visibleTabs().map(t => t.k).filter(k => !sembunyi.includes(k));
+  const okKeys0 = visibleTabs().map(t => t.k).filter(k => !sembunyi.includes(k));
+  const okKeys = okKeys0.filter(k => !(MENU_GABUNG[k] && okKeys0.includes(MENU_GABUNG[k])));
   const addKeys = new Set(MENUS.flatMap(g => g[3].map(x => x[0])));
   const groups = MENUS.map(([name, icon, , items]) => [name, items.map(x => x[0]).flatMap(k => k === 'timesheet' ? [k, 'rekapgaji'] : k === 'ccf' ? [k, 'absensi', 'papan'] : [k]).concat(name === 'Keuangan & SDM' ? ['rekaplaba'] : [])])
     .concat([['Sistem', ['backup', 'pengaturan', 'users']]]);
   const mkRow = k => {
     const t = TABS.find(x => x.k === k); if (!t) return '';
-    const on = k === cur, add = CAN() && addKeys.has(k) && t.form;
+    const on = k === cur || MENU_GABUNG[cur] === k, add = CAN() && addKeys.has(k) && t.form;
     return `<div class="nav-row${on ? ' on' : ''}"><button type="button" data-k="${k}" title="${esc(t.l)}"${on ? ' aria-current="page"' : ''} class="nav-item">${ic(t.i || 'file', 'w-[18px] h-[18px] flex-none')}<span class="sb-label truncate">${esc(t.l)}</span></button>` +
       (add ? `<button type="button" data-add="${k}" title="Tambah data: ${esc(t.l)}" aria-label="Tambah data ${esc(t.l)}" class="nav-add"><svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button>` : '') + '</div>';
   };
@@ -5517,7 +5522,7 @@ $('mb').addEventListener('click', async e => {
 });
 
 // Pilihan fitur untuk tiap pengguna (dropdown di kolom Akses dan di form Tambah pengguna)
-const AK_GROUPS = [['Operasional', ['dailyLogs', 'absensi', 'ccf', 'timesheet', 'rekapgaji', 'slip', 'matrix']], ['Administrasi', ['kontrak', 'po', 'penawaran', 'bast']], ['Tagihan', ['proforma', 'invoice']], ['Keuangan', ['pemasukan', 'kategori', 'pengeluaran']], ['Master Data', ['clients', 'drivers', 'units', 'identitas']]];
+const AK_GROUPS = [['Operasional', ['dailyLogs', 'absensi', 'ccf', 'timesheet', 'rekapgaji', 'slip', 'matrix']], ['Administrasi', ['kontrak', 'po', 'penawaran']], ['Tagihan', ['proforma', 'invoice']], ['Keuangan', ['pemasukan', 'kategori', 'pengeluaran']], ['Master Data', ['clients', 'drivers', 'units', 'bast', 'identitas']]];
 function aksesPicker(sel) {
   const all = TABS.map(t => t.k).filter(k => !['backup', 'pengaturan', 'users'].includes(k)), used = new Set();
   const groups = AK_GROUPS.map(g => [g[0], g[1].filter(k => all.includes(k))]);
@@ -5768,6 +5773,14 @@ $('view').addEventListener('click', e => { const b = e.target.closest('button[da
     // breadcrumb + tombol kembali
     const t = curTab(), cr = g('crumb');
     if (cr) { cr.innerHTML = cur === 'beranda' ? '' : `<button type="button" class="crumb-back md:hidden" data-k="beranda" aria-label="Kembali ke Beranda">‹ Beranda</button><span class="hidden md:inline"><button type="button" class="crumb-l" data-k="beranda">Beranda</button> › ${esc(GROUP_OF(cur))} › <b class="text-slate-200 font-medium">${esc(t.l)}</b></span>`; }
+    // deretan tab untuk menu gabungan (mis. Master Unit + Rekap BAST)
+    const st = g('subTabs');
+    if (st) {
+      const induk = MENU_GABUNG[cur] || (Object.values(MENU_GABUNG).includes(cur) ? cur : '');
+      const anggota = induk ? [induk].concat(Object.keys(MENU_GABUNG).filter(k => MENU_GABUNG[k] === induk)).filter(hasTab) : [];
+      st.innerHTML = anggota.length > 1 ? anggota.map(k => { const tt = TABS.find(x => x.k === k), on = k === cur; return `<button type="button" data-k="${k}"${on ? ' aria-current="page"' : ''} class="px-3.5 py-2 rounded-lg text-sm font-semibold ${on ? 'bg-red-600 text-white' : 'border border-[#2b3150] text-slate-300 hover:bg-[#1b2033]'}">${esc(tt ? tt.l : k)}</button>`; }).join('') : '';
+      st.classList.toggle('hidden', anggota.length < 2); st.classList.toggle('flex', anggota.length > 1);
+    }
     // bottom bar
     document.querySelectorAll('#bnav [data-k]').forEach(b => { if (b.dataset.k === 'papan' && !hasTab('papan') && hasTab('dailyLogs')) b.dataset.k = 'dailyLogs'; else if (b.dataset.k === 'dailyLogs' && hasTab('papan')) b.dataset.k = 'papan'; b.classList.toggle('on', b.dataset.k === cur); b.classList.toggle('hidden', !hasTab(b.dataset.k)); });
     // ikon pada kolom Aksi (tabel layar lebar); teks asli jadi tooltip
