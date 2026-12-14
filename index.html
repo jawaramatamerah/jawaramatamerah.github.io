@@ -648,7 +648,7 @@ function toDb(k, o, id, isNew) {
 }
 
 /* ---------- Rumus dan pencocokan (disalin dari Code.gs) ---------- */
-const DEFAULTS = { TARIF_CALLOUT: 250000, TARIF_OVERTIME: 20000, ROSTER_ON_DAYS: 20, ROSTER_OFF_DAYS: 10, ALERT_DAYS: 30, ALERT_EMAIL: '', BACKUP_EMAIL: '', BOSS_WA: '', AUTO_HARIAN: 'Ya', AUTO_HARIAN_MULAI: '', COMPANY_NAME: 'CV. Jawara Mata Merah', COMPANY_ADDRESS: 'Jl. Lintas Timur Palembang - Jambi, Bayung Lencir, Muba', INV_BANK: 'BRI', INV_ATAS_NAMA: 'CV. JAWARA MATA MERAH', INV_REK: '', INV_TTD: 'RANDI SAPUTRA' };
+const DEFAULTS = { TARIF_CALLOUT: 250000, TARIF_OVERTIME: 20000, ROSTER_ON_DAYS: 20, ROSTER_OFF_DAYS: 10, ROSTER_INGAT_AWAL: 7, ROSTER_INGAT_AKHIR: 3, ALERT_DAYS: 30, ALERT_EMAIL: '', BACKUP_EMAIL: '', BOSS_WA: '', AUTO_HARIAN: 'Ya', AUTO_HARIAN_MULAI: '', COMPANY_NAME: 'CV. Jawara Mata Merah', COMPANY_ADDRESS: 'Jl. Lintas Timur Palembang - Jambi, Bayung Lencir, Muba', INV_BANK: 'BRI', INV_ATAS_NAMA: 'CV. JAWARA MATA MERAH', INV_REK: '', INV_TTD: 'RANDI SAPUTRA' };
 async function settings_() {
   const o = Object.assign({}, DEFAULTS);
   const rows = must(await sb.from('settings').select('key,value'));
@@ -1161,7 +1161,7 @@ const API = {
 
   async saveSettings(o) {
     const c = await me_(); if (c.role !== 'creator') throw denied();
-    const num = ['TARIF_CALLOUT', 'TARIF_OVERTIME', 'ROSTER_ON_DAYS', 'ROSTER_OFF_DAYS', 'ALERT_DAYS'], rows = [];
+    const num = ['TARIF_CALLOUT', 'TARIF_OVERTIME', 'ROSTER_ON_DAYS', 'ROSTER_OFF_DAYS', 'ROSTER_INGAT_AWAL', 'ROSTER_INGAT_AKHIR', 'ALERT_DAYS'], rows = [];
     Object.keys(DEFAULTS).forEach(k => {
       if (!(k in o)) return;
       let v = String(o[k] == null ? '' : o[k]).trim();
@@ -1465,6 +1465,8 @@ const SET = [
   ['TARIF_OVERTIME', 'Tarif overtime default (Rp)', 'number'],
   ['ROSTER_ON_DAYS', 'Lama roster ON (hari)', 'number'],
   ['ROSTER_OFF_DAYS', 'Lama roster OFF (hari)', 'number'],
+  ['ROSTER_INGAT_AWAL', 'Pengingat awal driver pengganti: H- berapa sebelum batas ON (kuning, cari pengganti)', 'number'],
+  ['ROSTER_INGAT_AKHIR', 'Pengingat akhir driver pengganti: H- berapa sebelum batas ON (merah, pengganti harus pasti)', 'number'],
   ['ALERT_DAYS', 'Peringatan dokumen (hari sebelum habis)', 'number'],
   ['ALERT_EMAIL', 'Email penerima pengingat (pisahkan dengan koma)', 'text'],
   ['BOSS_WA', 'Nomor WA Bos untuk laporan (contoh 081234567890, pisahkan dengan koma)', 'text'],
@@ -1711,7 +1713,11 @@ const XFV = {};
 const lsGet = k => { try { return localStorage.getItem(k); } catch (e) { return null; } }, lsSet = (k, v) => { try { localStorage.setItem(k, v); } catch (e) { } };
 let _UA = null;
 const rosterLimit = () => Number(DB.settings && DB.settings.ROSTER_ON_DAYS) || 20;
-const rosterDue = d => d.status === 'ON_ROSTER' && (Number(d.rosterDay) || 0) >= rosterLimit() - 3; // mendekati = 3 hari sebelum batas ON, sampai yang sudah lewat
+const rosterIngatAwal = () => { const v = Number(DB.settings && DB.settings.ROSTER_INGAT_AWAL); return v >= 0 && DB.settings.ROSTER_INGAT_AWAL !== '' && DB.settings.ROSTER_INGAT_AWAL != null ? v : 7; };
+const rosterIngatAkhir = () => { const v = Number(DB.settings && DB.settings.ROSTER_INGAT_AKHIR); return v >= 0 && DB.settings.ROSTER_INGAT_AKHIR !== '' && DB.settings.ROSTER_INGAT_AKHIR != null ? v : 3; };
+// Tingkat pengingat driver pengganti menurut hari roster ON: 0 aman, 1 H-awal (kuning), 2 H-akhir (merah), 3 lewat batas
+const rosterTingkat = day => { const on = rosterLimit(); day = Number(day) || 0; return day > on ? 3 : day >= on - rosterIngatAkhir() ? 2 : day >= on - rosterIngatAwal() ? 1 : 0; };
+const rosterDue = d => d.status === 'ON_ROSTER' && rosterTingkat(d.rosterDay) > 0; // mulai pengingat awal (H-7) sampai yang sudah lewat
 const unitAssigned = () => { if (!_UA || _UA.src !== DB.drivers) _UA = { src: DB.drivers, set: new Set(DB.drivers.map(d => String(d.platKendaraan || '').trim().toLowerCase()).filter(Boolean)) }; return _UA.set; };
 let XF_HTML = '';
 function renderXf() {
@@ -1910,7 +1916,8 @@ function renderChrome() {
   const chips = [];
   const addChip = (txt, sev, tab, xf, val) => chips.push({ txt, sev, tab, xf, val });
   if (docs) { let exp = 0; DB.drivers.forEach(d => ['mcuExp', 'hseoExp', 'simperExp'].forEach(f => { if (d[f] && daysTo(d[f]) < 0) exp++; })); addChip(`${docs} dokumen driver berakhir (≤ ${DB.settings.ALERT_DAYS} hari / lewat)`, exp ? 'bad' : 'warn', 'drivers', 'dokexp', 'Segera / sudah berakhir'); }
-  if (has('drivers')) { const od = rosterLimit(), L = DB.drivers.filter(rosterDue), over = L.filter(d => (Number(d.rosterDay) || 0) > od).length; if (L.length) addChip(`${L.length} driver mendekati / lewat ${od} hari CCF` + (over ? ` (${over} sudah lewat)` : ''), over ? 'bad' : 'warn', 'drivers', 'rosterdue', 'Mendekati / lewat batas ON'); }
+  if (has('drivers')) { const L = DB.drivers.filter(rosterDue), n = t => L.filter(d => rosterTingkat(d.rosterDay) === t).length, n1 = n(1), n2 = n(2), n3 = n(3);
+    if (L.length) addChip(`${L.length} driver perlu pengganti: ` + [n1 && `${n1} H-${rosterIngatAwal()} (cari pengganti)`, n2 && `${n2} H-${rosterIngatAkhir()} (pastikan pengganti)`, n3 && `${n3} lewat ${rosterLimit()} hari`].filter(Boolean).join(', '), n2 || n3 ? 'bad' : 'warn', 'drivers', 'rosterdue', 'Mendekati / lewat batas ON'); }
   if (noDriver) addChip(`${noDriver} unit aktif belum punya driver`, 'warn', 'units', 'unitfree', 'Aktif tanpa driver');
   if (late && has('invoice')) addChip(`${late} invoice lewat jatuh tempo`, 'bad', 'invoice', 'istatus', 'Lewat Jatuh Tempo');
   if (has('kontrak')) { const L = (DB.kontrak || []).filter(r => ['Segera Berakhir', 'Berakhir'].includes(ktrStatus(r))); if (L.length) addChip(`${L.length} kontrak client segera / sudah berakhir`, L.some(r => ktrStatus(r) === 'Berakhir') ? 'bad' : 'warn', 'kontrak'); }
@@ -2048,6 +2055,8 @@ function renderMatrix() {
     const cells = Array.from({ length: n }, (_, i) => `<span class="w-4 h-4 rounded-sm inline-block flex-none ${i < on ? 'bg-emerald-600/60' : 'bg-slate-600/60'} ${i + 1 === pos ? 'ring-2 ring-amber-400' : ''}"></span>`).join('');
     let note = d.rosterSince ? ` &middot; sejak ${esc(fd(d.rosterSince))}` : '';
     if (d.rosterAuto && isOn && day > on) note += ` <span class="text-red-300">&middot; lewat ${day - on} hari, waktunya demob</span>`;
+    else if (isOn && rosterTingkat(day) === 2) note += ` <span class="text-red-300">&middot; H-${on - day}: pastikan driver pengganti</span>`;
+    else if (isOn && rosterTingkat(day) === 1) note += ` <span class="text-amber-300">&middot; H-${on - day}: cari driver pengganti</span>`;
     if (d.rosterAuto && !isOn && day > off) note += ' <span class="text-sky-300">&middot; siap mobilisasi</span>';
     return `<div class="flex items-center gap-3"><span class="w-40 sm:w-48 truncate flex-none">${esc(d.name)}</span><div class="flex gap-0.5">${cells}</div><span class="text-xs text-slate-400 whitespace-nowrap">${esc(d.status || '-')} H${day}${d.platKendaraan ? ' &middot; ' + esc(d.platKendaraan) : ''}${note}</span></div>`;
   }).join('') : '<p class="text-slate-400 p-5">' + (DB.drivers.length ? 'Tidak ada driver yang cocok dengan filter.' : 'Belum ada data driver.') + '</p>') + '</div>';
@@ -3188,7 +3197,7 @@ function exportDataRaw() {
     head = ['No.', 'Nama', 'Client', 'PTS-ID', 'Status Roster', 'Hari ke-', 'Sejak', 'Unit', 'Catatan'];
     rows = matrixRows().map((d, i) => {
       const isOn = d.status === 'ON_ROSTER', day = Number(d.rosterDay) || 0;
-      const note = d.rosterAuto && isOn && day > on ? 'Lewat ' + (day - on) + ' hari, waktunya demob' : d.rosterAuto && !isOn && day > off ? 'Siap mobilisasi' : '';
+      const note = d.rosterAuto && isOn && day > on ? 'Lewat ' + (day - on) + ' hari, waktunya demob' : isOn && rosterTingkat(day) === 2 ? 'H-' + (on - day) + ': pastikan driver pengganti' : isOn && rosterTingkat(day) === 1 ? 'H-' + (on - day) + ': cari driver pengganti' : d.rosterAuto && !isOn && day > off ? 'Siap mobilisasi' : '';
       return [i + 1, d.name, d.client || '', d.ptsId || '', d.status || '-', day, d.rosterSince ? fd(d.rosterSince) : '', d.platKendaraan || '', note];
     });
     if (rfx === 'ON_ROSTER') info.push('Roster: ON (' + on + ' hari kerja)');
@@ -4394,10 +4403,11 @@ function abRosterHtml() {
       const r = abRosterHari(tgls, t), absen = tgls.includes(t);
       if (!r) return '<td class="px-1 py-1 text-center text-slate-600">·</td>';
       if (!r.on) return `<td class="px-1 py-1 text-center"><span class="inline-block min-w-[26px] rounded bg-slate-700/60 text-slate-400 text-[11px] px-1" title="OFF hari ke-${r.hari}">OFF</span></td>`;
-      const lewat = r.hari > tot;
-      return `<td class="px-1 py-1 text-center"><span class="inline-block min-w-[26px] rounded px-1 text-[11px] font-semibold ${absen ? (lewat ? 'bg-red-600/70 text-white' : 'bg-emerald-600/70 text-white') : 'border border-amber-400/60 text-amber-300'}" title="${absen ? 'Absen' : 'Tidak absen'} · roster ${r.hari}/${tot}">${r.hari}</span></td>`;
+      const tk = rosterTingkat(r.hari), warna = ['bg-emerald-600/70 text-white', 'bg-amber-400/80 text-black', 'bg-red-600/70 text-white', 'bg-red-900 text-red-100'][tk];
+      return `<td class="px-1 py-1 text-center"><span class="inline-block min-w-[26px] rounded px-1 text-[11px] font-semibold ${absen ? warna : 'border border-slate-400/60 text-slate-300'}" title="${absen ? 'Absen' : 'Tidak absen'} · roster ${r.hari}/${tot}">${r.hari}</span></td>`;
     }).join('');
-    const st = kini ? (kini.on ? badge(`ON ${kini.hari}/${tot}`, kini.hari > tot ? 'bg-red-600/30 text-red-300' : 'bg-emerald-600/30 text-emerald-300') : badge(`OFF ${kini.hari} hari`, 'bg-slate-600/40 text-slate-300')) : badge('Belum absen', 'bg-slate-600/40 text-slate-300');
+    const tkK = kini && kini.on ? rosterTingkat(kini.hari) : 0, ingat = ['', ` · H-${tot - (kini && kini.hari)}: cari pengganti`, ` · H-${tot - (kini && kini.hari)}: pastikan pengganti`, ' · lewat batas, waktunya OFF'][tkK];
+    const st = kini ? (kini.on ? badge(`ON ${kini.hari}/${tot}${ingat}`, ['bg-emerald-600/30 text-emerald-300', 'bg-amber-500/25 text-amber-300', 'bg-red-600/30 text-red-300', 'bg-red-600/40 text-red-200'][tkK]) : badge(`OFF ${kini.hari} hari`, 'bg-slate-600/40 text-slate-300')) : badge('Belum absen', 'bg-slate-600/40 text-slate-300');
     return `<tr class="border-t border-[#20253a]"><td class="px-3 py-2 sticky left-0 bg-[#121626] whitespace-nowrap"><b>${esc(d.name)}</b><div class="text-[11px] text-slate-400">${esc(d.client || '')}</div><div class="mt-1">${st}</div></td>${sel}</tr>`;
   }).join('');
   return `<div class="flex flex-wrap items-end gap-2">
@@ -4405,7 +4415,7 @@ function abRosterHtml() {
       <button type="button" id="abMuat" class="h-10 px-4 rounded-lg border border-[#2b3150] text-slate-200 hover:bg-[#1b2033] text-sm">Muat ulang</button></div>
     <p class="text-xs text-slate-400">Roster dihitung dari absen driver: hari ke-1 = absen pertama setelah OFF, naik tiap hari; 3 hari tanpa absen = OFF. Jadwal ON ${tot} hari.
       Uji coba: hanya ${drv.length} driver.</p>
-    <p class="text-xs text-slate-400 space-x-3"><span><span class="inline-block w-3 h-3 rounded bg-emerald-600/70 align-middle"></span> absen</span><span><span class="inline-block w-3 h-3 rounded border border-amber-400/60 align-middle"></span> tidak absen (masih ON)</span><span><span class="inline-block w-3 h-3 rounded bg-red-600/70 align-middle"></span> lewat ${tot} hari</span><span><span class="inline-block w-3 h-3 rounded bg-slate-700/60 align-middle"></span> OFF</span></p>
+    <p class="text-xs text-slate-400 space-x-3"><span><span class="inline-block w-3 h-3 rounded bg-emerald-600/70 align-middle"></span> absen</span><span><span class="inline-block w-3 h-3 rounded bg-amber-400/80 align-middle"></span> H-${rosterIngatAwal()}: cari pengganti</span><span><span class="inline-block w-3 h-3 rounded bg-red-600/70 align-middle"></span> H-${rosterIngatAkhir()}: pastikan pengganti</span><span><span class="inline-block w-3 h-3 rounded bg-red-900 align-middle"></span> lewat ${tot} hari</span><span><span class="inline-block w-3 h-3 rounded border border-slate-400/60 align-middle"></span> tidak absen (masih ON)</span><span><span class="inline-block w-3 h-3 rounded bg-slate-700/60 align-middle"></span> OFF</span></p>
     <div class="overflow-x-auto rounded-xl border border-[#20253a]"><table class="text-xs text-slate-200"><thead><tr><th class="px-3 py-2 text-left sticky left-0 bg-[#121626]">Driver</th>${th}</tr></thead><tbody>${tr}</tbody></table></div>`;
 }
 const abAkhirBulan = ym => { const [y, m] = ym.split('-').map(Number); return ym + '-' + String(new Date(Date.UTC(y, m, 0)).getUTCDate()).padStart(2, '0'); };
