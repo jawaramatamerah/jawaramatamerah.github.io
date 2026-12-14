@@ -32,3 +32,11 @@
   Cache-Control: no-cache
 /pengeluaran/manifest.webmanifest
   Cache-Control: no-cache
+
+# Checklist harian admin driver
+/checklist/
+  Cache-Control: no-cache
+/checklist/index.html
+  Cache-Control: no-cache
+/checklist/manifest.webmanifest
+  Cache-Control: no-cache
