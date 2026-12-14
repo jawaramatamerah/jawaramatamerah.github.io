@@ -678,8 +678,8 @@ function waNum_(v) {
   return /^62\d{8,13}$/.test(d) ? d : '';
 }
 const waFor_ = (slip, idl) => { const x = pickId_(slip, idl, i => waNum_(i.hp)); return x ? waNum_(x.hp) : ''; };
-// Uji coba roster otomatis dari absensi: harus sama dengan app.roster_uji() di database
-const ROSTER_ABSEN_IDS = ['DRV-88cee7e5', 'DRV-UJICOBA'];
+// Uji coba roster otomatis dari absensi: harus sama dengan app.roster_uji() di database (dipakai juga di skrip tampilan)
+const ROSTER_ABSEN_IDS = window.ROSTER_ABSEN_IDS = ['DRV-88cee7e5', 'DRV-UJICOBA'];
 function rosterFromCcf_(drivers, ccf, todayIso) {
   const key = v => String(v || '').toLowerCase().replace(/[^a-z0-9]/g, '');
   const byPts = {}, byName = {};
