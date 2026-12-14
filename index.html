@@ -4368,6 +4368,46 @@ const abHpIdt = d => { const c = (AB.idt || []).filter(i => abKunciNama(i.nama) 
 const abHp = d => abHpIdt(d);
 const abNamaDrv = id => ((DB.drivers || []).find(d => d.id === id) || {}).name || '';
 const abBulanIni = () => today().slice(0, 7);
+const abGeserTgl = (iso, n) => new Date(Date.parse(iso + 'T00:00:00Z') + n * 864e5).toISOString().slice(0, 10);
+const abSelisihHari = (a, b) => Math.round((Date.parse(a + 'T00:00:00Z') - Date.parse(b + 'T00:00:00Z')) / 864e5);
+// Roster dari absensi (sama dengan app.roster_hari_absen): hari ke-1 = absen pertama setelah OFF, naik per hari kalender;
+// 3 hari atau lebih tanpa absen = OFF. Hasil: { on, hari } untuk tanggal x, atau null bila belum pernah absen.
+function abRosterHari(tgls, x) {
+  const sebelum = tgls.filter(t => t <= x); if (!sebelum.length) return null;
+  const last = sebelum[sebelum.length - 1];
+  if (abSelisihHari(x, last) > 3) return { on: false, hari: abSelisihHari(x, last) };
+  let mulai = last;
+  for (let i = sebelum.length - 2; i >= 0 && abSelisihHari(mulai, sebelum[i]) <= 3; i--) mulai = sebelum[i];
+  return { on: true, hari: abSelisihHari(x, mulai) + 1 };
+}
+function abRosterHtml() {
+  const tot = Number(DB.settings.ROSTER_ON_DAYS) || 20, akhir = abAkhirBulan(AB.bln), hariIni = today();
+  const n = Number(akhir.slice(8)), hari = Array.from({ length: n }, (_, i) => AB.bln + '-' + String(i + 1).padStart(2, '0'));
+  const HR = ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'];
+  const drv = ROSTER_ABSEN_IDS.map(id => (DB.drivers || []).find(d => d.id === id) || { id, name: id, client: '' });
+  const th = hari.map(t => { const w = new Date(t + 'T00:00:00Z').getUTCDay(); return `<th class="px-1 py-1 text-center font-normal ${w === 0 ? 'text-red-300' : 'text-slate-400'} ${t === hariIni ? 'bg-sky-600/30' : ''}"><div class="text-[10px]">${HR[w]}</div><div class="font-semibold">${Number(t.slice(8))}</div></th>`; }).join('');
+  const tr = drv.map(d => {
+    const tgls = [...new Set(AB.rows.filter(r => r.driver_id === d.id).map(r => r.tanggal))].sort();
+    const kini = abRosterHari(tgls, hariIni);
+    const sel = hari.map(t => {
+      if (t > hariIni) return '<td class="px-1 py-1"></td>';
+      const r = abRosterHari(tgls, t), absen = tgls.includes(t);
+      if (!r) return '<td class="px-1 py-1 text-center text-slate-600">·</td>';
+      if (!r.on) return `<td class="px-1 py-1 text-center"><span class="inline-block min-w-[26px] rounded bg-slate-700/60 text-slate-400 text-[11px] px-1" title="OFF hari ke-${r.hari}">OFF</span></td>`;
+      const lewat = r.hari > tot;
+      return `<td class="px-1 py-1 text-center"><span class="inline-block min-w-[26px] rounded px-1 text-[11px] font-semibold ${absen ? (lewat ? 'bg-red-600/70 text-white' : 'bg-emerald-600/70 text-white') : 'border border-amber-400/60 text-amber-300'}" title="${absen ? 'Absen' : 'Tidak absen'} · roster ${r.hari}/${tot}">${r.hari}</span></td>`;
+    }).join('');
+    const st = kini ? (kini.on ? badge(`ON ${kini.hari}/${tot}`, kini.hari > tot ? 'bg-red-600/30 text-red-300' : 'bg-emerald-600/30 text-emerald-300') : badge(`OFF ${kini.hari} hari`, 'bg-slate-600/40 text-slate-300')) : badge('Belum absen', 'bg-slate-600/40 text-slate-300');
+    return `<tr class="border-t border-[#20253a]"><td class="px-3 py-2 sticky left-0 bg-[#121626] whitespace-nowrap"><b>${esc(d.name)}</b><div class="text-[11px] text-slate-400">${esc(d.client || '')}</div><div class="mt-1">${st}</div></td>${sel}</tr>`;
+  }).join('');
+  return `<div class="flex flex-wrap items-end gap-2">
+      <label class="block"><span class="text-xs text-slate-400 block">Bulan</span><input type="month" id="abBln" value="${AB.bln}" class="${AB_CLS}"></label>
+      <button type="button" id="abMuat" class="h-10 px-4 rounded-lg border border-[#2b3150] text-slate-200 hover:bg-[#1b2033] text-sm">Muat ulang</button></div>
+    <p class="text-xs text-slate-400">Roster dihitung dari absen driver: hari ke-1 = absen pertama setelah OFF, naik tiap hari; 3 hari tanpa absen = OFF. Jadwal ON ${tot} hari.
+      Uji coba: hanya ${drv.length} driver.</p>
+    <p class="text-xs text-slate-400 space-x-3"><span><span class="inline-block w-3 h-3 rounded bg-emerald-600/70 align-middle"></span> absen</span><span><span class="inline-block w-3 h-3 rounded border border-amber-400/60 align-middle"></span> tidak absen (masih ON)</span><span><span class="inline-block w-3 h-3 rounded bg-red-600/70 align-middle"></span> lewat ${tot} hari</span><span><span class="inline-block w-3 h-3 rounded bg-slate-700/60 align-middle"></span> OFF</span></p>
+    <div class="overflow-x-auto rounded-xl border border-[#20253a]"><table class="text-xs text-slate-200"><thead><tr><th class="px-3 py-2 text-left sticky left-0 bg-[#121626]">Driver</th>${th}</tr></thead><tbody>${tr}</tbody></table></div>`;
+}
 const abAkhirBulan = ym => { const [y, m] = ym.split('-').map(Number); return ym + '-' + String(new Date(Date.UTC(y, m, 0)).getUTCDate()).padStart(2, '0'); };
 const abCsv = (rows) => '﻿' + rows.map(r => r.map(v => { const s = v == null ? '' : String(v); return /[;"\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; }).join(';')).join('\r\n');
 const abSaveCsv = (rows, name) => saveBlob(new Blob([abCsv(rows)], { type: 'text/csv;charset=utf-8' }), name);
@@ -4386,6 +4426,8 @@ async function abMuatRows() {
   if (AB.v === 'harian') AB.rows = await abAll('absensi', q => q.eq('tanggal', AB.tgl));
   else if (AB.v === 'rekap') AB.rows = await abAll('absensi', q => q.gte('tanggal', AB.bln + '-01').lte('tanggal', abAkhirBulan(AB.bln)));
   else if (AB.v === 'lembur') AB.rows = await abAll('absensi', q => q.not('lembur_status', 'is', null).gte('tanggal', AB.bln + '-01').lte('tanggal', abAkhirBulan(AB.bln)));
+  else if (AB.v === 'roster') AB.rows = await abAll('absensi', q => q.in('driver_id', ROSTER_ABSEN_IDS).eq('status', 'Hadir').not('masuk', 'is', null)
+    .gte('tanggal', abGeserTgl(AB.bln + '-01', -120)).lte('tanggal', abAkhirBulan(AB.bln)));
   else AB.rows = [];
 }
 async function abMuatMenunggu() { // jumlah lembur menunggu (semua bulan) untuk angka di tab
@@ -4403,8 +4445,8 @@ async function renderAbsensi(muatUlang) {
   if (cur !== 'absensi') return;
   const tab = (k, l) => `<button type="button" data-abv="${k}" class="px-3.5 py-2 rounded-lg text-sm font-semibold ${AB.v === k ? 'bg-red-600 text-white' : 'border border-[#2b3150] text-slate-300 hover:bg-[#1b2033]'}">${l}</button>`;
   if (AB.v === 'cetak') AB.v = 'rekap';   // tab cetak sudah digabung ke Rekap & Cetak
-  const body = AB.v === 'harian' ? abHarianHtml() : AB.v === 'rekap' ? abRekapHtml() : AB.v === 'lembur' ? abLemburHtml() : AB.v === 'akun' ? abAkunHtml() : abLokasiHtml();
-  $('view').innerHTML = `<div class="p-4 sm:p-6 space-y-4"><div class="flex flex-wrap gap-2">${tab('harian', 'Harian')}${tab('lembur', 'Persetujuan Lembur' + (AB.nMenunggu ? ` <span class="ml-1 px-1.5 rounded-full bg-amber-400 text-black text-xs">${AB.nMenunggu}</span>` : ''))}${tab('rekap', 'Rekap & Cetak')}${tab('akun', 'Akun Driver')}${tab('lokasi', 'Lokasi Absen')}</div>${body}</div>`;
+  const body = AB.v === 'harian' ? abHarianHtml() : AB.v === 'rekap' ? abRekapHtml() : AB.v === 'lembur' ? abLemburHtml() : AB.v === 'roster' ? abRosterHtml() : AB.v === 'akun' ? abAkunHtml() : abLokasiHtml();
+  $('view').innerHTML = `<div class="p-4 sm:p-6 space-y-4"><div class="flex flex-wrap gap-2">${tab('harian', 'Harian')}${tab('lembur', 'Persetujuan Lembur' + (AB.nMenunggu ? ` <span class="ml-1 px-1.5 rounded-full bg-amber-400 text-black text-xs">${AB.nMenunggu}</span>` : ''))}${tab('rekap', 'Rekap & Cetak')}${tab('roster', 'Matrix Roster')}${tab('akun', 'Akun Driver')}${tab('lokasi', 'Lokasi Absen')}</div>${body}</div>`;
   abPasang();
 }
 const abClients = () => [...new Set((DB.clients || []).map(c => c.nama).concat(AB.rows.map(r => r.client), AB.lok.map(l => l.client)).filter(Boolean))].sort();
