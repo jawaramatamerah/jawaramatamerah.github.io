@@ -785,7 +785,7 @@ async function prep_(k, o, id) {
     if (ch) o.keterangan = p.sisa;
   } else if (k === 'penawaran') {
     const it = pnItems_(o);
-    if (it.length) { if (it.some(x => !(x.harga > 0))) throw new Error('Rincian item: setiap baris wajib berisi harga satuan (Uraian | Qty | Satuan | Harga).'); o.nilai = it.reduce((t, x) => t + x.total, 0); }
+    if (it.length) { if (it.some(x => !(x.harga > 0))) throw new Error('Item Quotation: setiap baris yang diisi uraiannya wajib berisi harga satuan.'); o.nilai = it.reduce((t, x) => t + x.total, 0); }
     else if (!(Number(o.nilai) > 0) && Number(o.qty) > 0 && Number(o.harga) > 0) o.nilai = Number(o.qty) * Number(o.harga);
     if ((await others()).some(x => norm(x.client) === norm(o.client) && norm(x.noPenawaran) === norm(o.noPenawaran))) throw new Error('No. Quotation "' + o.noPenawaran + '" sudah tercatat untuk client ini.');
     if (!['Draft', 'Terkirim', 'Disetujui', 'Ditolak', 'Kedaluwarsa', 'Dibatalkan'].includes(o.status)) o.status = 'Draft';
@@ -2258,6 +2258,53 @@ function openForm(row) {
     const cSel = f.querySelector('select[data-cm]'); if (cSel) cSel.addEventListener('change', auto); // pilihan client mengisi kolom tersembunyi tanpa event change
     f.elements['tanggal'].addEventListener('change', auto);
     auto();
+  }
+  if (cur === 'penawaran') { // Tabel Item Quotation: menggantikan isian Jumlah/Satuan/Harga/Nilai/Rincian (disimpan ke kolom rincian)
+    const f = $('mf'), el = n => f.elements[n], lab = n => el(n) && el(n).closest('label');
+    ['qty', 'satuan', 'harga', 'nilai', 'rincian'].forEach(n => { const l = lab(n); if (l) l.classList.add('hidden'); });
+    const rp0 = n => Number(n || 0).toLocaleString('id-ID'), angka = v => Number(String(v || '').replace(/[^\d]/g, '')) || 0;
+    let rows = (window.pnItems_(row).length ? window.pnItems_(row) : (Number(row.harga) > 0 || Number(row.nilai) > 0) ? [{ uraian: row.perihal || '', qty: Number(row.qty) || 1, satuan: row.satuan || 'Unit', harga: Number(row.harga) || Number(row.nilai) || 0, total: Number(row.nilai) || 0 }] : [])
+      .map(x => ({ uraian: x.uraian, qty: x.qty, satuan: x.satuan, harga: x.harga, total: x.total, manual: x.total !== x.qty * x.harga }));
+    if (!rows.length) rows = [{ uraian: '', qty: 1, satuan: 'Bulan', harga: 0, total: 0, manual: false }];
+    const box = document.createElement('div'); box.className = 'block sm:col-span-2'; box.id = 'pnItemBox';
+    const pl = lab('perihal'); (pl ? pl : lab('nilai')).insertAdjacentElement('afterend', box);
+    const ic2 = 'w-full bg-[#0b0e1a] border border-[#2b3150] rounded-lg p-2 mt-1 text-sm';
+    const simpan = () => {
+      const isi = rows.filter(x => String(x.uraian).trim());
+      el('rincian').value = isi.map(x => [String(x.uraian).replace(/\|/g, '/').replace(/\s+/g, ' ').trim(), x.qty || 1, String(x.satuan || '').replace(/\|/g, '/'), x.harga || 0, x.total || 0].join(' | ')).join('\n');
+      const tot = isi.reduce((t, x) => t + (Number(x.total) || 0), 0);
+      el('nilai').value = tot || ''; el('qty').value = ''; el('harga').value = ''; el('satuan').value = '';
+      const g = $('pnGrand'); if (g) g.textContent = 'Rp ' + rp0(tot);
+    };
+    const gambar = () => {
+      box.innerHTML = `<span class="text-xs text-slate-400">Item Quotation * <span class="text-slate-500">(satu baris = satu item; Total terisi otomatis Jumlah x Harga, bisa diubah mis. 2 unit x 4 bulan)</span></span>` +
+        rows.map((x, i) => `<div class="mt-2 rounded-lg border border-[#2b3150] p-2.5" data-i="${i}">
+          <div class="flex items-center justify-between text-xs text-slate-400"><b class="text-slate-300">Item ${i + 1}</b>${rows.length > 1 ? `<button type="button" data-hapus="${i}" class="text-red-300 hover:text-red-200 px-1">Hapus baris</button>` : ''}</div>
+          <label class="block mt-1"><span class="text-xs text-slate-400">Uraian</span><input data-f="uraian" value="${esc(x.uraian)}" placeholder="Contoh: Rental Pajero 3 Unit, periode Nov 2026 - Mar 2027" class="${ic2}"></label>
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 mt-1">
+            <label class="block"><span class="text-xs text-slate-400">Jumlah</span><input data-f="qty" type="number" min="0" step="any" value="${esc(x.qty)}" class="${ic2}"></label>
+            <label class="block"><span class="text-xs text-slate-400">Satuan</span><input data-f="satuan" value="${esc(x.satuan)}" placeholder="Bulan" class="${ic2}"></label>
+            <label class="block"><span class="text-xs text-slate-400">Harga satuan (Rp)</span><input data-f="harga" inputmode="numeric" value="${x.harga ? rp0(x.harga) : ''}" class="${ic2}"></label>
+            <label class="block"><span class="text-xs text-slate-400">Total (Rp)</span><input data-f="total" inputmode="numeric" value="${x.total ? rp0(x.total) : ''}" class="${ic2}"></label>
+          </div></div>`).join('') +
+        `<div class="mt-2 flex items-center justify-between gap-2"><button type="button" id="pnTambah" class="px-3 py-2 rounded-lg border border-[#2b3150] text-sky-300 hover:bg-[#1b2033] text-sm font-semibold">+ Tambah baris</button>
+          <span class="text-sm text-slate-300">Total: <b id="pnGrand" class="text-cyan-300"></b></span></div>`;
+      simpan();
+    };
+    box.addEventListener('input', e => {
+      const inp = e.target, w = inp.closest('[data-i]'); if (!w || !inp.dataset.f) return;
+      const x = rows[Number(w.dataset.i)], fl = inp.dataset.f;
+      if (fl === 'uraian' || fl === 'satuan') x[fl] = inp.value;
+      else if (fl === 'qty') x.qty = Number(inp.value) || 0;
+      else { const n = angka(inp.value); x[fl] = n; inp.value = n ? rp0(n) : ''; if (fl === 'total') x.manual = n > 0 && n !== x.qty * x.harga; }
+      if ((fl === 'qty' || fl === 'harga') && !x.manual) { x.total = (x.qty || 0) * (x.harga || 0); const ti = w.querySelector('[data-f="total"]'); if (ti) ti.value = x.total ? rp0(x.total) : ''; }
+      simpan();
+    });
+    box.addEventListener('click', e => {
+      if (e.target.id === 'pnTambah') { rows.push({ uraian: '', qty: rows.length ? rows[rows.length - 1].qty : 1, satuan: rows.length ? rows[rows.length - 1].satuan : 'Bulan', harga: 0, total: 0, manual: false }); gambar(); const u = box.querySelectorAll('[data-f="uraian"]'); if (u.length) u[u.length - 1].focus(); }
+      const h = e.target.closest('[data-hapus]'); if (h && confirm('Hapus baris item ' + (Number(h.dataset.hapus) + 1) + '?')) { rows.splice(Number(h.dataset.hapus), 1); gambar(); }
+    });
+    gambar();
   }
   if (cur === 'bast' && !row.id) { // No. BAST otomatis per client: 001/BAST-JMM/<SINGKATAN CLIENT>/<bulan romawi>/<tahun>
     const f = $('mf'), RM = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII'];
