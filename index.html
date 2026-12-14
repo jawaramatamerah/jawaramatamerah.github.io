@@ -1571,7 +1571,7 @@ TABS.splice(0, TABS.length, ...TAB_ORDER.map(k => TABS.find(t => t.k === k)).fil
 const MENU_SEMBUNYI = ['pemasukan', 'kategori', 'penawaran'];
 // Menu yang digabung ke halaman lain sebagai tab: { menu: halaman induk }. Di sidebar hanya induknya yang tampil
 // (kalau akun tidak punya akses induk, menu tetap tampil sendiri); di atas halaman muncul deretan tab induk + menu gabungan.
-const MENU_GABUNG = window.MENU_GABUNG = { bast: 'units', so: 'po' };
+const MENU_GABUNG = window.MENU_GABUNG = { bast: 'units' };
 // Absensi jadi sumber utama Rekap Harian mulai 12 Desember 2026: CCF hanya untuk Matrix Roster (Sinkron CCF tidak dipakai).
 const TGL_ABSENSI_UTAMA = '2026-12-12';
 const hariIniWib = () => new Date(Date.now() + 7 * 36e5).toISOString().slice(0, 10);

@@ -59,10 +59,9 @@ token, email akun, nomor HP, atau data pribadi driver di repo (termasuk file ini
 - Menu yang terlihat: `app.my_tabs()`; untuk peran selain creator, kolom `profiles.akses` (text[]) dipakai
   bila diisi, kalau kosong semua menu yang bisa diberikan (`app.assignable_tabs()`).
 - `can_tab(k)` dipakai RLS. Hak hapus: `profiles.boleh_hapus` ('Ya'/'Tidak'/null).
-- Menu gabungan (`MENU_GABUNG` di index.html): Rekap BAST tampil sebagai tab di halaman Master Unit, Service Order (`so`,
-  tabel `service_order`) sebagai tab di Purchase Order (sidebar hanya induknya;
+- Menu gabungan (`MENU_GABUNG` di index.html): Rekap BAST tampil sebagai tab di halaman Master Unit (sidebar hanya induknya;
   akun tanpa akses Master Unit tetap melihat BAST sendiri).
-- Service Order ikut akses Purchase Order: `app.my_tabs()` menambahkan 'so' bila akun punya 'po' (tidak ada centang terpisah).
+- Service Order (`so`, tabel `service_order`): menu sendiri di Administrasi, di bawah Purchase Order. Ikut akses Purchase Order: `app.my_tabs()` menambahkan 'so' bila akun punya 'po' (tidak ada centang terpisah).
 - Menu turunan di klien: 'rekaplaba' butuh invoice+pengeluaran+slip; 'papan' butuh dailyLogs+units+drivers.
 - Pindah akun (`pindah-akun`): aturan di `RULES` dan pengecualian per akun di `BLOCK`.
 
