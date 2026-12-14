@@ -88,7 +88,8 @@ token, email akun, nomor HP, atau data pribadi driver di repo (termasuk file ini
   Perhitungan ada di `hitungSlip_` (index.html) dan di `kirim-slip` (harus sama).
 - Absensi: tabel `absensi`, akun di `driver_akun`, lokasi di `lokasi_absen` (lat/lng, radius_m).
   Jarak dan tanda "di luar lokasi" dihitung saat absen.
-- Menu Penawaran tampil dengan nama "Quotation" (kunci tetap `penawaran`). Penawaran beberapa item: kolom `rincian` (satu baris = Uraian | Qty | Satuan | Harga | Total opsional, mis. 2 unit x 4 bulan), `pnItems_`; nilai = total item; PDF menampilkan semua baris + TOTAL.
+- Menu Penawaran tampil dengan nama "Quotation" (kunci tetap `penawaran`). Form memakai tabel "Item Quotation" (#pnItemBox, + Tambah baris)
+  yang menulis ke kolom `rincian`; isian qty/satuan/harga/nilai disembunyikan. Penawaran beberapa item: kolom `rincian` (satu baris = Uraian | Qty | Satuan | Harga | Total opsional, mis. 2 unit x 4 bulan), `pnItems_`; nilai = total item; PDF menampilkan semua baris + TOTAL.
 - Pengeluaran lapangan dispatcher: `pengeluaran_lapangan` (Menunggu/Disetujui/Ditolak), saldo di
   `pengeluaran_saldo`; disetujui admin di dashboard menjadi baris `pengeluaran`.
 
