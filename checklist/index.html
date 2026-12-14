@@ -41,6 +41,9 @@
   .tombol a.utama { background: var(--merah); border-color: var(--merah); }
   .selesai { display: none; text-align: center; padding: 14px; border-radius: 14px; background: rgba(22,163,74,.18); color: #86efac; font-weight: 700; margin-bottom: 14px; }
   .selesai.tampil { display: block; }
+  .tambah { display: block; width: 100%; font: inherit; font-size: 15px; font-weight: 700; padding: 12px 16px; border: 0; border-top: 1px dashed var(--garis); background: transparent; color: #93b4ff; text-align: left; cursor: pointer; }
+  .hapus { flex: none; border: 0; background: transparent; color: #fca5a5; font-size: 18px; padding: 0 4px; cursor: pointer; }
+  .sendiri { font-size: 12px; color: #93b4ff; margin-left: 6px; }
   details { background: var(--kartu); border: 1px solid var(--garis); border-radius: 16px; padding: 12px 16px; font-size: 14.5px; color: var(--redup); }
   details summary { color: var(--teks); font-weight: 700; cursor: pointer; }
   details ol { padding-left: 20px; margin: 8px 0 0; }
@@ -69,7 +72,7 @@
       <li>Tekan menu titik tiga (⋮) di kanan atas.</li>
       <li>Pilih <b>Tambahkan ke layar utama</b> atau <b>Instal aplikasi</b>.</li>
     </ol>
-    <p>Centangan tersimpan di HP ini dan otomatis kosong lagi setiap hari baru. Tugas mingguan kosong lagi setiap Senin, tugas bulanan setiap tanggal 1.</p>
+    <p>Tombol <b>+ Tambah tugas</b> di tiap bagian untuk menambah tugas sendiri (tanda 🗑 untuk menghapusnya). Tugas tambahan dan centangan tersimpan di HP ini saja; centangan otomatis kosong lagi setiap hari baru. Tugas mingguan kosong lagi setiap Senin, tugas bulanan setiap tanggal 1.</p>
   </details>
 </main>
 <script>
@@ -110,7 +113,10 @@ const BAGIAN = [
   ] },
 ];
 
-const KEY = 'jmm-checklist-v1';
+const KEY = 'jmm-checklist-v1', KEY_TUGAS = 'jmm-checklist-tugas-v1';
+// tugas tambahan buatan sendiri: { idBagian: [{ id, t }] }, tersimpan di HP ini saja
+let tambahan = {}; try { tambahan = JSON.parse(localStorage.getItem(KEY_TUGAS) || '{}'); } catch (e) { tambahan = {}; }
+const simpanTambahan = () => localStorage.setItem(KEY_TUGAS, JSON.stringify(tambahan));
 const wib = () => new Date(Date.now() + (new Date().getTimezoneOffset() + 420) * 6e4); // jam WIB walau HP di zona lain
 const iso = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
 function kunciPeriode(p, d) {
@@ -131,17 +137,37 @@ function render() {
   let total = 0, beres = 0;
   BAGIAN.filter(b => !b.tampil || b.tampil(d)).forEach(b => {
     const kp = kunciPeriode(b.periode, d), sec = document.createElement('section'), h = document.createElement('h2');
-    const nB = b.tugas.filter((_, i) => simpan[kp + '|' + b.id + '|' + i]).length;
-    total += b.tugas.length; beres += nB;
-    h.textContent = b.judul; const sm = document.createElement('small'); sm.textContent = nB === b.tugas.length ? '✓ beres' : b.jam; h.append(sm);
-    sec.append(h); if (nB === b.tugas.length) sec.classList.add('beres');
+    // gabungan tugas bawaan dan tugas tambahan; kunci centang tugas tambahan memakai id-nya supaya tidak bergeser saat ada yang dihapus
+    const semua = b.tugas.map((x, i) => ({ k: kp + '|' + b.id + '|' + i, t: x[0], ket: x[1] }))
+      .concat((tambahan[b.id] || []).map(x => ({ k: kp + '|' + b.id + '|c' + x.id, t: x.t, ket: '', id: x.id })));
+    const nB = semua.filter(x => simpan[x.k]).length;
+    total += semua.length; beres += nB;
+    h.textContent = b.judul; const sm = document.createElement('small'); sm.textContent = semua.length && nB === semua.length ? '✓ beres' : b.jam; h.append(sm);
+    sec.append(h); if (semua.length && nB === semua.length) sec.classList.add('beres');
     if (b.catatan) { const c = document.createElement('div'); c.className = 'catatan'; c.textContent = b.catatan; sec.append(c); }
-    b.tugas.forEach(([t, ket], i) => {
-      const k = kp + '|' + b.id + '|' + i, lb = document.createElement('label'), cb = document.createElement('input'), sp = document.createElement('span'), em = document.createElement('em');
+    semua.forEach(({ k, t, ket, id }) => {
+      const lb = document.createElement('label'), cb = document.createElement('input'), sp = document.createElement('span'), em = document.createElement('em');
       cb.type = 'checkbox'; cb.checked = !!simpan[k];
       cb.onchange = () => { if (cb.checked) simpan[k] = 1; else delete simpan[k]; localStorage.setItem(KEY, JSON.stringify(simpan)); render(); };
-      sp.textContent = t; em.textContent = ket; sp.append(em); lb.append(cb, sp); sec.append(lb);
+      sp.textContent = t;
+      if (id) { const tg = document.createElement('span'); tg.className = 'sendiri'; tg.textContent = '· tugas saya'; sp.append(tg); }
+      if (ket) { em.textContent = ket; sp.append(em); }
+      lb.append(cb, sp);
+      if (id) {
+        const hp = document.createElement('button'); hp.type = 'button'; hp.className = 'hapus'; hp.title = 'Hapus tugas ini'; hp.textContent = '🗑';
+        hp.onclick = ev => { ev.preventDefault(); ev.stopPropagation(); if (!confirm('Hapus tugas "' + t + '"?')) return;
+          tambahan[b.id] = (tambahan[b.id] || []).filter(x => x.id !== id); simpanTambahan(); delete simpan[k]; localStorage.setItem(KEY, JSON.stringify(simpan)); render(); };
+        lb.append(hp);
+      }
+      sec.append(lb);
     });
+    const tb = document.createElement('button'); tb.type = 'button'; tb.className = 'tambah'; tb.textContent = '+ Tambah tugas';
+    tb.onclick = () => {
+      const t = (prompt('Tugas baru di bagian "' + b.judul.replace(/^\S+\s/, '') + '":') || '').trim().slice(0, 150);
+      if (!t) return;
+      (tambahan[b.id] = tambahan[b.id] || []).push({ id: Date.now().toString(36), t }); simpanTambahan(); render();
+    };
+    sec.append(tb);
     box.append(sec);
   });
   const pct = total ? Math.round(beres / total * 100) : 0;
