@@ -2,7 +2,7 @@
 -- hari = drivers.roster_day (Matrix Roster), total = setting ROSTER_ON_DAYS (bawaan 20).
 create or replace function app.roster_uji()
  returns text[] language sql immutable set search_path to ''
-as $$ select array['DRV-88cee7e5']::text[] $$;   -- Muhamad Sidik (Bukaka)
+as $$ select array['DRV-88cee7e5', 'DRV-UJICOBA']::text[] $$;   -- Muhamad Sidik (Bukaka), akun Uji Coba Admin
 grant execute on function app.roster_uji() to authenticated, service_role;
 
 CREATE OR REPLACE FUNCTION public.absen_status()
