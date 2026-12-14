@@ -678,6 +678,8 @@ function waNum_(v) {
   return /^62\d{8,13}$/.test(d) ? d : '';
 }
 const waFor_ = (slip, idl) => { const x = pickId_(slip, idl, i => waNum_(i.hp)); return x ? waNum_(x.hp) : ''; };
+// Uji coba roster otomatis dari absensi: harus sama dengan app.roster_uji() di database
+const ROSTER_ABSEN_IDS = ['DRV-88cee7e5', 'DRV-UJICOBA'];
 function rosterFromCcf_(drivers, ccf, todayIso) {
   const key = v => String(v || '').toLowerCase().replace(/[^a-z0-9]/g, '');
   const byPts = {}, byName = {};
@@ -689,6 +691,7 @@ function rosterFromCcf_(drivers, ccf, todayIso) {
   });
   const t0 = Date.parse(todayIso + 'T00:00:00Z');
   return drivers.map(d => {
+    if (ROSTER_ABSEN_IDS.includes(d.id)) return null;   // roster dihitung dari absensi (app.roster_absen_sync), bukan CCF
     const kp = key(d.ptsId), e = (kp && byPts[kp]) || byName[normNama_(d.name)];
     if (!e) return null;
     const day = Math.round((t0 - Date.parse(e.date + 'T00:00:00Z')) / 864e5) + 1;
