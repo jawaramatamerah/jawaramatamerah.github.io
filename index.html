@@ -559,6 +559,8 @@ try { const w = IS_APP ? window.localStorage : window.sessionStorage; w.setItem(
 const LIB = window.__SB_MOCK__ || window.supabase;
 const sb = LIB.createClient(SB_URL, SB_KEY, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false, storage: store, storageKey: 'jmm-auth' } });
 const TBL = {"drivers":{"table":"drivers","prefix":"DRV","req":["name"],"cols":[["id","ID"],["client","Client"],["name","Nama"],["ptsId","PTS-ID"],["msid","MSID"],["mcuExp","MCU Exp","d"],["hseoExp","HSEO Exp","d"],["simperExp","Simper Exp","d"],["phone","No. Hp"],["keterangan","Keterangan"],["unitType","Jenis Unit"],["platKendaraan","Plat Kendaraan"],["shift","Shift"],["rosterDay","Hari Roster","n"],["status","Status Roster"],["opsStatus","Status Ops"],["route","Rute"]]},"units":{"table":"units","prefix":"UNT","req":["client","plat"],"cols":[["id","ID_UNIT"],["client","Client"],["plat","Plat_Kendaraan"],["keterangan","Keterangan"],["pemilik","Pemilik"],["statusInspeksi","Status Inspeksi"],["status","Status"],["ts","Timestamp","t"]]},"dailyLogs":{"table":"daily_logs","prefix":"LOG","req":["client","tanggal","plat","driver"],"cols":[["id","ID_LOG"],["client","Client"],["tanggal","Tanggal","d"],["plat","Plat_Kendaraan"],["driver","Nama_Driver"],["shift","Shift"],["keterangan","Keterangan"],["ts","Timestamp","t"]]},"identitas":{"table":"identitas","prefix":"IDN","req":["client","nama"],"cols":[["id","ID_IDENTITAS"],["client","Client"],["nama","Nama_Lengkap"],["ttl","TTL"],["nik","NIK"],["ibu","Ibu_Kandung"],["alamat","Alamat"],["hp","No_Hp"],["email","Email"],["bank","Bank"],["rek","No_Rekening"],["keterangan","Keterangan"],["ts","Timestamp","t"]]},"ccf":{"table":"ccf","prefix":"CCF","req":["client","name","date"],"cols":[["id","ID_CCF"],["client","Client"],["tipe","Tipe"],["no","No","n"],["name","Name"],["ptsId","PTS_ID"],["company","Company"],["jobTitle","Job_Title"],["destination","Destination"],["date","Mobilization_Date","d"],["departemen","Departemen"],["note","Note"],["costCenter","Cost_Center"],["ts","Timestamp","t"],["plat","Plat_Kendaraan"],["driverId","ID_Driver"],["unitId","ID_Unit"],["periode","Periode_Op"],["shift","Shift"],["departure","Departure"]]},"slip":{"table":"slip","prefix":"SLIP","req":["client","periode","nama"],"cols":[["id","ID_SLIP"],["client","Client"],["periode","Periode"],["nama","Nama_Pekerja"],["nomor","Nomor_Pekerja"],["lokasi","Lokasi_Kerja"],["posisi","Posisi"],["departemen","Departemen"],["gajiQty","Gaji_Hari_Qty","n"],["gajiNom","Gaji_Hari_Nominal","n"],["regQty","Reguler_Shift_Qty","n"],["regNom","Reguler_Shift_Nominal","n"],["coQty","Call_Out_Qty","n"],["coNom","Call_Out_Nominal","n"],["otQty","Overtime_Qty","n"],["otNom","Overtime_Nominal","n"],["umQty","Uang_Makan_Qty","n"],["umNom","Uang_Makan_Nominal","n"],["pajak","Pajak","n"],["jhtP","Bpjs_Jht_Pekerja","n"],["jpP","Bpjs_Pensiun_Pekerja","n"],["kesP","Bpjs_Kesehatan_Pekerja","n"],["jhtC","Bpjs_Jht_Perusahaan","n"],["jpC","Bpjs_Pensiun_Perusahaan","n"],["kesC","Bpjs_Kesehatan_Perusahaan","n"],["ts","Timestamp","t"],["statusKirim","Status_Kirim","x"],["tglKirim","Tanggal_Kirim","x"],["potLabel","Potongan_Lain_Ket"],["potNom","Potongan_Lain_Nominal","n"],["sumber","Sumber_Slip","x"]]},"clients":{"table":"clients","prefix":"CLI","req":["nama"],"cols":[["id","ID_CLIENT"],["nama","Nama_Client"],["keterangan","Keterangan"],["ts","Timestamp","t"],["up","Up_Invoice"],["alamat","Alamat_Invoice"]]},"bast":{"table":"bast","prefix":"BAST","req":["client","noBast","tanggal","plat"],"cols":[["id","ID_BAST"],["client","Client"],["noBast","No_Bast"],["tanggal","Tanggal","d"],["plat","Plat_Kendaraan"],["jenisUnit","Jenis_Unit"],["penyerah","Pihak_Penyerah"],["penerima","Pihak_Penerima"],["kondisi","Kondisi_Unit"],["keterangan","Keterangan"],["ts","Timestamp","t"],["tahun","Tahun_Kendaraan"],["noMesin","No_Mesin"],["noRangka","No_Rangka"]]},"invoice":{"table":"invoice","prefix":"INV","req":["client","noInvoice","tglTagihan"],"cols":[["id","ID_INVOICE"],["client","Client"],["noInvoice","No_Invoice"],["periode","Periode"],["tglTagihan","Tanggal_Tagihan","d"],["jatuhTempo","Jatuh_Tempo","d"],["nilai","Nilai_Tagihan","n"],["statusBayar","Status_Bayar"],["tglBayar","Tanggal_Bayar","d"],["bukti","Bukti_Bayar"],["keterangan","Keterangan"],["ts","Timestamp","t"],["noSpk","No_SPK"],["tglSpk","Tanggal_SPK","d"],["up","Up_Ditujukan"],["alamat","Alamat_Client"],["noProforma","No_Proforma_Ref"],["tglProforma","Tanggal_Proforma","d"],["uraian","Uraian_Sewa"],["jenisUnit","Merk_Type"],["plat","No_Polisi"],["periodeSewa","Periode_Sewa"],["hariKerja","Hari_Kerja","n"],["hargaSewa","Harga_Sewa_Bulan","n"],["ppn","PPN_Persen","n"],["ttd","Penanda_Tangan"]]},"pengeluaran":{"table":"pengeluaran","prefix":"EXP","req":["client","tanggal","kategori","nominal"],"cols":[["id","ID_PENGELUARAN"],["client","Client"],["tanggal","Tanggal","d"],["kategori","Kategori"],["uraian","Uraian"],["plat","Plat_Kendaraan"],["nominal","Nominal","n"],["keterangan","Keterangan"],["ts","Timestamp","t"],["tahun","Tahun_Kendaraan"],["noMesin","No_Mesin"],["noRangka","No_Rangka"]]},"proforma":{"table":"proforma","prefix":"PROF","req":["client","noProforma","tanggal"],"cols":[["id","ID_PROFORMA"],["client","Client"],["noProforma","No_Proforma"],["periode","Periode"],["tanggal","Tanggal","d"],["nilai","Nilai_Estimasi","n"],["approval","Status_Approval"],["keterangan","Keterangan"],["ts","Timestamp","t"]]},"po":{"table":"po","prefix":"PO","req":["client","noPo","tanggal"],"cols":[["id","ID_PO"],["client","Client"],["noPo","No_PO"],["tanggal","Tanggal","d"],["periode","Periode"],["perihal","Perihal"],["nilai","Nilai_PO","n"],["status","Status_PO"],["keterangan","Keterangan"],["ts","Timestamp","t"],["jenis","Jenis_PO"],["qty","Qty","n"],["satuan","Satuan"],["harga","Harga_Satuan","n"],["ppn","PPN_Mode"],["pph","PPh_Mode"],["alamat","Alamat_Supplier"],["pic","PIC_CP"],["telp","Telp_Supplier"],["email","Email_Supplier"],["kodeSup","Supplier_Code"],["rev","Rev"],["pc","PC"],["ref","Ref"],["syaratBayar","Terms_of_Payment"],["kirim","Shipment_Terms"],["waktuKirim","Delivery_Time"],["catatan","Notes"]]},"penawaran":{"table":"penawaran","prefix":"PNW","req":["client","noPenawaran","tanggal"],"cols":[["id","ID_PENAWARAN"],["client","Client"],["noPenawaran","No_Penawaran"],["tanggal","Tanggal","d"],["perihal","Perihal"],["nilai","Nilai_Penawaran","n"],["berlaku","Berlaku_Sampai","d"],["status","Status_Penawaran"],["keterangan","Keterangan"],["ts","Timestamp","t"],["alamat","Alamat_Client"],["up","Up"],["qty","Qty","n"],["satuan","Satuan"],["harga","Harga_Satuan","n"],["bayarHari","Bayar_Hari","n"],["fasilitas","Fasilitas"],["tidakTermasuk","Tidak_Termasuk"]]},"kontrak":{"table":"kontrak","prefix":"KTR","req":["client","noKontrak","tglMulai","tglAkhir"],"cols":[["id","ID_KONTRAK"],["client","Client"],["noKontrak","No_Kontrak"],["judul","Judul_Lingkup"],["tglMulai","Tanggal_Mulai","d"],["tglAkhir","Tanggal_Berakhir","d"],["nilai","Nilai_Kontrak","n"],["statusManual","Status_Manual"],["keterangan","Keterangan"],["ts","Timestamp","t"]]},"pemasukan":{"table":"pemasukan","prefix":"INC","req":["tanggal","sumber","kategori","nominal"],"cols":[["id","ID_PEMASUKAN"],["noTrx","No_Transaksi"],["tanggal","Tanggal","d"],["client","Client"],["sumber","Sumber"],["kategori","Kategori"],["uraian","Uraian"],["nominal","Nominal","n"],["metode","Metode_Bayar"],["rekening","Rekening_Tujuan"],["noRef","No_Referensi"],["status","Status"],["ts","Timestamp","t"]]},"kategori":{"table":"kategori","prefix":"KTG","req":["nama"],"cols":[["id","ID_KATEGORI"],["nama","Nama_Kategori"],["keterangan","Keterangan"],["status","Status"],["ts","Timestamp","t"]]}};
+// Service Order (SO): sub-fitur Purchase Order; hak akses mengikuti PO (app.my_tabs menambahkan 'so' bila ada 'po')
+TBL.so = {"table":"service_order","prefix":"SO","req":["client","noSo","tanggal"],"cols":[["id","ID_SO"],["client","Client"],["jenis","Jenis_SO"],["noSo","No_SO"],["tanggal","Tanggal","d"],["periode","Periode"],["perihal","Pekerjaan"],["plat","Plat_Kendaraan"],["qty","Qty","n"],["satuan","Satuan"],["harga","Harga_Satuan","n"],["nilai","Nilai_SO","n"],["ppn","PPN_Mode"],["pph","PPh_Mode"],["status","Status_SO"],["alamat","Alamat_Vendor"],["pic","PIC_CP"],["telp","Telp_Vendor"],["keterangan","Keterangan"],["ts","Timestamp","t"]]};
 const DB_NAME = k => k === 'dailyLogs' ? 'daily_logs' : k;
 const snake = s => s.replace(/([a-z0-9])([A-Z])/g, '$1_$2').toLowerCase();
 const TZ_MS = 7 * 36e5;
@@ -632,7 +634,7 @@ function toIso_(v) {
   m = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/); if (m) return m[3] + '-' + m[2].padStart(2, '0') + '-' + m[1].padStart(2, '0');
   return '';
 }
-const TEXT_DEFAULT = { units: { status: 'Aktif' }, invoice: { statusBayar: 'Belum Dibayar' }, po: { status: 'Diajukan' }, penawaran: { status: 'Draft' }, kategori: { status: 'Aktif' }, pemasukan: { status: 'Valid' } };
+const TEXT_DEFAULT = { units: { status: 'Aktif' }, invoice: { statusBayar: 'Belum Dibayar' }, po: { status: 'Diajukan' }, so: { status: 'Diajukan' }, penawaran: { status: 'Draft' }, kategori: { status: 'Aktif' }, pemasukan: { status: 'Valid' } };
 function toDb(k, o, id, isNew) {
   const row = {};
   TBL[k].cols.forEach(([f, hdr, ty]) => {
@@ -767,6 +769,12 @@ async function prep_(k, o, id) {
     if (!(Number(o.nilai) > 0) && Number(o.qty) > 0 && Number(o.harga) > 0) { const sb_ = Number(o.qty) * Number(o.harga); o.nilai = sb_ + (o.ppn === 'Ditambahkan' ? Math.round(sb_ * 0.11) : 0) - (o.pph === 'Dipotong' ? Math.round(sb_ * 0.02) : 0); }
     if ((await others()).some(x => norm(x.client) === norm(o.client) && norm(x.noPo) === norm(o.noPo))) throw new Error('No. PO "' + o.noPo + '" sudah tercatat untuk client ini.');
     if (!['Draft', 'Diajukan', 'Disetujui', 'Diproses', 'Selesai', 'Dibatalkan'].includes(o.status)) o.status = 'Diajukan';
+  } else if (k === 'so') {
+    o.jenis = /untuk Vendor/.test(o.jenis || '') ? 'SO untuk Vendor' : 'SO dari Client';
+    if (!String(o.periode || '').trim() && o.tanggal) o.periode = String(toIso_(o.tanggal) || o.tanggal).slice(0, 7);
+    if (!(Number(o.nilai) > 0) && Number(o.qty) > 0 && Number(o.harga) > 0) { const sb_ = Number(o.qty) * Number(o.harga); o.nilai = sb_ + (o.ppn === 'Ditambahkan' ? Math.round(sb_ * 0.11) : 0) - (o.pph === 'Dipotong' ? Math.round(sb_ * 0.02) : 0); }
+    if ((await others()).some(x => norm(x.client) === norm(o.client) && norm(x.noSo) === norm(o.noSo))) throw new Error('No. SO "' + o.noSo + '" sudah tercatat untuk client ini.');
+    if (!['Draft', 'Diajukan', 'Disetujui', 'Diproses', 'Selesai', 'Dibatalkan'].includes(o.status)) o.status = 'Diajukan';
   } else if (k === 'bast') {
     const p = bastParse_(o.keterangan); let ch = false;
     ['tahun', 'noMesin', 'noRangka'].forEach(f => { if (p[f] && !String(o[f] || '').trim()) { o[f] = p[f]; ch = true; } });
@@ -888,11 +896,12 @@ async function backfillUnitBast_() {
 }
 
 /* ---------- Lampiran (Supabase Storage) ---------- */
-const ATT_TABLES = ['proforma', 'invoice', 'bast', 'pengeluaran', 'drivers', 'po', 'penawaran', 'kontrak', 'pemasukan', 'ccf', 'dailyLogs', 'slip', 'units', 'identitas'];
+const ATT_TABLES = ['proforma', 'invoice', 'bast', 'pengeluaran', 'drivers', 'po', 'so', 'penawaran', 'kontrak', 'pemasukan', 'ccf', 'dailyLogs', 'slip', 'units', 'identitas'];
 const ATT_EXT = { pdf: 'application/pdf', png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', doc: 'application/msword', docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', xls: 'application/vnd.ms-excel', xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' };
 const ATT_CFG = {
   drivers: { dir: 'Foto Driver', label: 'Foto', tree: 'period', only: ['jpg', 'jpeg', 'png'], period: r => perOf_(''), tag: r => [r.name, r.ptsId] },
   po: { dir: 'PO', sub: r => /untuk (Client|Supplier)/.test(r.jenis || '') ? 'PO untuk Supplier' : 'PO dari Client', label: 'PO', tree: 'period', period: r => perOf_(r.tanggal), tag: r => [r.noPo] },
+  so: { dir: 'Service Order', sub: r => /untuk Vendor/.test(r.jenis || '') ? 'SO untuk Vendor' : 'SO dari Client', label: 'SO', tree: 'period', period: r => perOf_(r.tanggal), tag: r => [r.noSo] },
   proforma: { dir: 'proforma', label: 'Proforma', tree: 'period', period: r => parseYm_(r.periode) || perOf_(r.tanggal), tag: r => [r.noProforma] },
   bast: { dir: 'bast', label: 'BAST', tree: 'period', period: r => perOf_(r.tanggal), tag: r => [r.noBast] },
   pengeluaran: { dir: 'pengeluaran', label: 'Pengeluaran', tree: 'period', period: r => perOf_(r.tanggal), tag: r => [r.kategori, r.plat] },
@@ -1434,7 +1443,7 @@ Object.assign(ICONS, {
   search: '<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>',
   menu: '<path d="M4 6h16M4 12h16M4 18h16"/>'
 });
-const EMPTY_DB = () => ({ settings: { ALERT_DAYS: 30, ROSTER_ON_DAYS: 20, ROSTER_OFF_DAYS: 10 }, role: '', email: '', tabs: [], pendingPw: 0, clients: [], units: [], drivers: [], invoice: [], pengeluaran: [], po: [], penawaran: [], kontrak: [], pemasukan: [], kategori: [], backup: null });
+const EMPTY_DB = () => ({ settings: { ALERT_DAYS: 30, ROSTER_ON_DAYS: 20, ROSTER_OFF_DAYS: 10 }, role: '', email: '', tabs: [], pendingPw: 0, clients: [], units: [], drivers: [], invoice: [], pengeluaran: [], po: [], so: [], penawaran: [], kontrak: [], pemasukan: [], kategori: [], backup: null });
 let DB = EMPTY_DB();
 let cur = 'beranda';
 // Link langsung ke menu tertentu, mis. /#menu=invoice (dipakai halaman Monitor); dibuka setelah login bila akun punya akses
@@ -1505,9 +1514,12 @@ const TABS = [
   { k:'slip', l:'Slip Gaji', t:'Tabel Slip Gaji Pekerja', i:'wallet', r:1, xf:['periode'], dm:r=>[slipYm(r)], dlabel:'Periode slip', ph:'Cari nama, lokasi, periode...',
     cols:[['client','Client'],['periode','Periode'],['nama','Nama'],['lokasi','Lokasi'],['kotor','Kotor',r=>rp(r.kotor)],['potongan','Potongan',r=>rp(r.potongan)],['bersih','Bersih',r=>`<b class="text-emerald-400">${rp(r.bersih)}</b>`],['bpjsC','BPJS Perusahaan',r=>rp((r.jhtC||0)+(r.jpC||0)+(r.kesC||0))],['email','Email',r=>r.email?`<span class="break-all">${esc(r.email)}</span>`+(r.statusKirim?'<br>'+badge('Terkirim '+fd(r.tglKirim),'bg-emerald-600/20 text-emerald-300'):''):'<span class="text-amber-300 text-xs">Belum ada di Identitas</span>'],['wa','WhatsApp',r=>r.wa?'+'+esc(r.wa):'<span class="text-amber-300 text-xs">Belum ada HP</span>']],
     form:[['client','Client','client',1],['periode','Periode (contoh: Nov 2026)','text',1],['nama','Nama pekerja','driver',1],['nomor','Nomor pekerja'],['lokasi','Lokasi kerja'],['posisi','Posisi'],['departemen','Departemen'],...SN.slice(0,9),['potLabel','Potongan Lain - Keterangan (contoh: Kas bon)'],['potNom','Potongan Lain - Nominal','number'],...SN.slice(9)] },
-  { k:'po', l:'Rekap PO', t:'Rekap PO (Purchase Order)', i:'filelist', ph:'Cari No. PO, perihal, client...', date:'tanggal', xf:['pjenis','pstatus','periode'],
+  { k:'po', l:'Purchase Order', t:'Purchase Order (PO)', i:'filelist', ph:'Cari No. PO, perihal, client...', date:'tanggal', xf:['pjenis','pstatus','periode'],
     cols:[['client','Client'],['jenis','Jenis PO',r=>badge(r.jenis||'PO dari Client','whitespace-nowrap '+(/untuk (Client|Supplier)/.test(r.jenis||'')?'bg-violet-500/15 text-violet-300':'bg-sky-500/15 text-sky-300'))],['noPo','No. PO'],['tanggal','Tanggal',r=>fd(r.tanggal)],['periode','Periode',r=>esc(periodOf(r))||'-'],['perihal','Perihal'],['nilai','Nilai',r=>`<b class="text-sky-300">${rp(r.nilai)}</b>`],['status','Status',r=>badge(r.status||'-',poCls(r.status))],['keterangan','Keterangan']],
     form:[['jenis','Jenis PO','select:PO dari Client|PO untuk Supplier',1],['client','Client / Supplier (pilih, atau isi manual)','clientman',1],['noPo','No. PO','text',1],['tanggal','Tanggal PO','date',1],['periode','Periode (contoh 2026-11; kosong = otomatis dari tanggal)'],['perihal','Perihal / lingkup (baris ke-2 dst = spesifikasi, tampil di cetak PO)','textarea'],['qty','Qty (untuk cetak PO)','number'],['satuan','Satuan (U/M), contoh UNIT'],['harga','Harga satuan (Rp)','number'],['nilai','Nilai PO (Rp; kosong = otomatis dari qty x harga)','number'],['ppn','PPN 11%','select:Tidak termasuk|Ditambahkan'],['pph','PPh 2%','select:Tidak termasuk|Dipotong'],['status','Status','select:Diajukan|Draft|Disetujui|Diproses|Selesai|Dibatalkan'],['alamat','Alamat supplier'],['pic','PIC / CP supplier'],['telp','Telp. supplier'],['email','E-mail supplier'],['kodeSup','Supplier code'],['rev','Rev (contoh 00)'],['pc','P/C (penanggung jawab)'],['ref','Ref.'],['syaratBayar','Terms of Payment (contoh Immediate)'],['kirim','Shipment Terms'],['waktuKirim','Delivery Time'],['catatan','Notes (tampil di cetak PO)','textarea'],['keterangan','Keterangan','textarea']] },
+  { k:'so', l:'Service Order', t:'Service Order (SO)', i:'filelist', ph:'Cari No. SO, pekerjaan, client, plat...', date:'tanggal', xf:['sjenis','sstatus','periode'],
+    cols:[['client','Client / Vendor'],['jenis','Jenis SO',r=>badge(r.jenis||'SO dari Client','whitespace-nowrap '+(/untuk Vendor/.test(r.jenis||'')?'bg-violet-500/15 text-violet-300':'bg-sky-500/15 text-sky-300'))],['noSo','No. SO'],['tanggal','Tanggal',r=>fd(r.tanggal)],['periode','Periode',r=>esc(periodOf(r))||'-'],['perihal','Pekerjaan'],['plat','Plat'],['nilai','Nilai',r=>`<b class="text-sky-300">${rp(r.nilai)}</b>`],['status','Status',r=>badge(r.status||'-',poCls(r.status))],['keterangan','Keterangan']],
+    form:[['jenis','Jenis SO','select:SO dari Client|SO untuk Vendor',1],['client','Client / Vendor (pilih, atau isi manual)','clientman',1],['noSo','No. SO','text',1],['tanggal','Tanggal SO','date',1],['periode','Periode (contoh 2026-11; kosong = otomatis dari tanggal)'],['perihal','Pekerjaan / jasa (contoh: Servis berkala, ganti ban)','textarea'],['plat','Plat kendaraan (kalau terkait unit)','unit'],['qty','Qty','number'],['satuan','Satuan, contoh JOB'],['harga','Harga satuan (Rp)','number'],['nilai','Nilai SO (Rp; kosong = otomatis dari qty x harga)','number'],['ppn','PPN 11%','select:Tidak termasuk|Ditambahkan'],['pph','PPh 2%','select:Tidak termasuk|Dipotong'],['status','Status','select:Diajukan|Draft|Disetujui|Diproses|Selesai|Dibatalkan'],['alamat','Alamat vendor'],['pic','PIC / CP'],['telp','Telp.'],['keterangan','Keterangan','textarea']] },
   { k:'penawaran', l:'Penawaran', t:'Rekap Penawaran (Quotation)', i:'file', ph:'Cari No. penawaran, perihal, client...', date:'tanggal', xf:['nstatus','periode'],
     cols:[['client','Client'],['noPenawaran','No. Penawaran'],['tanggal','Tanggal',r=>fd(r.tanggal)],['perihal','Perihal'],['nilai','Nilai',r=>`<b class="text-cyan-300">${rp(r.nilai)}</b>`],['berlaku','Berlaku Sampai',r=>fd(r.berlaku)],['status','Status',r=>badge(r.status||'-',pnCls(r.status))],['keterangan','Keterangan']],
     form:[['client','Client (pilih, atau isi manual)','clientman',1],['noPenawaran','No. Penawaran (otomatis, bisa diubah)','text',1],['tanggal','Tanggal penawaran','date',1],['perihal','Uraian pekerjaan (contoh: Rental Kendaraan LV Double Cabin)'],['qty','Jumlah (Qty)','number'],['satuan','Satuan (contoh Unit)'],['harga','Harga satuan (Rp)','number'],['nilai','Nilai penawaran (Rp; kosong = qty x harga)','number'],['berlaku','Berlaku sampai (kosong = 15 hari)','date'],['bayarHari','Batas pembayaran (hari kalender, kosong = 15)','number'],['alamat','Alamat client (kosong = dari Master Client)'],['up','Up. / ditujukan kepada (kosong = dari Master Client)'],['fasilitas','Fasilitas dan layanan yang termasuk (satu baris = satu butir; kosong = bawaan)','textarea'],['tidakTermasuk','Biaya yang tidak termasuk (satu baris = satu butir; kosong = bawaan)','textarea'],['status','Status','select:Draft|Terkirim|Disetujui|Ditolak|Kedaluwarsa|Dibatalkan'],['keterangan','Keterangan','textarea']] },
@@ -1550,7 +1562,7 @@ const TABS = [
 // Urutan fitur Operasional (menu dan deretan tab): CCF Medco, Rekap Harian, Timesheet, Slip Gaji, Matrix Roster
 const OPS_ORDER = ['ccf', 'dailyLogs', 'timesheet', 'slip', 'matrix'];
 // Urutan fitur Administrasi: Master Client, Kontrak, PO, Penawaran, BAST, Proforma, Invoice, Input Pemasukan, Kategori Pemasukan
-const ADM_ORDER = ['clients', 'kontrak', 'po', 'penawaran', 'bast', 'proforma', 'invoice', 'pemasukan', 'kategori'];
+const ADM_ORDER = ['clients', 'kontrak', 'po', 'so', 'penawaran', 'bast', 'proforma', 'invoice', 'pemasukan', 'kategori'];
 const TAB_ORDER = OPS_ORDER.concat(ADM_ORDER);
 TABS.splice(0, TABS.length, ...TAB_ORDER.map(k => TABS.find(t => t.k === k)).filter(Boolean), ...TABS.filter(t => !TAB_ORDER.includes(t.k)));
 // Menu dropdown header: [judul, ikon, warna ikon, [[tab, label, ikon, warna], ...]]
@@ -1572,7 +1584,8 @@ const MENUS = [
     ['matrix', 'Matrix Roster', 'grid', 'text-violet-400']]],
   ['Administrasi', 'folder', 'text-indigo-400', [
     ['kontrak', 'Upload Kontrak', 'file', 'text-amber-400'],
-    ['po', 'Input PO (Rekap PO)', 'filelist', 'text-sky-400'],
+    ['po', 'Purchase Order', 'filelist', 'text-sky-400'],
+    ['so', 'Service Order', 'filelist', 'text-cyan-400'],
     ['penawaran', 'Input Penawaran', 'filecode', 'text-cyan-400']]],
   ['Tagihan', 'card', 'text-emerald-400', [
     ['proforma', 'Proforma Invoice', 'filecode', 'text-emerald-400'],
@@ -1702,6 +1715,8 @@ const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt
 const XF_DEF = {
   nstatus: { l: 'Semua Status Penawaran', opts: () => ['Draft', 'Terkirim', 'Disetujui', 'Ditolak', 'Kedaluwarsa', 'Dibatalkan'], get: r => r.status || '' },
   pjenis: { l: 'Semua Jenis PO', opts: () => ['PO dari Client', 'PO untuk Supplier'], get: r => /untuk (Client|Supplier)/.test(r.jenis || '') ? 'PO untuk Supplier' : 'PO dari Client' },
+  sjenis: { l: 'Semua Jenis SO', opts: () => ['SO dari Client', 'SO untuk Vendor'], get: r => /untuk Vendor/.test(r.jenis || '') ? 'SO untuk Vendor' : 'SO dari Client' },
+  sstatus: { l: 'Semua Status SO', opts: () => ['Draft', 'Diajukan', 'Disetujui', 'Diproses', 'Selesai', 'Dibatalkan'], get: r => r.status || '' },
   pstatus: { l: 'Semua Status PO', opts: () => ['Draft', 'Diajukan', 'Disetujui', 'Diproses', 'Selesai', 'Dibatalkan'], get: r => r.status || '' },
   istatus: { l: 'Semua Status Invoice', opts: () => ['Lunas', 'Belum Dibayar', 'Lewat Jatuh Tempo'], get: r => r.statusBayar === 'Sudah Dibayar' ? 'Lunas' : 'Belum Dibayar',
     ok: (r, v) => v === 'Lewat Jatuh Tempo' ? (r.statusBayar !== 'Sudah Dibayar' && !!r.jatuhTempo && r.jatuhTempo < today()) : (r.statusBayar === 'Sudah Dibayar' ? 'Lunas' : 'Belum Dibayar') === v },
@@ -1739,7 +1754,7 @@ const xfOk = r => ((curTab() || {}).xf || []).every(f => { const v = XFV[cur + '
 function countExtra(rows) {
   if (cur === 'pengeluaran') return ' - Total ' + rp(sumN(rows, 'nominal'));
   if (cur === 'pemasukan') return ' - Total ' + rp(sumN(rows.filter(validTrx), 'nominal')) + ' (tanpa transaksi dibatalkan)';
-  if (cur === 'po' || cur === 'penawaran') return ' - Total ' + rp(sumN(rows.filter(validTrx), 'nilai'));
+  if (cur === 'po' || cur === 'so' || cur === 'penawaran') return ' - Total ' + rp(sumN(rows.filter(validTrx), 'nilai'));
   return '';
 }
 // Total pemasukan (tanpa transaksi dibatalkan): hari ini, minggu ini (Senin-hari ini), bulan ini, tahun ini
@@ -2505,7 +2520,7 @@ $('pvOpen').onclick = pvPrint;
 $('pvDl').onclick = pvPrint; // simpan sebagai PDF lewat dialog cetak (pilih "Simpan sebagai PDF")
 
 /* ---------- Lampiran file ---------- */
-const ATT_TABS = ['proforma', 'invoice', 'bast', 'pengeluaran', 'drivers', 'po', 'penawaran', 'kontrak', 'pemasukan', 'ccf', 'dailyLogs', 'slip', 'units', 'identitas'];
+const ATT_TABS = ['proforma', 'invoice', 'bast', 'pengeluaran', 'drivers', 'po', 'so', 'penawaran', 'kontrak', 'pemasukan', 'ccf', 'dailyLogs', 'slip', 'units', 'identitas'];
 const FF_TABS = ['drivers', 'po', 'penawaran', 'kontrak', 'pemasukan'];
 const ATT_DEF = ['Unggah file (PDF, PNG, JPG, DOC/DOCX, XLS/XLSX, maksimal 10 MB per file)', '.pdf,.png,.jpg,.jpeg,.doc,.docx,.xls,.xlsx'];
 const ATT_HINT = {
@@ -3083,6 +3098,7 @@ function genericRecap() {
   else if (cur === 'invoice') { head = ['Jumlah Invoice', 'Total Tagihan', 'Lunas', 'Outstanding']; fn = L => [L.length, rp(S(L, 'nilai')), rp(S(L.filter(paid), 'nilai')), rp(S(L.filter(r => !paid(r)), 'nilai'))]; }
   else if (cur === 'proforma') { head = ['Jumlah Proforma', 'Total Estimasi', 'Disetujui']; fn = L => [L.length, rp(S(L, 'nilai')), rp(S(L.filter(r => r.approval === 'Disetujui'), 'nilai'))]; }
   else if (cur === 'po') { head = ['Jumlah PO', 'Total Nilai PO (tanpa dibatalkan)']; fn = L => [L.length, rp(S(live(L), 'nilai'))]; }
+  else if (cur === 'so') { head = ['Jumlah SO', 'Total Nilai SO (tanpa dibatalkan)']; fn = L => [L.length, rp(S(live(L), 'nilai'))]; }
   else if (cur === 'penawaran') { head = ['Jumlah Penawaran', 'Total Nilai (tanpa dibatalkan)', 'Disetujui']; fn = L => [L.length, rp(S(live(L), 'nilai')), rp(S(L.filter(r => r.status === 'Disetujui'), 'nilai'))]; }
   else if (cur === 'kontrak') { head = ['Jumlah Kontrak', 'Total Nilai Kontrak']; fn = L => [L.length, rp(S(L, 'nilai'))]; }
   else if (cur === 'pengeluaran') { head = ['Jumlah Transaksi', 'Total Pengeluaran']; fn = L => [L.length, rp(S(L, 'nominal'))]; }
@@ -4086,7 +4102,7 @@ async function genericXlsx(ex, company) {
   saveBlob(new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), ex.file + '.xlsx');
 }
 function footRowsOf(ex, lat) {
-      const valI = cur === 'pengeluaran' ? ex.head.indexOf('Nominal') : cur === 'invoice' ? ex.head.indexOf('Nilai') : cur === 'proforma' ? ex.head.indexOf('Nilai Estimasi') : cur === 'po' ? ex.head.indexOf('Nilai') : cur === 'pemasukan' ? ex.head.indexOf('Nominal') : -1;
+      const valI = cur === 'pengeluaran' ? ex.head.indexOf('Nominal') : cur === 'invoice' ? ex.head.indexOf('Nilai') : cur === 'proforma' ? ex.head.indexOf('Nilai Estimasi') : (cur === 'po' || cur === 'so') ? ex.head.indexOf('Nilai') : cur === 'pemasukan' ? ex.head.indexOf('Nominal') : -1;
       let footRows;
       if (!ex.sections && valI > 0) {
         const V = VIEW_ROWS || [], amt = r => Number(r.nominal != null ? r.nominal : r.nilai) || 0;
@@ -4101,9 +4117,9 @@ function footRowsOf(ex, lat) {
         else if (cur === 'invoice') {
           const paid = V.filter(r => r.statusBayar === 'Sudah Dibayar'), unpaid = V.filter(r => r.statusBayar !== 'Sudah Dibayar');
           footRows = [mk('TOTAL TAGIHAN INVOICE', V, true), mk('Sudah dibayar (Lunas)', paid), mk('Belum dibayar (Outstanding)', unpaid), mk('Dari outstanding: melewati jatuh tempo', unpaid.filter(r => r.jatuhTempo && r.jatuhTempo < today()))];
-        } else if (cur === 'po') {
+        } else if (cur === 'po' || cur === 'so') {
           const live = V.filter(validTrx);
-          footRows = [mk('TOTAL NILAI PO (tidak termasuk dibatalkan)', live, true)].concat(['Draft', 'Diajukan', 'Disetujui', 'Diproses', 'Selesai'].map(x => [x, V.filter(r => r.status === x)]).filter(x => x[1].length).map(x => mk(x[0], x[1])));
+          footRows = [mk('TOTAL NILAI ' + (cur === 'so' ? 'SO' : 'PO') + ' (tidak termasuk dibatalkan)', live, true)].concat(['Draft', 'Diajukan', 'Disetujui', 'Diproses', 'Selesai'].map(x => [x, V.filter(r => r.status === x)]).filter(x => x[1].length).map(x => mk(x[0], x[1])));
         } else if (cur === 'pemasukan') {
           const live = V.filter(validTrx), cats = [...new Set(live.map(r => r.kategori || '-'))].slice(0, 12);
           footRows = [mk('TOTAL PEMASUKAN (tidak termasuk dibatalkan)', live, true)].concat(cats.map(c => mk('Kategori ' + c, live.filter(r => (r.kategori || '-') === c))));
@@ -5539,7 +5555,7 @@ function akCell(u) {
   const ring = u.aksesCustom ? n + ' fitur dipilih creator' : (n ? 'Bawaan peran (' + n + ' fitur)' : 'Belum ada fitur');
   return `<details><summary class="cursor-pointer text-sky-300 font-semibold">${ring}${u.bisaHapus ? ' - boleh hapus' : ''}${u.prev === 'Ya' ? ' - preview slip' : ''} &#9662;</summary><div class="mt-2 p-3 rounded-lg border border-[#2b3150] bg-[#0b0e1a] min-w-[300px]">${aksesPicker(u.efektif || [])}<label class="block text-xs text-slate-400 mt-2">Hapus data<select data-hp class="${PWCLS}">${HAPUS_OPT(u.hapus)}</select></label><label class="flex items-center gap-1.5 text-xs text-slate-200 mt-2"><input type="checkbox" data-pv ${u.prev === 'Ya' ? 'checked' : ''}>Boleh Preview PDF slip gaji (butuh akses Slip Gaji; kirim slip tetap creator saja)</label><div class="mt-3 flex flex-wrap gap-2"><button type="button" data-ua="akses" data-ue="${em}" class="px-3 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-500 text-xs font-bold text-white">Simpan akses</button><button type="button" data-ua="aksesreset" data-ue="${em}" class="px-3 py-1.5 rounded-lg border border-[#2b3150] text-xs text-slate-300 hover:bg-slate-800">Kembali ke bawaan peran</button></div></div></details>`;
 }
-const ROLE_AKSES = { creator: 'Semua fitur (termasuk Backup)', manager: 'Proforma, Rekap Invoice, Rekap BAST, Rekap PO, Kontrak Client, Pemasukan, Kategori Pemasukan, Pengeluaran, Master Unit, Master Client', admin: 'Input/ubah: Rekap Harian, CCF Medco, PO, Kontrak, Proforma, Invoice, BAST, Slip Gaji, Master Client, Driver, Unit, Identitas. Matrix Roster. Hanya boleh menghapus data CCF Medco dan Rekap Harian' };
+const ROLE_AKSES = { creator: 'Semua fitur (termasuk Backup)', manager: 'Proforma, Rekap Invoice, Rekap BAST, Purchase Order & Service Order, Kontrak Client, Pemasukan, Kategori Pemasukan, Pengeluaran, Master Unit, Master Client', admin: 'Input/ubah: Rekap Harian, CCF Medco, PO, Kontrak, Proforma, Invoice, BAST, Slip Gaji, Master Client, Driver, Unit, Identitas. Matrix Roster. Hanya boleh menghapus data CCF Medco dan Rekap Harian' };
 let USERS = [];
 async function renderUsers() {
   $('view').innerHTML = '<p class="p-8 text-center text-slate-400">Memuat pengguna...</p>';
