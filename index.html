@@ -3396,7 +3396,7 @@ async function pnPdfDoc(r) {
   const need = (y, h) => { if (y + h > H - 40) { doc.addPage(); return 50; } return y; };
   doc.setLineWidth(0.6); doc.setDrawColor(0, 0, 0); doc.setTextColor(0, 0, 0);
   try { doc.addImage(TS_LOGO, 'PNG', L, 24, 96, 58); } catch (e) { /* tanpa logo */ }
-  doc.setLineWidth(0.8); doc.line(150, 26, 150, 98); doc.setLineWidth(0.6);
+  doc.setLineWidth(2); doc.line(150, 26, 150, 108); doc.setLineWidth(0.6); // garis tegak kop: setebal garis bawah dan menyambung ke garis itu
   doc.setFont('helvetica', 'bold'); doc.setTextColor(200, 16, 46); doc.setFontSize(12); txt('CV. JAWARA MATA MERAH', 160, 40);
   doc.setTextColor(0, 0, 0); doc.setFontSize(8); txt('Perdagangan , Kontruksi, Penyedia Barang dan Jasa', 160, 54);
   doc.setFont('helvetica', 'normal'); doc.setFontSize(6);
