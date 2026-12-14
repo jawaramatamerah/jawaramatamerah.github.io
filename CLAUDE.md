@@ -59,6 +59,8 @@ token, email akun, nomor HP, atau data pribadi driver di repo (termasuk file ini
 - Menu yang terlihat: `app.my_tabs()`; untuk peran selain creator, kolom `profiles.akses` (text[]) dipakai
   bila diisi, kalau kosong semua menu yang bisa diberikan (`app.assignable_tabs()`).
 - `can_tab(k)` dipakai RLS. Hak hapus: `profiles.boleh_hapus` ('Ya'/'Tidak'/null).
+- Menu gabungan (`MENU_GABUNG` di index.html): Rekap BAST tampil sebagai tab di halaman Master Unit (sidebar hanya Master Unit;
+  akun tanpa akses Master Unit tetap melihat BAST sendiri).
 - Menu turunan di klien: 'rekaplaba' butuh invoice+pengeluaran+slip; 'papan' butuh dailyLogs+units+drivers.
 - Pindah akun (`pindah-akun`): aturan di `RULES` dan pengecualian per akun di `BLOCK`.
 
