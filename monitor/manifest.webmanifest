@@ -1,7 +1,7 @@
 {
   "name": "Monitor - CV. Jawara Mata Merah",
   "short_name": "Monitor JMM",
-  "description": "Link cepat: Checklist, Absensi Driver, Pengeluaran Lapangan",
+  "description": "Link cepat: Dashboard JMM, Checklist, Absensi Driver, Pengeluaran Lapangan",
   "start_url": "./",
   "scope": "./",
   "id": "./monitor/",
