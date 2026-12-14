@@ -22,6 +22,7 @@ token, email akun, nomor HP, atau data pribadi driver di repo (termasuk file ini
 - `index.html` - dashboard admin (satu file besar: lapisan data `API`, tabel `TBL`, menu `MENUS`, render per menu).
 - `absen/` - aplikasi absen driver di HP (login No. HP + PIN, GPS, foto).
 - `pengeluaran/` - aplikasi dispatcher untuk pengeluaran lapangan dan saldo.
+- `checklist/` - checklist harian admin driver (statis, centangan disimpan di HP/localStorage, reset harian/mingguan/bulanan).
 - `supabase/migrations/*.sql` - perubahan database, berurutan menurut nama file.
 - `supabase/functions/*` - Edge Function: `kirim-slip`, `akun-driver`, `akun-dispatcher`, `pindah-akun`
   (fungsi `backup-data` aktif di Supabase tapi sumbernya belum ada di repo).
