@@ -168,8 +168,15 @@ const BAGIAN = [
   ] },
   { id: 'bulan', judul: '📆 Akhir bulan', jam: 'muncul mulai tgl 25', periode: 'bulan', tampil: d => d.getDate() >= 25 || d.getDate() <= 5, tugas: [
     ['Semua lembur bulan ini sudah diputuskan', 'Tidak ada yang masih Menunggu'],
+    ['Cek absensi bolong (lupa masuk/pulang) & lengkapi', 'Absensi Driver › Absensi Harian'],
+    ['Cek roster bulan depan & siapkan pengganti', 'Driver yang mendekati 20 hari kerja'],
+    ['Cek saldo dispatcher: semua nota masuk & disetujui', 'Menu Pengeluaran'],
     ['Cek & cetak timesheet per client', 'Absensi Driver › Rekap & Cetak'],
+    ['Minta tanda tangan / persetujuan timesheet ke client', 'Dasar pembuatan invoice'],
     ['Cek slip gaji, lalu kirim', 'Menu Slip Gaji'],
+    ['Serahkan data invoice per client', 'Timesheet, lembur & uang makan'],
+    ['Export & arsipkan data bulan lalu', 'Riwayat checklist & timesheet (PDF/Excel) ke folder bulanan'],
+    ['Cek data driver: SIM/STNK/dokumen hampir habis', 'Juga driver baru / keluar'],
   ] },
 ];
 
