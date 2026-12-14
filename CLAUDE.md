@@ -24,7 +24,7 @@ token, email akun, nomor HP, atau data pribadi driver di repo (termasuk file ini
 - `pengeluaran/` - aplikasi dispatcher untuk pengeluaran lapangan dan saldo.
 - `checklist/` - checklist harian admin driver (login akun dashboard; centangan di `checklist_centang`, tugas tambahan per akun di
   `checklist_tugas`; riwayat dengan filter periode (termasuk Kustom) & akun, export PDF/Excel format tabel dashboard, tombol 🗑 di riwayat untuk membatalkan centang milik sendiri; creator/manager melihat semua akun; reset harian/mingguan/bulanan per periode; bagian Akhir bulan selalu terlihat tapi tertutup, dihitung di kemajuan hanya tgl 25-5).
-- `monitor/` - halaman link cepat "Monitor": Ceklis (`/checklist/`), Absensi Driver (`/absen/`), Pengeluaran Lapangan (`/pengeluaran/`), Dashboard JMM (`/`).
+- `monitor/` - halaman link cepat "Monitor": Ceklis (`/checklist/`), Absensi Driver (`/absen/`), Pengeluaran Lapangan (`/pengeluaran/`), Tagihan (`/#menu=proforma`, `/#menu=invoice`), Dashboard JMM (`/`). Dashboard membuka menu dari `#menu=<tab>` setelah login (`MENU_TUJU`).
 - `supabase/migrations/*.sql` - perubahan database, berurutan menurut nama file.
 - `supabase/functions/*` - Edge Function: `kirim-slip`, `akun-driver`, `akun-dispatcher`, `pindah-akun`
   (fungsi `backup-data` aktif di Supabase tapi sumbernya belum ada di repo).
