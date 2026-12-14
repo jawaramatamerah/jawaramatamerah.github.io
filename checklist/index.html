@@ -69,6 +69,7 @@
   .hari .org { margin-top: 10px; font-size: 14px; color: #93b4ff; font-weight: 700; }
   .hari ul { margin: 4px 0 0; padding-left: 18px; font-size: 14px; color: var(--redup); }
   .hari ul b { color: var(--teks); font-weight: 600; }
+  .hari li { margin: 4px 0; } .hari li .hapus { font-size: 16px; padding: 0 0 0 8px; vertical-align: middle; }
   details { background: var(--kartu); border: 1px solid var(--garis); border-radius: 16px; padding: 12px 16px; font-size: 14.5px; color: var(--redup); }
   details summary { color: var(--teks); font-weight: 700; cursor: pointer; }
   details ol { padding-left: 20px; margin: 8px 0 0; }
@@ -345,7 +346,7 @@ async function muatRiwayat() {
   tampil('fKustom', $('fPeriode').value === 'kustom');
   const box = $('riwayat'); box.textContent = 'Memuat riwayat…';
   const [a, b] = rentang();
-  const r = await sb.from('checklist_centang').select('email,tanggal,bagian,teks,waktu').gte('tanggal', a).lte('tanggal', b).order('waktu', { ascending: false }).limit(10000);
+  const r = await sb.from('checklist_centang').select('id,user_id,periode,kunci,email,tanggal,bagian,teks,waktu').gte('tanggal', a).lte('tanggal', b).order('waktu', { ascending: false }).limit(10000);
   if (r.error) { box.textContent = 'Gagal memuat: ' + pesan(r.error); RIW = []; return; }
   RIW = r.data || [];
   // pilihan akun dari data yang ada
@@ -374,12 +375,28 @@ function tampilRiwayat() {
       const ul = document.createElement('ul');
       perOrg[em].slice().sort((p, q) => p.waktu < q.waktu ? -1 : 1).forEach(x => {
         const li = document.createElement('li'), bb = document.createElement('b'); bb.textContent = jamWib(x.waktu) + ' ';
-        li.append(bb, document.createTextNode(x.teks + ' (' + namaBagian(x.bagian) + ')')); ul.append(li);
+        li.append(bb, document.createTextNode(x.teks + ' (' + namaBagian(x.bagian) + ')'));
+        if (AKUN && x.user_id === AKUN.id) {
+          const hp = document.createElement('button'); hp.type = 'button'; hp.className = 'hapus'; hp.title = 'Batalkan centang ini'; hp.textContent = '🗑';
+          hp.onclick = () => hapusCentang(x, hp); li.append(hp);
+        }
+        ul.append(li);
       });
       dtl.append(ul);
     });
     box.append(dtl);
   });
+}
+
+// Hapus centangan yang salah dari Riwayat (hanya milik akun sendiri; dijaga juga oleh RLS)
+async function hapusCentang(x, tombol) {
+  if (!confirm('Batalkan centang ini?\n\n' + fmtTgl(x.tanggal) + ' ' + jamWib(x.waktu) + '\n' + x.teks)) return;
+  tombol.disabled = true;
+  const r = await sb.from('checklist_centang').delete().eq('id', x.id).eq('user_id', AKUN.id);
+  if (r.error) { tombol.disabled = false; return alert('Gagal menghapus: ' + pesan(r.error)); }
+  RIW = RIW.filter(y => y.id !== x.id);
+  delete CENTANG[kunciK(x.periode, x.bagian, x.kunci)];
+  render(); tampilRiwayat();
 }
 
 /* ---------- Export PDF / Excel: format tabel dashboard JMM (kop merah, judul, info, header gelap, baris selang-seling) ---------- */
