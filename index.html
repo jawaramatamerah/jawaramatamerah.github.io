@@ -1568,7 +1568,7 @@ TABS.splice(0, TABS.length, ...TAB_ORDER.map(k => TABS.find(t => t.k === k)).fil
 // Menu dropdown header: [judul, ikon, warna ikon, [[tab, label, ikon, warna], ...]]
 // Klik item = pindah ke tab itu dan langsung buka form tambah data
 // Menu yang disembunyikan dari sidebar (data tetap tersimpan; hapus dari daftar ini untuk menampilkan lagi)
-const MENU_SEMBUNYI = ['pemasukan', 'kategori', 'penawaran'];
+const MENU_SEMBUNYI = ['pemasukan', 'kategori'];
 // Menu yang digabung ke halaman lain sebagai tab: { menu: halaman induk }. Di sidebar hanya induknya yang tampil
 // (kalau akun tidak punya akses induk, menu tetap tampil sendiri); di atas halaman muncul deretan tab induk + menu gabungan.
 const MENU_GABUNG = window.MENU_GABUNG = { bast: 'units' };
