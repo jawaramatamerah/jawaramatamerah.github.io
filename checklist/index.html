@@ -8,6 +8,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="32x32" href="../favicon-32.png">
 <link rel="apple-touch-icon" href="../apple-touch-icon.png">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <style>
   :root { --bg:#0a1124; --kartu:#121b36; --garis:#24304f; --teks:#f4f6fb; --redup:#a9b3cc; --merah:#e5333b; --hijau:#16a34a; --kuning:#facc15; }
   * { box-sizing: border-box; }
@@ -44,6 +45,23 @@
   .tambah { display: block; width: 100%; font: inherit; font-size: 15px; font-weight: 700; padding: 12px 16px; border: 0; border-top: 1px dashed var(--garis); background: transparent; color: #93b4ff; text-align: left; cursor: pointer; }
   .hapus { flex: none; border: 0; background: transparent; color: #fca5a5; font-size: 18px; padding: 0 4px; cursor: pointer; }
   .sendiri { font-size: 12px; color: #93b4ff; margin-left: 6px; }
+  .sembunyi { display: none !important; }
+  .kartu-info, .kartu-login { background: var(--kartu); border: 1px solid var(--garis); border-radius: 16px; padding: 16px; margin-bottom: 14px; }
+  .kartu-login b { font-size: 18px; } .kecil { font-size: 14px; color: var(--redup); margin: 4px 0 8px; }
+  .isian { display: block; padding: 0; border: 0; font-weight: 600; font-size: 15px; margin-top: 10px; cursor: default; }
+  .isian input { display: block; width: 100%; margin-top: 6px; font: inherit; font-size: 18px; padding: 12px; border-radius: 12px; border: 2px solid var(--garis); background: #0d1530; color: var(--teks); }
+  .b-utama { width: 100%; margin-top: 14px; font: inherit; font-weight: 800; font-size: 17px; padding: 14px; border-radius: 12px; border: 0; background: var(--merah); color: #fff; cursor: pointer; }
+  .b-utama:disabled { opacity: .6; }
+  .galat { background: rgba(229,51,59,.15); color: #fca5a5; border-radius: 12px; padding: 10px 12px; margin: 10px 0; font-size: 14.5px; }
+  .akun { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 14px; color: var(--redup); margin-bottom: 8px; }
+  .akun button { font: inherit; font-size: 14px; border: 1px solid var(--garis); background: transparent; color: var(--redup); border-radius: 10px; padding: 6px 10px; cursor: pointer; }
+  label.sibuk { opacity: .55; pointer-events: none; }
+  .hari { background: var(--kartu); border: 1px solid var(--garis); border-radius: 16px; margin-bottom: 12px; padding: 12px 16px; }
+  .hari summary { font-weight: 700; cursor: pointer; display: flex; justify-content: space-between; gap: 8px; }
+  .hari summary small { color: var(--redup); font-weight: 600; }
+  .hari .org { margin-top: 10px; font-size: 14px; color: #93b4ff; font-weight: 700; }
+  .hari ul { margin: 4px 0 0; padding-left: 18px; font-size: 14px; color: var(--redup); }
+  .hari ul b { color: var(--teks); font-weight: 600; }
   details { background: var(--kartu); border: 1px solid var(--garis); border-radius: 16px; padding: 12px 16px; font-size: 14.5px; color: var(--redup); }
   details summary { color: var(--teks); font-weight: 700; cursor: pointer; }
   details ol { padding-left: 20px; margin: 8px 0 0; }
@@ -54,16 +72,36 @@
   <div class="ringkas">
     <header><img src="../icon-192.png" alt=""><div><b>Checklist Admin Driver</b><small>CV. Jawara Mata Merah</small></div></header>
     <div class="tgl" id="tgl"></div>
-    <div class="bar"><i id="bar"></i></div>
-    <div class="angka"><span><b id="nSelesai">0</b> dari <b id="nTotal">0</b> selesai</span><span id="persen">0%</span></div>
+    <div id="kemajuan" class="sembunyi"><div class="bar"><i id="bar"></i></div>
+    <div class="angka"><span><b id="nSelesai">0</b> dari <b id="nTotal">0</b> selesai</span><span id="persen">0%</span></div></div>
   </div>
 
-  <div class="tombol">
-    <a class="utama" href="../" target="_blank" rel="noopener">Buka Dashboard</a>
-    <button type="button" id="reset">Ulang dari awal</button>
+  <div id="layarMuat" class="kartu-info">Memuat…</div>
+
+  <form id="layarLogin" class="kartu-login sembunyi" autocomplete="on">
+    <b>Masuk dengan akun dashboard</b>
+    <p class="kecil">Centangan disimpan di database, jadi sama di semua HP dan ada riwayatnya.</p>
+    <label class="isian">Email<input id="email" type="email" autocomplete="username" required></label>
+    <label class="isian">Password<input id="pw" type="password" autocomplete="current-password" required></label>
+    <button type="submit" id="btnLogin" class="b-utama">MASUK</button>
+    <div id="galatLogin" class="galat sembunyi"></div>
+  </form>
+
+  <div id="layarUtama" class="sembunyi">
+    <div class="akun"><span id="nmAkun"></span><button type="button" id="btnKeluar">Keluar</button></div>
+    <div class="tombol">
+      <a class="utama" href="../" target="_blank" rel="noopener">Buka Dashboard</a>
+      <button type="button" id="btnRiwayat">📜 Riwayat</button>
+    </div>
+    <div id="galat" class="galat sembunyi"></div>
+    <div class="selesai" id="selesai">🎉 Semua tugas hari ini selesai. Mantap!</div>
+    <div id="daftar"></div>
   </div>
-  <div class="selesai" id="selesai">🎉 Semua tugas hari ini selesai. Mantap!</div>
-  <div id="daftar"></div>
+
+  <div id="layarRiwayat" class="sembunyi">
+    <div class="tombol"><button type="button" id="btnKembali">‹ Kembali ke checklist</button></div>
+    <div id="riwayat"></div>
+  </div>
 
   <details>
     <summary>Cara simpan di layar utama HP</summary>
@@ -72,7 +110,7 @@
       <li>Tekan menu titik tiga (⋮) di kanan atas.</li>
       <li>Pilih <b>Tambahkan ke layar utama</b> atau <b>Instal aplikasi</b>.</li>
     </ol>
-    <p>Tombol <b>+ Tambah tugas</b> di tiap bagian untuk menambah tugas sendiri (tanda 🗑 untuk menghapusnya). Tugas tambahan dan centangan tersimpan di HP ini saja; centangan otomatis kosong lagi setiap hari baru. Tugas mingguan kosong lagi setiap Senin, tugas bulanan setiap tanggal 1.</p>
+    <p>Tombol <b>+ Tambah tugas</b> di tiap bagian untuk menambah tugas sendiri (tanda 🗑 untuk menghapusnya). Centangan dan tugas tambahan tersimpan di akun Anda (database), sama di semua HP. Centangan kosong lagi setiap hari baru; yang lama bisa dilihat di <b>Riwayat</b>. Tugas mingguan kosong lagi setiap Senin, tugas bulanan setiap tanggal 1.</p>
   </details>
 </main>
 <script>
@@ -113,10 +151,14 @@ const BAGIAN = [
   ] },
 ];
 
-const KEY = 'jmm-checklist-v1', KEY_TUGAS = 'jmm-checklist-tugas-v1';
-// tugas tambahan buatan sendiri: { idBagian: [{ id, t }] }, tersimpan di HP ini saja
-let tambahan = {}; try { tambahan = JSON.parse(localStorage.getItem(KEY_TUGAS) || '{}'); } catch (e) { tambahan = {}; }
-const simpanTambahan = () => localStorage.setItem(KEY_TUGAS, JSON.stringify(tambahan));
+const SB_URL = 'https://vszschqmkpxezoyyrqio.supabase.co';
+const SB_KEY = 'sb_publishable_nSIX8QzK4R4xHJvv--V0rg_HbFzomup';
+// sesi login sama dengan dashboard yang terpasang di HP (kunci 'jmm-auth' di localStorage)
+const sb = window.supabase.createClient(SB_URL, SB_KEY, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false, storage: window.localStorage, storageKey: 'jmm-auth' } });
+const $ = id => document.getElementById(id);
+const tampil = (id, ya) => $(id).classList.toggle('sembunyi', !ya);
+const KEY_LAMA = 'jmm-checklist-v1', KEY_TUGAS_LAMA = 'jmm-checklist-tugas-v1';
+const H = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'], BL = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
 const wib = () => new Date(Date.now() + (new Date().getTimezoneOffset() + 420) * 6e4); // jam WIB walau HP di zona lain
 const iso = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
 function kunciPeriode(p, d) {
@@ -124,67 +166,175 @@ function kunciPeriode(p, d) {
   if (p === 'bulan') { const b = d.getDate() <= 5 ? new Date(d.getFullYear(), d.getMonth() - 1, 1) : d; return 'm' + iso(b).slice(0, 7); } // tgl 1-5 masih ikut bulan lalu
   return 'd' + iso(d);
 }
-let simpan = {}; try { simpan = JSON.parse(localStorage.getItem(KEY) || '{}'); } catch (e) { simpan = {}; }
+const pesan = e => { const m = String((e && (e.message || e.error_description)) || e || ''); return /fetch|network|failed/i.test(m) ? 'Tidak ada koneksi internet. Coba lagi.' : m || 'Terjadi kesalahan.'; };
+function galat(id, m) { $(id).textContent = m; tampil(id, !!m); }
+
+let AKUN = null, CENTANG = {}, TAMBAHAN = {}, PERIODE_DIMUAT = '';
+const kunciK = (periode, bagian, kunci) => periode + '|' + bagian + '|' + kunci;
+
+async function mulai() {
+  const { data } = await sb.auth.getSession();
+  if (!data.session) { tampil('layarMuat', false); tampil('layarLogin', true); return; }
+  try {
+    const m = await sb.rpc('app_me');
+    if (m.error || !m.data) throw new Error('Akun ini tidak terdaftar atau tidak aktif.');
+    AKUN = Object.assign({}, m.data, { id: data.session.user.id });
+    await pindahkanDataLama();
+    await muat();
+    tampil('layarMuat', false); tampil('layarLogin', false); tampil('layarUtama', true); tampil('kemajuan', true);
+    $('nmAkun').textContent = '👤 ' + (AKUN.email || '') + (AKUN.role ? ' · ' + AKUN.role : '');
+    render();
+  } catch (e) {
+    tampil('layarMuat', false);
+    if (/tidak terdaftar|JWT|token|session/i.test(String(e.message || e))) { await sb.auth.signOut(); tampil('layarLogin', true); galat('galatLogin', pesan(e)); }
+    else { $('layarMuat').textContent = pesan(e) + ' Tarik layar ke bawah untuk muat ulang.'; tampil('layarMuat', true); }
+  }
+}
+
+async function muat() {
+  const d = wib(), per = [...new Set(BAGIAN.map(b => kunciPeriode(b.periode, d)))];
+  const [c, t] = await Promise.all([
+    sb.from('checklist_centang').select('periode,bagian,kunci').eq('user_id', AKUN.id).in('periode', per),
+    sb.from('checklist_tugas').select('id,bagian,teks,dibuat').order('dibuat')
+  ]);
+  if (c.error) throw c.error; if (t.error) throw t.error;
+  CENTANG = {}; (c.data || []).forEach(x => CENTANG[kunciK(x.periode, x.bagian, x.kunci)] = 1);
+  TAMBAHAN = {}; (t.data || []).forEach(x => (TAMBAHAN[x.bagian] = TAMBAHAN[x.bagian] || []).push({ id: x.id, t: x.teks }));
+  PERIODE_DIMUAT = per.join(',');
+}
+
+// tugas tambahan yang dulu disimpan di HP ini dipindah ke akun (sekali saja)
+async function pindahkanDataLama() {
+  let lama = {}; try { lama = JSON.parse(localStorage.getItem(KEY_TUGAS_LAMA) || '{}'); } catch (e) { lama = {}; }
+  const rows = []; Object.keys(lama).forEach(b => (lama[b] || []).forEach(x => x && x.t && rows.push({ id: 'T' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7), bagian: b, teks: String(x.t).slice(0, 150) })));
+  if (rows.length) { const r = await sb.from('checklist_tugas').insert(rows); if (r.error) throw r.error; }
+  localStorage.removeItem(KEY_TUGAS_LAMA); localStorage.removeItem(KEY_LAMA);
+}
 
 function render() {
-  const d = wib(), H = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'], B = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
-  document.getElementById('tgl').textContent = H[d.getDay()] + ', ' + d.getDate() + ' ' + B[d.getMonth()] + ' ' + d.getFullYear();
-  // buang centangan periode lama
-  const aktif = new Set(BAGIAN.map(b => kunciPeriode(b.periode, d)));
-  Object.keys(simpan).forEach(k => { if (!aktif.has(k.split('|')[0])) delete simpan[k]; });
-  localStorage.setItem(KEY, JSON.stringify(simpan));
-  const box = document.getElementById('daftar'); box.innerHTML = '';
+  const d = wib();
+  $('tgl').textContent = H[d.getDay()] + ', ' + d.getDate() + ' ' + BL[d.getMonth()] + ' ' + d.getFullYear();
+  if (!AKUN) return;
+  const box = $('daftar'); box.innerHTML = '';
   let total = 0, beres = 0;
   BAGIAN.filter(b => !b.tampil || b.tampil(d)).forEach(b => {
     const kp = kunciPeriode(b.periode, d), sec = document.createElement('section'), h = document.createElement('h2');
-    // gabungan tugas bawaan dan tugas tambahan; kunci centang tugas tambahan memakai id-nya supaya tidak bergeser saat ada yang dihapus
-    const semua = b.tugas.map((x, i) => ({ k: kp + '|' + b.id + '|' + i, t: x[0], ket: x[1] }))
-      .concat((tambahan[b.id] || []).map(x => ({ k: kp + '|' + b.id + '|c' + x.id, t: x.t, ket: '', id: x.id })));
-    const nB = semua.filter(x => simpan[x.k]).length;
+    // kunci tugas bawaan = teksnya (stabil walau urutan berubah); tugas tambahan = id-nya
+    const semua = b.tugas.map(x => ({ kunci: 'b:' + x[0], t: x[0], ket: x[1] }))
+      .concat((TAMBAHAN[b.id] || []).map(x => ({ kunci: 'c:' + x.id, t: x.t, ket: '', id: x.id })));
+    const nB = semua.filter(x => CENTANG[kunciK(kp, b.id, x.kunci)]).length;
     total += semua.length; beres += nB;
     h.textContent = b.judul; const sm = document.createElement('small'); sm.textContent = semua.length && nB === semua.length ? '✓ beres' : b.jam; h.append(sm);
     sec.append(h); if (semua.length && nB === semua.length) sec.classList.add('beres');
     if (b.catatan) { const c = document.createElement('div'); c.className = 'catatan'; c.textContent = b.catatan; sec.append(c); }
-    semua.forEach(({ k, t, ket, id }) => {
-      const lb = document.createElement('label'), cb = document.createElement('input'), sp = document.createElement('span'), em = document.createElement('em');
-      cb.type = 'checkbox'; cb.checked = !!simpan[k];
-      cb.onchange = () => { if (cb.checked) simpan[k] = 1; else delete simpan[k]; localStorage.setItem(KEY, JSON.stringify(simpan)); render(); };
+    semua.forEach(({ kunci, t, ket, id }) => {
+      const k = kunciK(kp, b.id, kunci), lb = document.createElement('label'), cb = document.createElement('input'), sp = document.createElement('span'), em = document.createElement('em');
+      cb.type = 'checkbox'; cb.checked = !!CENTANG[k];
+      cb.onchange = () => centang(lb, cb, kp, b.id, kunci, t);
       sp.textContent = t;
       if (id) { const tg = document.createElement('span'); tg.className = 'sendiri'; tg.textContent = '· tugas saya'; sp.append(tg); }
       if (ket) { em.textContent = ket; sp.append(em); }
       lb.append(cb, sp);
       if (id) {
         const hp = document.createElement('button'); hp.type = 'button'; hp.className = 'hapus'; hp.title = 'Hapus tugas ini'; hp.textContent = '🗑';
-        hp.onclick = ev => { ev.preventDefault(); ev.stopPropagation(); if (!confirm('Hapus tugas "' + t + '"?')) return;
-          tambahan[b.id] = (tambahan[b.id] || []).filter(x => x.id !== id); simpanTambahan(); delete simpan[k]; localStorage.setItem(KEY, JSON.stringify(simpan)); render(); };
+        hp.onclick = ev => { ev.preventDefault(); ev.stopPropagation(); hapusTugas(b.id, id, t); };
         lb.append(hp);
       }
       sec.append(lb);
     });
     const tb = document.createElement('button'); tb.type = 'button'; tb.className = 'tambah'; tb.textContent = '+ Tambah tugas';
-    tb.onclick = () => {
-      const t = (prompt('Tugas baru di bagian "' + b.judul.replace(/^\S+\s/, '') + '":') || '').trim().slice(0, 150);
-      if (!t) return;
-      (tambahan[b.id] = tambahan[b.id] || []).push({ id: Date.now().toString(36), t }); simpanTambahan(); render();
-    };
+    tb.onclick = () => tambahTugas(b);
     sec.append(tb);
     box.append(sec);
   });
   const pct = total ? Math.round(beres / total * 100) : 0;
-  document.getElementById('nSelesai').textContent = beres; document.getElementById('nTotal').textContent = total;
-  document.getElementById('persen').textContent = pct + '%'; document.getElementById('bar').style.width = pct + '%';
-  document.getElementById('selesai').classList.toggle('tampil', total > 0 && beres === total);
+  $('nSelesai').textContent = beres; $('nTotal').textContent = total;
+  $('persen').textContent = pct + '%'; $('bar').style.width = pct + '%';
+  $('selesai').classList.toggle('tampil', total > 0 && beres === total);
 }
-document.getElementById('reset').onclick = () => {
-  if (!confirm('Kosongkan semua centangan hari ini?')) return;
-  const d = wib(), kd = kunciPeriode('hari', d);
-  Object.keys(simpan).forEach(k => { if (k.startsWith(kd + '|')) delete simpan[k]; });
-  localStorage.setItem(KEY, JSON.stringify(simpan)); render();
+
+async function centang(lb, cb, periode, bagian, kunci, teks) {
+  galat('galat', ''); lb.classList.add('sibuk');
+  const k = kunciK(periode, bagian, kunci), ya = cb.checked;
+  try {
+    const r = ya ? await sb.from('checklist_centang').upsert({ periode, bagian, kunci, teks }, { onConflict: 'user_id,periode,bagian,kunci', ignoreDuplicates: true })
+                 : await sb.from('checklist_centang').delete().eq('periode', periode).eq('bagian', bagian).eq('kunci', kunci).eq('user_id', AKUN.id);
+    if (r.error) throw r.error;
+    if (ya) CENTANG[k] = 1; else delete CENTANG[k];
+    render();
+  } catch (e) { cb.checked = !ya; lb.classList.remove('sibuk'); galat('galat', 'Gagal menyimpan: ' + pesan(e)); }
+}
+async function tambahTugas(b) {
+  const t = (prompt('Tugas baru di bagian "' + b.judul.replace(/^\S+\s/, '') + '":') || '').trim().slice(0, 150);
+  if (!t) return;
+  const id = 'T' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+  const r = await sb.from('checklist_tugas').insert({ id, bagian: b.id, teks: t });
+  if (r.error) return galat('galat', 'Gagal menambah tugas: ' + pesan(r.error));
+  (TAMBAHAN[b.id] = TAMBAHAN[b.id] || []).push({ id, t }); render();
+}
+async function hapusTugas(bagian, id, t) {
+  if (!confirm('Hapus tugas "' + t + '"?')) return;
+  const r = await sb.from('checklist_tugas').delete().eq('id', id);
+  if (r.error) return galat('galat', 'Gagal menghapus: ' + pesan(r.error));
+  TAMBAHAN[bagian] = (TAMBAHAN[bagian] || []).filter(x => x.id !== id); render();
+}
+
+// Riwayat 30 hari: per tanggal, per akun (creator/manager melihat semua akun)
+async function bukaRiwayat() {
+  tampil('layarUtama', false); tampil('kemajuan', false); tampil('layarRiwayat', true);
+  const box = $('riwayat'); box.textContent = 'Memuat riwayat…';
+  const dari = new Date(wib()); dari.setDate(dari.getDate() - 30);
+  const r = await sb.from('checklist_centang').select('email,tanggal,bagian,teks,waktu').gte('tanggal', iso(dari)).order('waktu', { ascending: false }).limit(3000);
+  if (r.error) { box.textContent = 'Gagal memuat: ' + pesan(r.error); return; }
+  box.innerHTML = '';
+  const jdl = Object.fromEntries(BAGIAN.map(b => [b.id, b.judul]));
+  const perTgl = {}; (r.data || []).forEach(x => (perTgl[x.tanggal] = perTgl[x.tanggal] || []).push(x));
+  const tgls = Object.keys(perTgl).sort().reverse();
+  if (!tgls.length) { box.textContent = 'Belum ada riwayat.'; return; }
+  const jam = w => new Date(w).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Jakarta' });
+  tgls.forEach((t, i) => {
+    const dt = new Date(t + 'T00:00:00'), rows = perTgl[t];
+    const dtl = document.createElement('details'); dtl.className = 'hari'; if (i === 0) dtl.open = true;
+    const sm = document.createElement('summary'); sm.textContent = H[dt.getDay()] + ', ' + dt.getDate() + ' ' + BL[dt.getMonth()] + ' ' + dt.getFullYear();
+    const n = document.createElement('small'); n.textContent = rows.length + ' tugas'; sm.append(n); dtl.append(sm);
+    const perOrg = {}; rows.forEach(x => (perOrg[x.email || '-'] = perOrg[x.email || '-'] || []).push(x));
+    Object.keys(perOrg).sort().forEach(em => {
+      const o = document.createElement('div'); o.className = 'org'; o.textContent = '👤 ' + em + ' · ' + perOrg[em].length + ' tugas'; dtl.append(o);
+      const ul = document.createElement('ul');
+      perOrg[em].slice().sort((a, b) => a.waktu < b.waktu ? -1 : 1).forEach(x => {
+        const li = document.createElement('li'), b = document.createElement('b'); b.textContent = jam(x.waktu) + ' ';
+        li.append(b, document.createTextNode(x.teks + (jdl[x.bagian] ? ' (' + jdl[x.bagian].replace(/^\S+\s/, '').split(' · ')[0] + ')' : ''))); ul.append(li);
+      });
+      dtl.append(ul);
+    });
+    box.append(dtl);
+  });
+}
+
+$('layarLogin').onsubmit = async ev => {
+  ev.preventDefault(); galat('galatLogin', '');
+  const btn = $('btnLogin'); btn.disabled = true; btn.textContent = 'Memeriksa…';
+  try {
+    const r = await sb.auth.signInWithPassword({ email: $('email').value.trim().toLowerCase(), password: $('pw').value });
+    if (r.error) throw new Error(/fetch|network/i.test(r.error.message) ? r.error.message : 'Email atau password salah, atau akun tidak aktif.');
+    $('pw').value = ''; tampil('layarLogin', false); tampil('layarMuat', true); await mulai();
+  } catch (e) { galat('galatLogin', pesan(e)); }
+  btn.disabled = false; btn.textContent = 'MASUK';
 };
-render();
-// ganti hari saat halaman dibiarkan terbuka / dibuka lagi
-document.addEventListener('visibilitychange', () => { if (!document.hidden) render(); });
-setInterval(render, 5 * 60 * 1000);
+$('btnKeluar').onclick = async () => { if (!confirm('Keluar dari akun ini?')) return; await sb.auth.signOut(); location.reload(); };
+$('btnRiwayat').onclick = bukaRiwayat;
+$('btnKembali').onclick = () => { tampil('layarRiwayat', false); tampil('layarUtama', true); tampil('kemajuan', true); };
+
+render(); mulai();
+// hari/minggu baru saat halaman dibiarkan terbuka atau dibuka lagi: muat ulang centangan periode baru
+async function cekPeriode() {
+  if (!AKUN) return render();
+  const d = wib(), per = [...new Set(BAGIAN.map(b => kunciPeriode(b.periode, d)))].join(',');
+  if (per !== PERIODE_DIMUAT) { try { await muat(); } catch (e) { /* coba lagi nanti */ } }
+  render();
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden) cekPeriode(); });
+setInterval(cekPeriode, 5 * 60 * 1000);
 if ('serviceWorker' in navigator && location.protocol === 'https:') {
   window.addEventListener('load', () => { navigator.serviceWorker.register('../sw.js', { scope: '../' }).catch(() => {}); });
 }
