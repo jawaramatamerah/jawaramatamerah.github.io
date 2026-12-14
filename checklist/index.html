@@ -46,6 +46,7 @@
   .hapus { flex: none; border: 0; background: transparent; color: #fca5a5; font-size: 18px; padding: 0 4px; cursor: pointer; }
   .sendiri { font-size: 12px; color: #93b4ff; margin-left: 6px; }
   .sembunyi { display: none !important; }
+  h2.lipat { cursor: pointer; user-select: none; }
   .filter { background: var(--kartu); border: 1px solid var(--garis); border-radius: 16px; padding: 4px 16px 12px; margin-bottom: 14px; }
   .filter select, .isian select { display: block; width: 100%; margin-top: 6px; font: inherit; font-size: 17px; padding: 11px; border-radius: 12px; border: 2px solid var(--garis); background: #0d1530; color: var(--teks); }
   .dua { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
@@ -136,7 +137,8 @@
   </details>
 </main>
 <script>
-// Daftar tugas. periode: hari (ulang tiap hari), minggu (tiap Senin), bulan (tiap tanggal 1). tampil(): kapan bagian muncul.
+// Daftar tugas. periode: hari (ulang tiap hari), minggu (tiap Senin), bulan (tiap tanggal 1). tampil(): kapan bagian dihitung di kemajuan.
+// lipat: bagian selalu terlihat tapi tertutup; ketuk judul untuk membuka.
 const BAGIAN = [
   { id: 'pagi', judul: '🌅 Pagi · cek absen masuk', jam: '06.30–08.00', periode: 'hari', catatan: 'Dashboard › Absensi Driver › Harian (tanggal hari ini)', tugas: [
     ['Cek angka "driver ber-akun belum absen"', 'Hubungi driver yang seharusnya masuk tapi belum absen'],
@@ -166,7 +168,7 @@ const BAGIAN = [
     ['Cek Rekap Harian & Timesheet seminggu terakhir', 'Tidak boleh ada hari kosong atau dobel (dasar tagihan)'],
     ['Pastikan email backup hari Minggu masuk', 'Kalau tidak ada, cek menu Backup'],
   ] },
-  { id: 'bulan', judul: '📆 Akhir bulan', jam: 'muncul mulai tgl 25', periode: 'bulan', tampil: d => d.getDate() >= 25 || d.getDate() <= 5, tugas: [
+  { id: 'bulan', judul: '📆 Akhir bulan', jam: 'mulai tgl 25', periode: 'bulan', lipat: true, tampil: d => d.getDate() >= 25 || d.getDate() <= 5, tugas: [
     ['Semua lembur bulan ini sudah diputuskan', 'Tidak ada yang masih Menunggu'],
     ['Cek absensi bolong (lupa masuk/pulang) & lengkapi', 'Absensi Driver › Absensi Harian'],
     ['Cek roster bulan depan & siapkan pengganti', 'Driver yang mendekati 20 hari kerja'],
@@ -240,21 +242,32 @@ async function pindahkanDataLama() {
   localStorage.removeItem(KEY_TUGAS_LAMA); localStorage.removeItem(KEY_LAMA);
 }
 
+const BUKA = {};
 function render() {
   const d = wib();
   $('tgl').textContent = H[d.getDay()] + ', ' + d.getDate() + ' ' + BL[d.getMonth()] + ' ' + d.getFullYear();
   if (!AKUN) return;
   const box = $('daftar'); box.innerHTML = '';
   let total = 0, beres = 0;
-  BAGIAN.filter(b => !b.tampil || b.tampil(d)).forEach(b => {
+  BAGIAN.forEach(b => {
+    const aktif = !b.tampil || b.tampil(d);
+    if (!aktif && !b.lipat) return;
     const kp = kunciPeriode(b.periode, d), sec = document.createElement('section'), h = document.createElement('h2');
     // kunci tugas bawaan = teksnya (stabil walau urutan berubah); tugas tambahan = id-nya
     const semua = b.tugas.map(x => ({ kunci: 'b:' + x[0], t: x[0], ket: x[1] }))
       .concat((TAMBAHAN[b.id] || []).map(x => ({ kunci: 'c:' + x.id, t: x.t, ket: '', id: x.id })));
     const nB = semua.filter(x => CENTANG[kunciK(kp, b.id, x.kunci)]).length;
-    total += semua.length; beres += nB;
+    if (aktif) { total += semua.length; beres += nB; }
     h.textContent = b.judul; const sm = document.createElement('small'); sm.textContent = semua.length && nB === semua.length ? '✓ beres' : b.jam; h.append(sm);
-    sec.append(h); if (semua.length && nB === semua.length) sec.classList.add('beres');
+    sec.append(h);
+    if (b.lipat) {
+      const buka = !!BUKA[b.id];
+      h.className = 'lipat'; h.setAttribute('role', 'button');
+      h.firstChild.textContent = (buka ? '▾ ' : '▸ ') + b.judul;
+      sm.textContent = nB + '/' + semua.length + (aktif ? '' : ' · ' + b.jam) + (buka ? '' : ' · ketuk');
+      h.onclick = () => { BUKA[b.id] = !buka; render(); };
+      if (!buka) { if (semua.length && nB === semua.length) sec.classList.add('beres'); box.append(sec); return; }
+    } if (semua.length && nB === semua.length) sec.classList.add('beres');
     if (b.catatan) { const c = document.createElement('div'); c.className = 'catatan'; c.textContent = b.catatan; sec.append(c); }
     semua.forEach(({ kunci, t, ket, id }) => {
       const k = kunciK(kp, b.id, kunci), lb = document.createElement('label'), cb = document.createElement('input'), sp = document.createElement('span'), em = document.createElement('em');
