@@ -1436,6 +1436,8 @@ Object.assign(ICONS, {
 const EMPTY_DB = () => ({ settings: { ALERT_DAYS: 30, ROSTER_ON_DAYS: 20, ROSTER_OFF_DAYS: 10 }, role: '', email: '', tabs: [], pendingPw: 0, clients: [], units: [], drivers: [], invoice: [], pengeluaran: [], po: [], penawaran: [], kontrak: [], pemasukan: [], kategori: [], backup: null });
 let DB = EMPTY_DB();
 let cur = 'beranda';
+// Link langsung ke menu tertentu, mis. /#menu=invoice (dipakai halaman Monitor); dibuka setelah login bila akun punya akses
+let MENU_TUJU = (location.hash.match(/^#menu=(\w+)/) || [])[1] || '';
 let VIEW_ROWS = [];
 // Angka keuangan di kartu dashboard disembunyikan; klik ikon mata untuk menampilkan (otomatis tersembunyi lagi setelah 30 detik)
 const SHOWN = {};
@@ -5440,6 +5442,7 @@ async function load() {
   try { DB = await call('getAllData'); }
   catch (e) { if (!/SESI_HABIS/.test(String(e && e.message))) $('view').innerHTML = `<p class="p-8 text-red-300">${esc(e.message || e)}</p>`; return; }
   $('login').classList.add('hidden');
+  if (MENU_TUJU) { if ((DB.tabs || []).includes(MENU_TUJU)) cur = MENU_TUJU; MENU_TUJU = ''; try { history.replaceState(null, '', location.pathname + location.search); } catch (e) { /* abaikan */ } }
   if (!(DB.tabs || []).includes(cur)) cur = DB.tabs[0] || 'dailyLogs';
   render();
   renderAtt();
