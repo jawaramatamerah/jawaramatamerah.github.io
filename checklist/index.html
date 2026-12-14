@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0a1124">
+<title>Checklist Admin Driver - CV. Jawara Mata Merah</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="32x32" href="../favicon-32.png">
+<link rel="apple-touch-icon" href="../apple-touch-icon.png">
+<style>
+  :root { --bg:#0a1124; --kartu:#121b36; --garis:#24304f; --teks:#f4f6fb; --redup:#a9b3cc; --merah:#e5333b; --hijau:#16a34a; --kuning:#facc15; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--bg); color: var(--teks); font: 17px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif; }
+  body { padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom); }
+  main { max-width: 520px; margin: 0 auto; padding: 16px 16px 40px; }
+  header { display: flex; align-items: center; gap: 12px; }
+  header img { width: 46px; height: 46px; border-radius: 10px; }
+  header b { display: block; font-size: 19px; }
+  header small { color: var(--redup); font-size: 14px; }
+  .ringkas { position: sticky; top: 0; z-index: 2; background: var(--bg); padding: 12px 0 10px; margin-bottom: 6px; }
+  .tgl { color: var(--redup); font-size: 15px; margin: 10px 0 8px; }
+  .bar { height: 12px; border-radius: 99px; background: #1d2a4d; overflow: hidden; }
+  .bar i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, var(--merah), var(--kuning), var(--hijau)); transition: width .3s; }
+  .angka { display: flex; justify-content: space-between; font-size: 14px; color: var(--redup); margin-top: 6px; }
+  .angka b { color: var(--teks); }
+  section { background: var(--kartu); border: 1px solid var(--garis); border-radius: 16px; margin-bottom: 14px; overflow: hidden; }
+  section h2 { margin: 0; font-size: 17px; padding: 14px 16px; display: flex; justify-content: space-between; align-items: center; gap: 8px; border-bottom: 1px solid var(--garis); }
+  section h2 small { font-weight: 600; font-size: 13px; color: var(--redup); white-space: nowrap; }
+  section.beres h2 small { color: #86efac; }
+  section .catatan { font-size: 13.5px; color: var(--redup); padding: 10px 16px 0; }
+  label { display: flex; gap: 12px; align-items: flex-start; padding: 12px 16px; border-bottom: 1px solid rgba(36,48,79,.6); cursor: pointer; }
+  label:last-child { border-bottom: 0; }
+  input[type=checkbox] { flex: none; width: 24px; height: 24px; margin: 1px 0 0; accent-color: var(--hijau); }
+  label span { flex: 1; }
+  label span em { display: block; font-style: normal; font-size: 13.5px; color: var(--redup); margin-top: 2px; }
+  input:checked + span { color: var(--redup); text-decoration: line-through; text-decoration-color: rgba(169,179,204,.6); }
+  input:checked + span em { text-decoration: none; }
+  .tombol { display: flex; gap: 10px; flex-wrap: wrap; margin: 6px 0 14px; }
+  .tombol a, .tombol button { flex: 1 1 140px; text-align: center; font: inherit; font-size: 15px; font-weight: 700; padding: 12px; border-radius: 12px; border: 1px solid var(--garis); background: #18244a; color: var(--teks); text-decoration: none; cursor: pointer; }
+  .tombol a.utama { background: var(--merah); border-color: var(--merah); }
+  .selesai { display: none; text-align: center; padding: 14px; border-radius: 14px; background: rgba(22,163,74,.18); color: #86efac; font-weight: 700; margin-bottom: 14px; }
+  .selesai.tampil { display: block; }
+  details { background: var(--kartu); border: 1px solid var(--garis); border-radius: 16px; padding: 12px 16px; font-size: 14.5px; color: var(--redup); }
+  details summary { color: var(--teks); font-weight: 700; cursor: pointer; }
+  details ol { padding-left: 20px; margin: 8px 0 0; }
+</style>
+</head>
+<body>
+<main>
+  <div class="ringkas">
+    <header><img src="../icon-192.png" alt=""><div><b>Checklist Admin Driver</b><small>CV. Jawara Mata Merah</small></div></header>
+    <div class="tgl" id="tgl"></div>
+    <div class="bar"><i id="bar"></i></div>
+    <div class="angka"><span><b id="nSelesai">0</b> dari <b id="nTotal">0</b> selesai</span><span id="persen">0%</span></div>
+  </div>
+
+  <div class="tombol">
+    <a class="utama" href="../" target="_blank" rel="noopener">Buka Dashboard</a>
+    <button type="button" id="reset">Ulang dari awal</button>
+  </div>
+  <div class="selesai" id="selesai">🎉 Semua tugas hari ini selesai. Mantap!</div>
+  <div id="daftar"></div>
+
+  <details>
+    <summary>Cara simpan di layar utama HP</summary>
+    <ol>
+      <li>Buka halaman ini di Chrome.</li>
+      <li>Tekan menu titik tiga (⋮) di kanan atas.</li>
+      <li>Pilih <b>Tambahkan ke layar utama</b> atau <b>Instal aplikasi</b>.</li>
+    </ol>
+    <p>Centangan tersimpan di HP ini dan otomatis kosong lagi setiap hari baru. Tugas mingguan kosong lagi setiap Senin, tugas bulanan setiap tanggal 1.</p>
+  </details>
+</main>
+<script>
+// Daftar tugas. periode: hari (ulang tiap hari), minggu (tiap Senin), bulan (tiap tanggal 1). tampil(): kapan bagian muncul.
+const BAGIAN = [
+  { id: 'pagi', judul: '🌅 Pagi · cek absen masuk', jam: '06.30–08.00', periode: 'hari', catatan: 'Dashboard › Absensi Driver › Harian (tanggal hari ini)', tugas: [
+    ['Cek angka "driver ber-akun belum absen"', 'Hubungi driver yang seharusnya masuk tapi belum absen'],
+    ['Filter Status: Telat', 'Tanya alasan driver yang telat'],
+    ['Filter Status: Luar lokasi', 'Baca alasannya, masuk akal atau tidak'],
+    ['Filter Status: Offline', 'Pastikan absennya benar-benar terkirim'],
+    ['Isi manual untuk driver yang lupa absen / HP bermasalah', 'Tombol + Isi manual, tulis alasan koreksi'],
+  ] },
+  { id: 'sore', judul: '🌆 Sore/malam · absen pulang & ganti shift', jam: '18.00–20.00', periode: 'hari', catatan: 'Dashboard › Absensi Driver › Harian', tugas: [
+    ['Filter Status: Belum pulang', 'Ingatkan driver siang absen pulang (unitnya terkunci sampai pulang)'],
+    ['Cek absen masuk driver shift malam', 'Belum absen, telat, luar lokasi'],
+    ['Filter Shift: Siang-Malam', 'Lihat driver yang kerja dobel hari ini'],
+  ] },
+  { id: 'setuju', judul: '✅ Persetujuan', jam: 'kapan saja', periode: 'hari', tugas: [
+    ['Persetujuan Lembur', 'Absensi Driver › tab Persetujuan Lembur · cek alasannya, jam sudah otomatis'],
+    ['Pengeluaran lapangan dispatcher', 'Menu Input Pengeluaran · setujui/tolak nota'],
+    ['Cek sisa saldo dispatcher', 'Kalau minus, saldo perlu ditambah'],
+  ] },
+  { id: 'roster', judul: '📋 Beranda & roster', jam: 'kapan saja', periode: 'hari', tugas: [
+    ['Baca peringatan di Beranda', 'Dokumen MCU/HSEO/SIMPER hampir habis, invoice jatuh tempo'],
+    ['🟨 H-7: mulai cari driver pengganti', 'Driver yang masuk hari ke-13 roster'],
+    ['🟥 H-3 / lewat batas: pastikan pengganti & jadwal OFF', 'Driver hari ke-17 ke atas'],
+    ['Update hari roster driver di luar CCF', 'Menu Matrix Roster (belum naik otomatis)'],
+    ['Input CCF Medco bila ada mob/demob EPI', 'Menu CCF Medco'],
+  ] },
+  { id: 'minggu', judul: '📅 Mingguan', jam: 'reset tiap Senin', periode: 'minggu', tugas: [
+    ['Cek Rekap Harian & Timesheet seminggu terakhir', 'Tidak boleh ada hari kosong atau dobel (dasar tagihan)'],
+    ['Pastikan email backup hari Minggu masuk', 'Kalau tidak ada, cek menu Backup'],
+  ] },
+  { id: 'bulan', judul: '📆 Akhir bulan', jam: 'muncul mulai tgl 25', periode: 'bulan', tampil: d => d.getDate() >= 25 || d.getDate() <= 5, tugas: [
+    ['Semua lembur bulan ini sudah diputuskan', 'Tidak ada yang masih Menunggu'],
+    ['Cek & cetak timesheet per client', 'Absensi Driver › Rekap & Cetak'],
+    ['Cek slip gaji, lalu kirim', 'Menu Slip Gaji'],
+  ] },
+];
+
+const KEY = 'jmm-checklist-v1';
+const wib = () => new Date(Date.now() + (new Date().getTimezoneOffset() + 420) * 6e4); // jam WIB walau HP di zona lain
+const iso = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+function kunciPeriode(p, d) {
+  if (p === 'minggu') { const s = new Date(d); s.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return 'w' + iso(s); }
+  if (p === 'bulan') { const b = d.getDate() <= 5 ? new Date(d.getFullYear(), d.getMonth() - 1, 1) : d; return 'm' + iso(b).slice(0, 7); } // tgl 1-5 masih ikut bulan lalu
+  return 'd' + iso(d);
+}
+let simpan = {}; try { simpan = JSON.parse(localStorage.getItem(KEY) || '{}'); } catch (e) { simpan = {}; }
+
+function render() {
+  const d = wib(), H = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'], B = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+  document.getElementById('tgl').textContent = H[d.getDay()] + ', ' + d.getDate() + ' ' + B[d.getMonth()] + ' ' + d.getFullYear();
+  // buang centangan periode lama
+  const aktif = new Set(BAGIAN.map(b => kunciPeriode(b.periode, d)));
+  Object.keys(simpan).forEach(k => { if (!aktif.has(k.split('|')[0])) delete simpan[k]; });
+  localStorage.setItem(KEY, JSON.stringify(simpan));
+  const box = document.getElementById('daftar'); box.innerHTML = '';
+  let total = 0, beres = 0;
+  BAGIAN.filter(b => !b.tampil || b.tampil(d)).forEach(b => {
+    const kp = kunciPeriode(b.periode, d), sec = document.createElement('section'), h = document.createElement('h2');
+    const nB = b.tugas.filter((_, i) => simpan[kp + '|' + b.id + '|' + i]).length;
+    total += b.tugas.length; beres += nB;
+    h.textContent = b.judul; const sm = document.createElement('small'); sm.textContent = nB === b.tugas.length ? '✓ beres' : b.jam; h.append(sm);
+    sec.append(h); if (nB === b.tugas.length) sec.classList.add('beres');
+    if (b.catatan) { const c = document.createElement('div'); c.className = 'catatan'; c.textContent = b.catatan; sec.append(c); }
+    b.tugas.forEach(([t, ket], i) => {
+      const k = kp + '|' + b.id + '|' + i, lb = document.createElement('label'), cb = document.createElement('input'), sp = document.createElement('span'), em = document.createElement('em');
+      cb.type = 'checkbox'; cb.checked = !!simpan[k];
+      cb.onchange = () => { if (cb.checked) simpan[k] = 1; else delete simpan[k]; localStorage.setItem(KEY, JSON.stringify(simpan)); render(); };
+      sp.textContent = t; em.textContent = ket; sp.append(em); lb.append(cb, sp); sec.append(lb);
+    });
+    box.append(sec);
+  });
+  const pct = total ? Math.round(beres / total * 100) : 0;
+  document.getElementById('nSelesai').textContent = beres; document.getElementById('nTotal').textContent = total;
+  document.getElementById('persen').textContent = pct + '%'; document.getElementById('bar').style.width = pct + '%';
+  document.getElementById('selesai').classList.toggle('tampil', total > 0 && beres === total);
+}
+document.getElementById('reset').onclick = () => {
+  if (!confirm('Kosongkan semua centangan hari ini?')) return;
+  const d = wib(), kd = kunciPeriode('hari', d);
+  Object.keys(simpan).forEach(k => { if (k.startsWith(kd + '|')) delete simpan[k]; });
+  localStorage.setItem(KEY, JSON.stringify(simpan)); render();
+};
+render();
+// ganti hari saat halaman dibiarkan terbuka / dibuka lagi
+document.addEventListener('visibilitychange', () => { if (!document.hidden) render(); });
+setInterval(render, 5 * 60 * 1000);
+if ('serviceWorker' in navigator && location.protocol === 'https:') {
+  window.addEventListener('load', () => { navigator.serviceWorker.register('../sw.js', { scope: '../' }).catch(() => {}); });
+}
+</script>
+</body>
+</html>
