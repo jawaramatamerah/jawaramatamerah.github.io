@@ -46,6 +46,12 @@
   .hapus { flex: none; border: 0; background: transparent; color: #fca5a5; font-size: 18px; padding: 0 4px; cursor: pointer; }
   .sendiri { font-size: 12px; color: #93b4ff; margin-left: 6px; }
   .sembunyi { display: none !important; }
+  .filter { background: var(--kartu); border: 1px solid var(--garis); border-radius: 16px; padding: 4px 16px 12px; margin-bottom: 14px; }
+  .filter select, .isian select { display: block; width: 100%; margin-top: 6px; font: inherit; font-size: 17px; padding: 11px; border-radius: 12px; border: 2px solid var(--garis); background: #0d1530; color: var(--teks); }
+  .dua { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .dua > label { min-width: 0; }
+  .dua input { font-size: 16px; padding: 10px; min-width: 0; max-width: 100%; -webkit-appearance: none; appearance: none; }
+  .tombol button:disabled { opacity: .6; }
   .kartu-info, .kartu-login { background: var(--kartu); border: 1px solid var(--garis); border-radius: 16px; padding: 16px; margin-bottom: 14px; }
   .kartu-login b { font-size: 18px; } .kecil { font-size: 14px; color: var(--redup); margin: 4px 0 8px; }
   .isian { display: block; padding: 0; border: 0; font-weight: 600; font-size: 15px; margin-top: 10px; cursor: default; }
@@ -100,6 +106,22 @@
 
   <div id="layarRiwayat" class="sembunyi">
     <div class="tombol"><button type="button" id="btnKembali">‹ Kembali ke checklist</button></div>
+    <div class="filter">
+      <label class="isian">Periode
+        <select id="fPeriode">
+          <option value="hari">Hari ini</option><option value="kemarin">Kemarin</option><option value="minggu">Minggu ini</option>
+          <option value="bulan">Bulan ini</option><option value="lalu">Bulan lalu</option><option value="30" selected>30 hari terakhir</option><option value="kustom">Kustom</option>
+        </select></label>
+      <div id="fKustom" class="dua sembunyi">
+        <label class="isian">Dari<input id="fD1" type="date"></label>
+        <label class="isian">Sampai<input id="fD2" type="date"></label>
+      </div>
+      <label class="isian" id="fAkunBox">Akun<select id="fAkun"><option value="">Semua akun</option></select></label>
+      <div class="tombol" style="margin:12px 0 0">
+        <button type="button" id="btnPdf">⬇ PDF</button><button type="button" id="btnXls">⬇ Excel</button>
+      </div>
+      <div id="infoFilter" class="kecil"></div>
+    </div>
     <div id="riwayat"></div>
   </div>
 
@@ -279,37 +301,143 @@ async function hapusTugas(bagian, id, t) {
   TAMBAHAN[bagian] = (TAMBAHAN[bagian] || []).filter(x => x.id !== id); render();
 }
 
-// Riwayat 30 hari: per tanggal, per akun (creator/manager melihat semua akun)
+// Riwayat: filter periode (termasuk Kustom) dan akun; creator/manager melihat semua akun. Export PDF/Excel format tabel JMM.
+let RIW = [];
+const fmtTgl = t => t ? t.slice(8, 10) + '/' + t.slice(5, 7) + '/' + t.slice(0, 4) : '';
+const jamWib = w => new Date(w).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Jakarta' }).replace(':', '.');
+const namaBagian = id => { const b = BAGIAN.find(x => x.id === id); return b ? b.judul.replace(/^\S+\s/, '').split(' · ')[0] : id; };
+function rentang() {
+  const d = wib(), v = $('fPeriode').value, geser = n => { const x = new Date(d); x.setDate(x.getDate() + n); return iso(x); };
+  if (v === 'hari') return [iso(d), iso(d)];
+  if (v === 'kemarin') return [geser(-1), geser(-1)];
+  if (v === 'minggu') return [geser(-((d.getDay() + 6) % 7)), iso(d)];
+  if (v === 'bulan') return [iso(d).slice(0, 8) + '01', iso(d)];
+  if (v === 'lalu') { const a = new Date(d.getFullYear(), d.getMonth() - 1, 1), b = new Date(d.getFullYear(), d.getMonth(), 0); return [iso(a), iso(b)]; }
+  if (v === 'kustom') { let a = $('fD1').value || iso(d), b = $('fD2').value || iso(d); if (a > b) [a, b] = [b, a]; return [a, b]; }
+  return [geser(-29), iso(d)];
+}
 async function bukaRiwayat() {
   tampil('layarUtama', false); tampil('kemajuan', false); tampil('layarRiwayat', true);
+  if (!$('fD1').value) { $('fD1').value = iso(wib()).slice(0, 8) + '01'; $('fD2').value = iso(wib()); }
+  await muatRiwayat();
+}
+async function muatRiwayat() {
+  tampil('fKustom', $('fPeriode').value === 'kustom');
   const box = $('riwayat'); box.textContent = 'Memuat riwayat…';
-  const dari = new Date(wib()); dari.setDate(dari.getDate() - 30);
-  const r = await sb.from('checklist_centang').select('email,tanggal,bagian,teks,waktu').gte('tanggal', iso(dari)).order('waktu', { ascending: false }).limit(3000);
-  if (r.error) { box.textContent = 'Gagal memuat: ' + pesan(r.error); return; }
+  const [a, b] = rentang();
+  const r = await sb.from('checklist_centang').select('email,tanggal,bagian,teks,waktu').gte('tanggal', a).lte('tanggal', b).order('waktu', { ascending: false }).limit(10000);
+  if (r.error) { box.textContent = 'Gagal memuat: ' + pesan(r.error); RIW = []; return; }
+  RIW = r.data || [];
+  // pilihan akun dari data yang ada
+  const akun = [...new Set(RIW.map(x => x.email || '-'))].sort(), pilih = $('fAkun').value;
+  $('fAkun').innerHTML = '<option value="">Semua akun</option>' + akun.map(e => `<option>${e.replace(/[<>&"]/g, '')}</option>`).join('');
+  $('fAkun').value = akun.includes(pilih) ? pilih : '';
+  tampil('fAkunBox', akun.length > 1 || !!pilih);
+  tampilRiwayat();
+}
+const dataRiwayat = () => RIW.filter(x => !$('fAkun').value || (x.email || '-') === $('fAkun').value);
+function tampilRiwayat() {
+  const box = $('riwayat'), rows = dataRiwayat(), [a, b] = rentang();
+  $('infoFilter').textContent = 'Periode ' + fmtTgl(a) + (a !== b ? ' s/d ' + fmtTgl(b) : '') + ' · ' + rows.length + ' tugas dicentang' + ($('fAkun').value ? ' · ' + $('fAkun').value : '');
   box.innerHTML = '';
-  const jdl = Object.fromEntries(BAGIAN.map(b => [b.id, b.judul]));
-  const perTgl = {}; (r.data || []).forEach(x => (perTgl[x.tanggal] = perTgl[x.tanggal] || []).push(x));
+  const perTgl = {}; rows.forEach(x => (perTgl[x.tanggal] = perTgl[x.tanggal] || []).push(x));
   const tgls = Object.keys(perTgl).sort().reverse();
-  if (!tgls.length) { box.textContent = 'Belum ada riwayat.'; return; }
-  const jam = w => new Date(w).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Jakarta' });
+  if (!tgls.length) { box.textContent = 'Belum ada riwayat di periode ini.'; return; }
   tgls.forEach((t, i) => {
-    const dt = new Date(t + 'T00:00:00'), rows = perTgl[t];
+    const dt = new Date(t + 'T00:00:00'), rs = perTgl[t];
     const dtl = document.createElement('details'); dtl.className = 'hari'; if (i === 0) dtl.open = true;
     const sm = document.createElement('summary'); sm.textContent = H[dt.getDay()] + ', ' + dt.getDate() + ' ' + BL[dt.getMonth()] + ' ' + dt.getFullYear();
-    const n = document.createElement('small'); n.textContent = rows.length + ' tugas'; sm.append(n); dtl.append(sm);
-    const perOrg = {}; rows.forEach(x => (perOrg[x.email || '-'] = perOrg[x.email || '-'] || []).push(x));
+    const n = document.createElement('small'); n.textContent = rs.length + ' tugas'; sm.append(n); dtl.append(sm);
+    const perOrg = {}; rs.forEach(x => (perOrg[x.email || '-'] = perOrg[x.email || '-'] || []).push(x));
     Object.keys(perOrg).sort().forEach(em => {
       const o = document.createElement('div'); o.className = 'org'; o.textContent = '👤 ' + em + ' · ' + perOrg[em].length + ' tugas'; dtl.append(o);
       const ul = document.createElement('ul');
-      perOrg[em].slice().sort((a, b) => a.waktu < b.waktu ? -1 : 1).forEach(x => {
-        const li = document.createElement('li'), b = document.createElement('b'); b.textContent = jam(x.waktu) + ' ';
-        li.append(b, document.createTextNode(x.teks + (jdl[x.bagian] ? ' (' + jdl[x.bagian].replace(/^\S+\s/, '').split(' · ')[0] + ')' : ''))); ul.append(li);
+      perOrg[em].slice().sort((p, q) => p.waktu < q.waktu ? -1 : 1).forEach(x => {
+        const li = document.createElement('li'), bb = document.createElement('b'); bb.textContent = jamWib(x.waktu) + ' ';
+        li.append(bb, document.createTextNode(x.teks + ' (' + namaBagian(x.bagian) + ')')); ul.append(li);
       });
       dtl.append(ul);
     });
     box.append(dtl);
   });
 }
+
+/* ---------- Export PDF / Excel: format tabel dashboard JMM (kop merah, judul, info, header gelap, baris selang-seling) ---------- */
+const LIB = {
+  jspdf: 'https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js',
+  autotable: 'https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js',
+  exceljs: 'https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js'
+};
+const LIB_P = {};
+const loadLib = url => LIB_P[url] || (LIB_P[url] = new Promise((ok, no) => {
+  const sc = document.createElement('script'); sc.src = url; sc.onload = ok;
+  sc.onerror = () => { delete LIB_P[url]; no(new Error('Pustaka export gagal dimuat. Cek koneksi internet lalu coba lagi.')); };
+  document.head.appendChild(sc);
+}));
+const saveBlob = (blob, name) => { const a = document.createElement('a'), url = URL.createObjectURL(blob); a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 10000); };
+function dataExport() {
+  const [a, b] = rentang(), rows = dataRiwayat().slice().sort((p, q) => p.waktu < q.waktu ? -1 : 1);
+  const now = wib(), p2 = n => String(n).padStart(2, '0');
+  return {
+    company: 'CV. Jawara Mata Merah', title: 'Riwayat Checklist Admin Driver',
+    info: 'Periode: ' + fmtTgl(a) + ' - ' + fmtTgl(b) + ' | Akun: ' + ($('fAkun').value || 'Semua akun') + ' | ' + rows.length + ' tugas',
+    stamp: p2(now.getDate()) + '/' + p2(now.getMonth() + 1) + '/' + now.getFullYear() + ' ' + p2(now.getHours()) + ':' + p2(now.getMinutes()) + ' WIB',
+    head: ['No.', 'Tanggal', 'Jam', 'Akun', 'Bagian', 'Tugas'],
+    rows: rows.map((x, i) => [i + 1, fmtTgl(x.tanggal), jamWib(x.waktu), x.email || '-', namaBagian(x.bagian), x.teks]),
+    file: 'Riwayat_Checklist_' + a + (a !== b ? '_sd_' + b : '')
+  };
+}
+async function exportPdf() {
+  const ex = dataExport(); if (!ex.rows.length) return alert('Tidak ada data untuk diexport pada filter ini.');
+  await loadLib(LIB.jspdf); await loadLib(LIB.autotable);
+  const doc = new window.jspdf.jsPDF({ orientation: 'portrait', unit: 'pt', format: 'a4' });
+  const w = doc.internal.pageSize.getWidth(), h = doc.internal.pageSize.getHeight(), lat = v => String(v == null ? '' : v).replace(/[^\x20-\xFF•\n]/g, '?');
+  doc.setFont('helvetica', 'bold'); doc.setFontSize(14); doc.setTextColor(185, 28, 28); doc.text(lat(ex.company), w / 2, 34, { align: 'center' });
+  doc.setTextColor(15, 23, 42); doc.setFontSize(12); doc.text(lat(ex.title), w / 2, 52, { align: 'center' });
+  doc.setFont('helvetica', 'normal'); doc.setFontSize(9); doc.setTextColor(71, 85, 105);
+  doc.text(lat(ex.info), w / 2, 66, { align: 'center' }); doc.text('Dicetak: ' + ex.stamp, w / 2, 78, { align: 'center' });
+  doc.autoTable({
+    startY: 90, head: [ex.head.map(lat)], body: ex.rows.map(r => r.map(lat)),
+    styles: { fontSize: 8, cellPadding: 3, overflow: 'linebreak' }, headStyles: { fillColor: [30, 41, 59], textColor: 255, fontStyle: 'bold' },
+    alternateRowStyles: { fillColor: [241, 245, 249] }, margin: { left: 28, right: 28 },
+    columnStyles: { 0: { cellWidth: 28, halign: 'right' }, 1: { cellWidth: 60 }, 2: { cellWidth: 34 }, 3: { cellWidth: 110 }, 4: { cellWidth: 80 } }
+  });
+  const n = doc.getNumberOfPages();
+  for (let i = 1; i <= n; i++) { doc.setPage(i); doc.setFontSize(8); doc.setTextColor(100, 116, 139); doc.text('Halaman ' + i + ' / ' + n, w - 28, h - 16, { align: 'right' }); }
+  saveBlob(doc.output('blob'), ex.file + '.pdf');
+}
+async function exportXls() {
+  const ex = dataExport(); if (!ex.rows.length) return alert('Tidak ada data untuk diexport pada filter ini.');
+  await loadLib(LIB.exceljs);
+  const F = c => ({ type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF' + c } }), LINE = { style: 'thin', color: { argb: 'FFE2E8F0' } }, BOX = { top: LINE, left: LINE, bottom: LINE, right: LINE };
+  const wb = new ExcelJS.Workbook(), nc = ex.head.length;
+  const ws = wb.addWorksheet('Riwayat Checklist', { pageSetup: { orientation: 'portrait', paperSize: 9, fitToPage: true, fitToWidth: 1, fitToHeight: 0, margins: { left: 0.4, right: 0.4, top: 0.5, bottom: 0.5, header: 0.3, footer: 0.3 } } });
+  [[ex.company, { name: 'Arial', size: 15, bold: true, color: { argb: 'FFB91C1C' } }, 22], [ex.title, { name: 'Arial', size: 12, bold: true, color: { argb: 'FF0F172A' } }, 18],
+   [ex.info, { name: 'Arial', size: 9, color: { argb: 'FF475569' } }, 15], ['Dicetak: ' + ex.stamp, { name: 'Arial', size: 9, color: { argb: 'FF475569' } }, 15]].forEach((x, i) => {
+    const r = i + 1; ws.mergeCells(r, 1, r, nc); const c = ws.getCell(r, 1); c.value = x[0]; c.font = x[1]; c.alignment = { horizontal: 'center', vertical: 'middle' }; ws.getRow(r).height = x[2];
+  });
+  const hr = ws.getRow(6);
+  ex.head.forEach((t, i) => { const c = hr.getCell(i + 1); c.value = t; c.font = { name: 'Arial', size: 9, bold: true, color: { argb: 'FFFFFFFF' } }; c.fill = F('1E293B'); c.border = BOX; c.alignment = { vertical: 'middle', wrapText: true, horizontal: 'left' }; });
+  hr.height = 24;
+  ex.rows.forEach((row, ri) => {
+    const xr = ws.getRow(7 + ri);
+    row.forEach((v, ci) => { const c = xr.getCell(ci + 1); c.value = v; c.font = { name: 'Arial', size: 9, color: { argb: 'FF334155' } }; c.border = BOX; c.alignment = { vertical: 'middle', wrapText: true, horizontal: ci === 0 ? 'right' : 'left' }; if (ri % 2) c.fill = F('F1F5F9'); });
+  });
+  [6, 12, 8, 30, 22, 50].forEach((wd, i) => ws.getColumn(i + 1).width = wd);
+  ws.views = [{ state: 'frozen', ySplit: 6 }];
+  const buf = await wb.xlsx.writeBuffer();
+  saveBlob(new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), ex.file + '.xlsx');
+}
+async function jalankanExport(btn, fn) {
+  btn.disabled = true; const t = btn.textContent; btn.textContent = 'Menyiapkan…';
+  try { await fn(); } catch (e) { alert(pesan(e)); }
+  btn.disabled = false; btn.textContent = t;
+}
+$('fPeriode').onchange = muatRiwayat;
+$('fD1').onchange = $('fD2').onchange = () => { $('fPeriode').value = 'kustom'; muatRiwayat(); };
+$('fAkun').onchange = tampilRiwayat;
+$('btnPdf').onclick = () => jalankanExport($('btnPdf'), exportPdf);
+$('btnXls').onclick = () => jalankanExport($('btnXls'), exportXls);
 
 $('layarLogin').onsubmit = async ev => {
   ev.preventDefault(); galat('galatLogin', '');
