@@ -1569,8 +1569,7 @@ const MENUS = [
   ['Administrasi', 'folder', 'text-indigo-400', [
     ['kontrak', 'Upload Kontrak', 'file', 'text-amber-400'],
     ['po', 'Input PO (Rekap PO)', 'filelist', 'text-sky-400'],
-    ['penawaran', 'Input Penawaran', 'filecode', 'text-cyan-400'],
-    ['bast', 'Input BAST', 'file', 'text-rose-400']]],
+    ['penawaran', 'Input Penawaran', 'filecode', 'text-cyan-400']]],
   ['Tagihan', 'card', 'text-emerald-400', [
     ['proforma', 'Proforma Invoice', 'filecode', 'text-emerald-400'],
     ['invoice', 'Input Invoice', 'card', 'text-indigo-400']]],
@@ -1582,6 +1581,7 @@ const MENUS = [
     ['clients', 'Master Client', 'building', 'text-slate-400'],
     ['drivers', 'Driver Master', 'userplus', 'text-emerald-400'],
     ['units', 'Tambah Unit Kendaraan', 'truck', 'text-sky-400'],
+    ['bast', 'Input BAST', 'file', 'text-rose-400'],
     ['identitas', 'Input Identitas', 'idcard', 'text-teal-400']]]
 ];
 // Creator, manager, dan admin boleh input/ubah data sesuai menu yang diizinkan server; hapus data hanya creator dan manager.
@@ -5517,7 +5517,7 @@ $('mb').addEventListener('click', async e => {
 });
 
 // Pilihan fitur untuk tiap pengguna (dropdown di kolom Akses dan di form Tambah pengguna)
-const AK_GROUPS = [['Operasional', ['dailyLogs', 'absensi', 'ccf', 'timesheet', 'rekapgaji', 'slip', 'matrix']], ['Administrasi', ['kontrak', 'po', 'penawaran', 'bast']], ['Tagihan', ['proforma', 'invoice']], ['Keuangan', ['pemasukan', 'kategori', 'pengeluaran']], ['Master Data', ['clients', 'drivers', 'units', 'identitas']]];
+const AK_GROUPS = [['Operasional', ['dailyLogs', 'absensi', 'ccf', 'timesheet', 'rekapgaji', 'slip', 'matrix']], ['Administrasi', ['kontrak', 'po', 'penawaran']], ['Tagihan', ['proforma', 'invoice']], ['Keuangan', ['pemasukan', 'kategori', 'pengeluaran']], ['Master Data', ['clients', 'drivers', 'units', 'bast', 'identitas']]];
 function aksesPicker(sel) {
   const all = TABS.map(t => t.k).filter(k => !['backup', 'pengaturan', 'users'].includes(k)), used = new Set();
   const groups = AK_GROUPS.map(g => [g[0], g[1].filter(k => all.includes(k))]);
