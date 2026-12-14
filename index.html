@@ -3450,7 +3450,7 @@ async function pnPdfDoc(r) {
   doc.setFont('helvetica', 'normal'); doc.setFontSize(6);
   ['JL. Lintas Timur Palembang Jambi', 'RT 005 Dusun II Desa Tampang Baru Kecamatan Bayung Lencir Kabupaten Musi Banyuasin', 'Sumatera Selatan', 'Telp : 085019985554', 'Email : jawaramatamerah@gmail.com'].forEach((l, i) => txt(l, 160, 65 + i * 8.5));
   doc.setLineWidth(2); doc.line(L, 108, R, 108); doc.setLineWidth(0.6); // garis di bawah kop surat
-  doc.setFont('helvetica', 'bold'); doc.setFontSize(8.5); txt('QUOTATION', (L + R) / 2, 136, { align: 'center' });
+  doc.setFont('helvetica', 'bold'); doc.setFontSize(8.5); txt('PENAWARAN HARGA', (L + R) / 2, 136, { align: 'center' });
   // Kotak identitas
   let y = 146; doc.setFontSize(7.4); doc.setFont('helvetica', 'normal');
   const left = [['Kepada Yth.', D.kepada], ['Alamat', D.alamat], ['Up.', D.up]], lx = 62, lw = 250 - lx - 8, rx = 84, rw = W - 250 - rx - 8;
