@@ -1583,10 +1583,11 @@ const MENU_GABUNG = window.MENU_GABUNG = { bast: 'units' };
 const TGL_ABSENSI_UTAMA = '2026-12-12';
 const hariIniWib = () => new Date(Date.now() + 7 * 36e5).toISOString().slice(0, 10);
 const MENUS = [
-  ['Operasional', 'briefcase', 'text-amber-400', [
+  ['Daily Checker', 'check', 'text-emerald-400', [
     ['ccf', 'CCF Medco', 'filelist', 'text-emerald-400'],
+    ['timesheet', 'Timesheet', 'calendar', 'text-sky-400']]],
+  ['Operasional', 'briefcase', 'text-amber-400', [
     ['dailyLogs', 'Rekap Harian', 'pluscircle', 'text-amber-400'],
-    ['timesheet', 'Timesheet', 'calendar', 'text-sky-400'],
     ['slip', 'Slip Gaji', 'dollar', 'text-orange-400'],
     ['matrix', 'Matrix Roster', 'grid', 'text-violet-400']]],
   ['Administrasi', 'folder', 'text-indigo-400', [
@@ -1872,7 +1873,7 @@ function renderChrome() {
   const okKeys0 = visibleTabs().map(t => t.k).filter(k => !sembunyi.includes(k));
   const okKeys = okKeys0.filter(k => !(MENU_GABUNG[k] && okKeys0.includes(MENU_GABUNG[k])));
   const addKeys = new Set(MENUS.flatMap(g => g[3].map(x => x[0])));
-  const groups = MENUS.map(([name, icon, , items]) => [name, items.map(x => x[0]).flatMap(k => k === 'timesheet' ? [k, 'rekapgaji'] : k === 'ccf' ? [k, 'absensi', 'papan'] : [k]).concat(name === 'Keuangan & SDM' ? ['rekaplaba'] : [])])
+  const groups = MENUS.map(([name, icon, , items]) => [name, items.map(x => x[0]).flatMap(k => k === 'dailyLogs' ? [k, 'rekapgaji'] : k === 'ccf' ? [k, 'absensi', 'papan'] : [k]).concat(name === 'Keuangan & SDM' ? ['rekaplaba'] : [])])
     .concat([['Sistem', ['backup', 'pengaturan', 'users']]]);
   const mkRow = k => {
     const t = TABS.find(x => x.k === k); if (!t) return '';
@@ -5623,7 +5624,7 @@ $('mb').addEventListener('click', async e => {
 });
 
 // Pilihan fitur untuk tiap pengguna (dropdown di kolom Akses dan di form Tambah pengguna)
-const AK_GROUPS = [['Operasional', ['dailyLogs', 'absensi', 'ccf', 'timesheet', 'rekapgaji', 'slip', 'matrix']], ['Administrasi', ['kontrak', 'po', 'penawaran']], ['Tagihan', ['proforma', 'invoice']], ['Keuangan', ['pemasukan', 'kategori', 'pengeluaran']], ['Master Data', ['clients', 'drivers', 'units', 'bast', 'identitas']]];
+const AK_GROUPS = [['Daily Checker', ['ccf', 'absensi', 'timesheet']], ['Operasional', ['dailyLogs', 'rekapgaji', 'slip', 'matrix']], ['Administrasi', ['kontrak', 'po', 'penawaran']], ['Tagihan', ['proforma', 'invoice']], ['Keuangan', ['pemasukan', 'kategori', 'pengeluaran']], ['Master Data', ['clients', 'drivers', 'units', 'bast', 'identitas']]];
 function aksesPicker(sel) {
   const all = TABS.map(t => t.k).filter(k => !['backup', 'pengaturan', 'users'].includes(k)), used = new Set();
   const groups = AK_GROUPS.map(g => [g[0], g[1].filter(k => all.includes(k))]);
@@ -5861,7 +5862,7 @@ $('view').addEventListener('click', e => { const b = e.target.closest('button[da
     if (mb) { const box = mb.parentElement.querySelector('.more'); const o = box.classList.toggle('hidden'); mb.textContent = o ? 'Detail ▾' : 'Tutup ▴'; }
   });
 
-  const GROUP_OF = k => { for (const [name, , , items] of MENUS) if (items.some(x => x[0] === k)) return name; return k === 'rekapgaji' || k === 'papan' || k === 'absensi' ? 'Operasional' : k === 'rekaplaba' ? 'Keuangan & SDM' : k === 'beranda' ? 'Utama' : 'Sistem'; };
+  const GROUP_OF = k => { for (const [name, , , items] of MENUS) if (items.some(x => x[0] === k)) return name; return k === 'papan' || k === 'absensi' ? 'Daily Checker' : k === 'rekapgaji' ? 'Operasional' : k === 'rekaplaba' ? 'Keuangan & SDM' : k === 'beranda' ? 'Utama' : 'Sistem'; };
   const ICO = {
     'Ubah': 'pencil', 'Hapus': 'trash', 'Ganti status': 'refresh', 'Pratinjau': 'eye', 'Preview PDF': 'eye', 'Cetak PDF': 'printer', 'Detail': 'filelist', 'Lampiran': 'clip'
   };
