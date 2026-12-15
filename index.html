@@ -1503,7 +1503,7 @@ const SET = [
 const TABS = [
   { k:'beranda', l:'Beranda', t:'Dashboard', i:'home' },
   { k:'dailyLogs', l:'Rekap Harian', t:'Tabel Rekap Harian Operasional Driver', i:'calendar', ph:'Cari Plat, Driver...', date:'tanggal',
-    cols:[['client','Client'],['tanggal','Tanggal',r=>fd(r.tanggal)],['plat','Plat Kendaraan'],['driver','Nama Driver'],['shift','Shift'],['keterangan','Keterangan',r=>String(r.id).indexOf('LOGA-')===0?badge('Otomatis dari CCF','bg-sky-600/20 text-sky-300'):(esc(r.keterangan)||'-')],['warn','Peringatan',r=>(dailyConf().info[r.id]||[]).map(x=>`<div class="text-amber-300 text-xs min-w-[220px]">&#9888; ${esc(x.m)}</div>`).join('')]],
+    cols:[['client','Client'],['tanggal','Tanggal',r=>fd(r.tanggal)],['plat','Plat Kendaraan'],['driver','Nama Driver'],['shift','Shift'],['keterangan','Keterangan',r=>String(r.id).indexOf('LOGA-')===0?badge('Otomatis dari CCF','bg-sky-600/20 text-sky-300'):(esc(r.keterangan)||'-')]],
     form:[['client','Client','client',1],['tanggal','Tanggal','date',1],['plat','Plat kendaraan','unitman',1],['driver','Nama driver','driver',1],['shift','Shift','select:|Siang|Malam'],['keterangan','Keterangan','textarea']] },
   { k:'timesheet', l:'Timesheet', t:'Pratinjau Timesheet Driver', i:'calendar', rng:1, xf:['tsmode'], dlabel:'Periode timesheet', ph:'Cari nama driver, plat...' },
   { k:'proforma', l:'Proforma Invoice', t:'Tabel Proforma Invoice', i:'file', r:1, date:'tanggal',
@@ -1835,11 +1835,6 @@ function renderOps(rows) {
   } else if (cur === 'kontrak') {
     const L = ['Aktif', 'Segera Berakhir', 'Berakhir', 'Belum Mulai', 'Dibatalkan'].map(x => [x, rows.filter(r => ktrStatus(r) === x).length]).filter(x => x[1]);
     h = `<div class="grid grid-cols-2 lg:grid-cols-5 gap-2">${L.map(([x, n]) => statBox(x, n + ' kontrak', x === 'Aktif' ? 'text-emerald-300' : x === 'Segera Berakhir' ? 'text-amber-300' : 'text-slate-300')).join('')}</div>`;
-  } else if (cur === 'dailyLogs') {
-    const info = dailyConf().info, bad = rows.filter(r => info[r.id]), ms = { dup: new Set(), unit: new Set() };
-    bad.forEach(r => info[r.id].forEach(x => ms[x.t].add(x.m)));
-    if (bad.length) { opsWarn = true; opsTtl = 'Peringatan Rekap Harian: ' + bad.length + ' baris bermasalah'; }
-    if (bad.length) h = `<div class="rounded-lg border border-amber-700 bg-amber-950/50 text-amber-200 px-4 py-3 text-xs space-y-1"><p class="font-bold">&#9888; Peringatan Rekap Harian: ${bad.length} baris bermasalah (${ms.dup.size} data double, ${ms.unit.size} unit dibawa orang berbeda pada shift yang sama)</p>${[...ms.dup, ...ms.unit].slice(0, 8).map(m => `<p>- ${esc(m)}</p>`).join('')}${ms.dup.size + ms.unit.size > 8 ? `<p>- dan ${ms.dup.size + ms.unit.size - 8} peringatan lain (lihat kolom Peringatan)</p>` : ''}</div>`;
   } else if (cur === 'ccf') {
     h = `<div class="rounded-lg border border-[#1f2437] bg-[#141828] p-3"><p class="text-xs font-semibold text-slate-300 mb-1">Rekap penggunaan driver dan unit (sesuai filter)</p>${ccfTable(ccfRecap(rows, 12))}</div>`;
   }
