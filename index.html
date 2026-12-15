@@ -1502,7 +1502,7 @@ const SET = [
 // cols: [field, label, renderHTML?]   form: [field, label, type, required]
 const TABS = [
   { k:'beranda', l:'Beranda', t:'Dashboard', i:'home' },
-  { k:'dailyLogs', l:'Rekap Harian', t:'Tabel Rekap Harian Operasional Driver', i:'calendar', ph:'Cari Plat, Driver...', date:'tanggal', xf:['peringatan'],
+  { k:'dailyLogs', l:'Rekap Harian', t:'Tabel Rekap Harian Operasional Driver', i:'calendar', ph:'Cari Plat, Driver...', date:'tanggal',
     cols:[['client','Client'],['tanggal','Tanggal',r=>fd(r.tanggal)],['plat','Plat Kendaraan'],['driver','Nama Driver'],['shift','Shift'],['keterangan','Keterangan',r=>String(r.id).indexOf('LOGA-')===0?badge('Otomatis dari CCF','bg-sky-600/20 text-sky-300'):(esc(r.keterangan)||'-')],['warn','Peringatan',r=>(dailyConf().info[r.id]||[]).map(x=>`<div class="text-amber-300 text-xs min-w-[220px]">&#9888; ${esc(x.m)}</div>`).join('')]],
     form:[['client','Client','client',1],['tanggal','Tanggal','date',1],['plat','Plat kendaraan','unitman',1],['driver','Nama driver','driver',1],['shift','Shift','select:|Siang|Malam'],['keterangan','Keterangan','textarea']] },
   { k:'timesheet', l:'Timesheet', t:'Pratinjau Timesheet Driver', i:'calendar', rng:1, xf:['tsmode'], dlabel:'Periode timesheet', ph:'Cari nama driver, plat...' },
@@ -1734,7 +1734,6 @@ const XF_DEF = {
   kategori: { l: 'Semua Kategori', opts: () => [...new Set((DB.kategori || []).map(k => k.nama).concat((DB.pemasukan || []).map(x => x.kategori)).filter(Boolean))], get: r => r.kategori || '' },
   metode: { l: 'Semua Metode', opts: () => ['Transfer Bank', 'Tunai', 'Cek / Giro', 'E-Wallet', 'Lainnya'], get: r => r.metode || '' },
   status: { l: 'Semua Status', opts: () => ['Valid', 'Dibatalkan'], get: r => r.status || 'Valid' },
-  peringatan: { l: 'Semua Data (Peringatan)', opts: () => ['Bermasalah (semua)', 'Data double', 'Unit dibawa orang berbeda'], get: r => '', ok: (r, v) => { const i = dailyConf().info[r.id] || []; return v === 'Bermasalah (semua)' ? i.length > 0 : v === 'Data double' ? i.some(x => x.t === 'dup') : i.some(x => x.t === 'unit'); } },
   tsmode: { l: 'Tampilan: per client', opts: () => ['Gabungan semua client', 'Gabungan pilih client…'], get: r => '', ok: () => true },
   periode: { l: 'Semua Periode', opts: () => [...new Set((cur === 'rekapgaji' ? (DB.slip || []) : (DB[cur] || [])).map(periodOf).filter(Boolean))].sort().reverse(), get: periodOf }
 };
