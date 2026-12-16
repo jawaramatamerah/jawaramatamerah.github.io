@@ -71,6 +71,7 @@ token, email akun, nomor HP, atau data pribadi driver di repo (termasuk file ini
   dashboard `rosterFromCcf_`; tidak mengisi kolom kendaraan driver). `app.sync_daily` (CCF -> Rekap Harian) tidak aktif.
   Absensi driver mengisi Rekap Harian lewat trigger `absensi_ke_rekap` mulai `app.tgl_absensi_utama()` (= `TGL_ABSENSI_UTAMA`
   di index.html); papan penugasan, timesheet, dan slip (`app.sync_slip`) membaca Rekap Harian.
+- Papan Penugasan per client menampilkan baris Rekap Harian milik client itu + baris client lain yang membawa unit aktif client itu (`ppRowsOn`); baris dengan unit milik client lain tidak tampil di papan client asalnya.
 - Absen: driver memilih plat sendiri dari Master Unit (tidak terisi otomatis, `app.plat_pilih_sendiri`); unit yang masih
   dipakai driver lain (belum pulang, < 20 jam) ditolak; lembur ditolak bila unit dibawa driver lain di jam itu.
   Shift ke-2 di tanggal yang sama < jam kerja (12 jam) tidak dihitung shift (`dobel_lembur`); driver bisa mengajukan lembur.
