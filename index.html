@@ -1503,7 +1503,7 @@ const SET = [
 const TABS = [
   { k:'beranda', l:'Beranda', t:'Dashboard', i:'home' },
   { k:'dailyLogs', l:'Rekap Harian', t:'Tabel Rekap Harian Operasional Driver', i:'calendar', ph:'Cari Plat, Driver...', date:'tanggal',
-    cols:[['client','Client'],['tanggal','Tanggal',r=>fd(r.tanggal)],['plat','Plat Kendaraan'],['driver','Nama Driver'],['shift','Shift'],['keterangan','Keterangan',r=>String(r.id).indexOf('LOGA-')===0?badge('Otomatis dari CCF','bg-sky-600/20 text-sky-300'):(esc(r.keterangan)||'-')]],
+    cols:[['client','Client'],['tanggal','Tanggal',r=>fd(r.tanggal)],['plat','Plat Kendaraan'],['driver','Nama Driver'],['shift','Shift'],['keterangan','Keterangan',r=>String(r.id).indexOf('LOGA-ABS-')===0?badge('Otomatis dari Absen','bg-emerald-600/20 text-emerald-300'):String(r.id).indexOf('LOGA-')===0?badge('Otomatis dari CCF','bg-sky-600/20 text-sky-300'):(esc(r.keterangan)||'-')]],
     form:[['client','Client','client',1],['tanggal','Tanggal','date',1],['plat','Plat kendaraan','unitman',1],['driver','Nama driver','driver',1],['shift','Shift','select:|Siang|Malam'],['keterangan','Keterangan','textarea']] },
   { k:'timesheet', l:'Timesheet', t:'Pratinjau Timesheet Driver', i:'calendar', rng:1, xf:['tsmode'], dlabel:'Periode timesheet', ph:'Cari nama driver, plat...' },
   { k:'proforma', l:'Proforma Invoice', t:'Tabel Proforma Invoice', i:'file', r:1, date:'tanggal',
