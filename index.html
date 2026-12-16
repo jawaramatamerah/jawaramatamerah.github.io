@@ -2961,6 +2961,10 @@ const PAPAN = { date: '', client: '', draft: null, labels: {} };
 const PP_SH = ['Siang', 'Malam'];
 const ppIso = d => new Date(d + 'T00:00:00Z').toISOString().slice(0, 10);
 const ppAdd = (d, n) => new Date(new Date(d + 'T00:00:00Z').getTime() + n * 864e5).toISOString().slice(0, 10);
+// Baris Rekap Harian yang tampil di papan client: milik client ini, ditambah baris client lain yang membawa unit aktif client ini
+// (mis. driver MMP absen dengan unit GDAP). Baris yang unitnya milik client lain tidak tampil di papan client asalnya.
+const ppUnitOwner = () => { const m = {}; (DB.units || []).filter(u => u.status === 'Aktif').forEach(u => { const pk = normPlat(u.plat); if (pk && !m[pk]) m[pk] = u.client; }); return m; };
+const ppRowsOn = (date, client) => { const own = ppUnitOwner(); return (DB.dailyLogs || []).filter(r => { if (r.tanggal !== date) return false; const o = own[normPlat(r.plat)]; return o ? o === client : r.client === client; }); };
 const ppClients = () => [...new Set((DB.units || []).filter(u => u.status === 'Aktif').map(u => u.client).filter(Boolean))].sort();
 function ppBuild() {
   const P = PAPAN;
@@ -2968,7 +2972,7 @@ function ppBuild() {
   const cls = ppClients();
   if (!P.client || !cls.includes(P.client)) { const sv = lsGet('ppClient'); P.client = cls.includes(sv) ? sv : (cls[0] || ''); P.draft = null; }
   const units = (DB.units || []).filter(u => u.client === P.client && u.status === 'Aktif').sort((a, b) => String(a.plat).localeCompare(String(b.plat), undefined, { numeric: true }));
-  const rows = (DB.dailyLogs || []).filter(r => r.tanggal === P.date && r.client === P.client);
+  const rows = ppRowsOn(P.date, P.client);
   const base = {}, pool = [];
   P.labels = {};
   units.forEach(u => { P.labels[normPlat(u.plat)] = u.plat; });
@@ -3034,7 +3038,7 @@ function renderPapan() {
   };
   const unitRow = (pk, plat, note) => `<div class="bcard !p-3 grid gap-2 md:grid-cols-[minmax(150px,1fr)_1fr_1fr] md:items-start"><div class="font-bold pt-1.5">${esc(plat)}${note ? `<span class="block text-[11px] font-normal text-slate-400">${esc(note)}</span>` : ''}</div>${sel(pk, 'Siang')}${sel(pk, 'Malam')}</div>`;
   const filled = sh => M.units.filter(u => dr[normPlat(u.plat) + '|' + sh]).length;
-  const prev = ppAdd(P.date, -1), prevCount = (DB.dailyLogs || []).filter(r => r.tanggal === prev && r.client === P.client && normPlat(r.plat)).length;
+  const prev = ppAdd(P.date, -1), prevCount = ppRowsOn(prev, P.client).filter(r => normPlat(r.plat)).length;
   $('view').innerHTML = `<div class="p-4 space-y-3 max-w-4xl">
     <div class="flex flex-wrap items-end gap-2">
       <label class="block"><span class="text-xs text-slate-400">Client</span><select id="ppCl" class="block bg-[#0b0e1a] border border-[#2b3150] rounded-lg p-2 text-sm">${cls.map(c => `<option ${c === P.client ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select></label>
@@ -3058,7 +3062,7 @@ function renderPapan() {
   $('ppToday').onclick = go(() => { P.date = today(); });
   if ($('ppReset')) $('ppReset').onclick = () => { P.draft = null; renderPapan(); };
   if ($('ppCopy')) $('ppCopy').onclick = () => {
-    const src = (DB.dailyLogs || []).filter(r => r.tanggal === prev && r.client === P.client && normPlat(r.plat) && normShift(r.shift)), nd = {}, ex = {};
+    const src = ppRowsOn(prev, P.client).filter(r => normPlat(r.plat) && normShift(r.shift)), nd = {}, ex = {};
     src.forEach(r => { const pk = normPlat(r.plat), k = pk + '|' + (normShift(r.shift) === 'malam' ? 'Malam' : 'Siang'); if (!nd[k]) { nd[k] = r.driver; ex[pk] = r.plat; } });
     if (!Object.keys(nd).length) return toast('Kemarin (' + fd(prev) + ') belum ada penugasan lengkap (unit + shift) untuk client ini.', true);
     P.extraLbl = ex; P.draft = nd; renderPapan();
