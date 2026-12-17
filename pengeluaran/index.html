@@ -139,6 +139,7 @@
     </div>
     <div class="kartu" style="margin-top:18px">
       <b>Riwayat saldo masuk</b>
+      <div class="redup" style="font-size:13px">Salah input? Hubungi admin untuk menghapus.</div>
       <div id="riwayatSaldo"></div>
     </div>
   </section>
@@ -364,16 +365,7 @@ function bukaSaldo() {
     const kanan = document.createElement('span'); kanan.className = 'redup'; kanan.textContent = fTglPendek(x.tanggal);
     atas.append(kiri, kanan); d.append(atas);
     if (x.keterangan) { const k = document.createElement('div'); k.className = 'redup'; k.textContent = x.keterangan; d.append(k); }
-    const aksi = document.createElement('div'); aksi.className = 'aksi';
-    const h = document.createElement('button'); h.type = 'button'; h.className = 'b-kecil merah'; h.textContent = '🗑️ Hapus (salah input)';
-    h.onclick = async () => {
-      if (!confirm('Hapus saldo ' + rp(x.nominal) + ' tanggal ' + fTglPendek(x.tanggal) + '?')) return;
-      h.disabled = true;
-      const { error } = await sb.rpc('pl_saldo_hapus', { p_id: x.id });
-      if (error) { h.disabled = false; return alert(pesanGalat(error)); }
-      await muatStatus(); bukaSaldo();
-    };
-    aksi.append(h); d.append(aksi); box.append(d);
+    box.append(d); // saldo yang sudah diinput hanya bisa dihapus admin di dashboard
   });
   ke('layarSaldo');
 }
