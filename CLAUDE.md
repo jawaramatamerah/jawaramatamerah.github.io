@@ -94,6 +94,7 @@ token, email akun, nomor HP, atau data pribadi driver di repo (termasuk file ini
   yang menulis ke kolom `rincian`; isian qty/satuan/harga/nilai disembunyikan. Penawaran beberapa item: kolom `rincian` (satu baris = Uraian | Qty | Satuan | Harga | Total opsional, mis. 2 unit x 4 bulan), `pnItems_`; nilai = total item; PDF menampilkan semua baris + TOTAL.
 - Pengeluaran lapangan dispatcher: `pengeluaran_lapangan` (Menunggu/Disetujui/Ditolak), saldo di
   `pengeluaran_saldo`; disetujui admin di dashboard menjadi baris `pengeluaran`.
+  Top up saldo tidak bisa dihapus dispatcher (`pl_saldo_hapus` selalu menolak); admin dengan hak hapus Pengeluaran menghapusnya di Akun dispatcher.
 
 ## Alur kerja Git
 - Kerjakan di branch kerja sesi, push, lalu buat PR ke `main`; pemilik yang merge.
