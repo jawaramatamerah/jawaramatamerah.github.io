@@ -77,6 +77,8 @@ token, email akun, nomor HP, atau data pribadi driver di repo (termasuk file ini
   Shift ke-2 di tanggal yang sama < jam kerja (12 jam) tidak dihitung shift (`dobel_lembur`); driver bisa mengajukan lembur.
 - Pengajuan lembur: driver hanya mengisi alasan/tugas; jam lembur otomatis (`app.lembur_otomatis`): shift ke-2 = masuk s/d pulang,
   selain itu = batas jam kerja (mulai shift + 12 jam) s/d pulang, minimal `lembur_min_menit`.
+- Bukaka (`app.client_malam_dobel_lembur`): shift Malam yang jadi shift dobel otomatis dicatat lembur Menunggu (masuk s/d pulang)
+  oleh trigger `absensi_dobel_lembur`, tugas "... (otomatis)"; driver mengisi alasannya lewat Ajukan lembur.
 - Client tanpa lembur (`app.client_tanpa_lembur`): PT. Devi Mandiri dan PT. Rekayasa Sarana Konstruksi (RSK). Tidak bisa
   mengajukan lembur; shift ke-2 < 12 jam tetap dihitung 1 shift. Keduanya tidak punya shift malam (`app.client_tanpa_malam`):
   absen shift Malam di Devi Mandiri / RSK tidak dihitung shift (ditandai `dobel_lembur`).
