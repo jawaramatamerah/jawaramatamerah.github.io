@@ -75,6 +75,7 @@ token, email akun, nomor HP, atau data pribadi driver di repo (termasuk file ini
 - Absen: driver memilih plat sendiri dari Master Unit (tidak terisi otomatis, `app.plat_pilih_sendiri`); unit yang masih
   dipakai driver lain (belum pulang, < 20 jam) ditolak; lembur ditolak bila unit dibawa driver lain di jam itu.
   Shift ke-2 di tanggal yang sama < jam kerja (12 jam) tidak dihitung shift (`dobel_lembur`); driver bisa mengajukan lembur.
+  Kecuali pulang sudah sampai jam akhir shift (Siang 18.00, Malam 06.00 besok): tetap dihitung 1 shift walau < 12 jam.
 - Pengajuan lembur: driver hanya mengisi alasan/tugas; jam lembur otomatis (`app.lembur_otomatis`): shift ke-2 = masuk s/d pulang,
   selain itu = batas jam kerja (mulai shift + 12 jam) s/d pulang, minimal `lembur_min_menit`.
 - Bukaka dan RSK (`app.client_malam_dobel_lembur`, `app.lembur_malam_dobel`): shift Malam yang jadi shift ke-2 di hari yang sama otomatis dicatat lembur Menunggu (masuk s/d pulang);
