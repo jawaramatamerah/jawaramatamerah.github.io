@@ -100,6 +100,8 @@ token, email akun, nomor HP, atau data pribadi driver di repo (termasuk file ini
 - Pengeluaran lapangan dispatcher: `pengeluaran_lapangan` (Menunggu/Disetujui/Ditolak), saldo di
   `pengeluaran_saldo`; disetujui admin di dashboard menjadi baris `pengeluaran`.
   Top up saldo tidak bisa dihapus dispatcher (`pl_saldo_hapus` selalu menolak); admin dengan hak hapus Pengeluaran menghapusnya di Akun dispatcher.
+  Pindah saldo antar dispatcher: tombol "Pindah saldo" di Akun dispatcher (hak hapus Pengeluaran), RPC `pl_saldo_pindah`;
+  dua baris berpasangan (`pindah_id`): minus di pengirim, plus di penerima; bukan pengeluaran. Hapus salah satu = batalkan keduanya.
 
 ## Alur kerja Git
 - Kerjakan di branch kerja sesi, push, lalu buat PR ke `main`; pemilik yang merge.
