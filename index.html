@@ -5464,9 +5464,10 @@ async function plAkun() {
     // Sisa saldo tiap dispatcher (rumus sama dengan app.pl_saldo): saldo masuk - pengeluaran selain Ditolak sejak saldo pertama atau diinput sesudahnya
     let SM = [], PK = [];
     try {
-      SM = abMust(await abSb().from('pengeluaran_saldo').select('id,dispatcher_id,tanggal,nominal,keterangan,ts').order('tanggal', { ascending: false })) || [];
+      SM = abMust(await abSb().from('pengeluaran_saldo').select('id,dispatcher_id,tanggal,nominal,keterangan,ts,pindah_id').order('tanggal', { ascending: false })) || [];
       if (SM.length) PK = abMust(await abSb().from('pengeluaran_lapangan').select('dispatcher_id,tanggal,nominal,status,ts').neq('status', 'Ditolak')) || [];
     } catch (e) { /* tabel saldo belum ada: lewati */ }
+    const SISA = {};
     const saldoDi = id => {
       const m = SM.filter(x => x.dispatcher_id === id); if (!m.length) return '<span class="text-xs text-slate-500">Saldo belum diisi</span>';
       const mulai0 = m.reduce((a, x) => x.tanggal < a ? x.tanggal : a, m[0].tanggal), masuk = m.reduce((t, x) => t + Number(x.nominal), 0);
@@ -5475,23 +5476,28 @@ async function plAkun() {
       const kel = PK.filter(x => x.dispatcher_id === id && (x.tanggal >= mulai0 || new Date(x.ts) >= ts0));
       const mulai = kel.reduce((a, x) => x.tanggal < a ? x.tanggal : a, mulai0), keluar = kel.reduce((t, x) => t + Number(x.nominal), 0);
       const tunggu = kel.filter(x => x.status === 'Menunggu').reduce((t, x) => t + Number(x.nominal), 0), sisa = masuk - keluar;
+      SISA[id] = sisa;
       return `<div class="text-xs text-slate-400">Sisa saldo <b class="text-sm ${sisa < 0 ? 'text-red-300' : 'text-emerald-300'}">${esc(rp(sisa))}</b> · masuk ${esc(rp(masuk))} − keluar ${esc(rp(keluar))} sejak ${esc(plTgl(mulai))}${tunggu ? ` (termasuk ${esc(rp(tunggu))} menunggu)` : ''}</div>
         <div class="mt-2 rounded-lg bg-[#0b0e1a] border border-[#2b3150] p-2"><p class="text-xs font-semibold text-slate-300 mb-1">Riwayat top up (${m.length}x · total ${esc(rp(masuk))})</p>
-        <div class="space-y-0.5 text-xs text-slate-400 max-h-48 overflow-y-auto">${m.map(x => `<div class="flex flex-wrap items-center gap-x-2"><span class="whitespace-nowrap">💰 ${esc(plTgl(x.tanggal))}</span><b class="text-emerald-300 whitespace-nowrap">${esc(rp(x.nominal))}</b>${x.keterangan ? `<span>${esc(x.keterangan)}</span>` : ''}${CANDEL() ? `<button type="button" data-plsd="${esc(x.id)}" class="ml-auto text-red-300 underline">Hapus</button>` : ''}</div>`).join('')}</div></div>`;
+        <div class="space-y-0.5 text-xs text-slate-400 max-h-48 overflow-y-auto">${m.map(x => `<div class="flex flex-wrap items-center gap-x-2"><span class="whitespace-nowrap">${x.pindah_id ? '🔁' : '💰'} ${esc(plTgl(x.tanggal))}</span><b class="${Number(x.nominal) < 0 ? 'text-red-300' : 'text-emerald-300'} whitespace-nowrap">${esc(rp(x.nominal))}</b>${x.keterangan ? `<span>${esc(x.keterangan)}</span>` : ''}${CANDEL() ? `<button type="button" data-plsd="${esc(x.id)}" class="ml-auto text-red-300 underline">Hapus</button>` : ''}</div>`).join('')}</div></div>`;
     };
     const btn = (a, id, t, c) => `<button type="button" data-plak="${a}" data-id="${esc(id)}" class="text-xs underline ${c}">${t}</button>`;
     $('mb').innerHTML = `<div class="rounded-xl border border-[#2b3150] bg-[#141829] p-3 text-sm text-slate-300 mb-3">Link untuk dispatcher: <a class="text-sky-400 underline break-all" target="_blank" rel="noopener" href="${esc(PL_LINK())}">${esc(PL_LINK())}</a><br>Dispatcher login dengan <b>No. HP</b> dan <b>PIN 6 angka</b> yang dibuat di sini.</div>
       <button type="button" id="plAkBaru" class="h-10 px-4 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-semibold mb-3">+ Buat akun dispatcher</button>
+      ${CANDEL() && L.length > 1 ? '<button type="button" id="plSdPindah" class="h-10 px-4 rounded-lg bg-sky-700 hover:bg-sky-600 text-white text-sm font-semibold mb-3 ml-2">🔁 Pindah saldo</button>' : ''}
       <div class="space-y-2">${L.length ? L.map(a => `<div class="rounded-lg border border-[#2b3150] p-3 text-sm text-slate-200 flex flex-wrap items-center gap-x-4 gap-y-1">
         <span class="flex-1 min-w-[180px]"><b>${esc(a.nama)}</b> · ${esc(hp(a.login))}<br><span class="text-xs text-slate-400">${esc(a.client)} · ${a.aktif ? '<span class="text-emerald-300">aktif</span>' : '<span class="text-red-300">nonaktif</span>'}</span><br>${saldoDi(a.id)}</span>
         ${btn('reset', a.id, 'Reset PIN', 'text-amber-300')}${btn(a.aktif ? 'nonaktif' : 'aktif', a.id, a.aktif ? 'Nonaktifkan' : 'Aktifkan', 'text-sky-300')}${CANDEL() ? btn('hapus', a.id, 'Hapus', 'text-red-300') : ''}</div>`).join('')
         : '<p class="text-sm text-slate-400">Belum ada akun dispatcher.</p>'}</div>`;
     $('plAkBaru').onclick = () => plAkunForm(null);
+    if ($('plSdPindah')) $('plSdPindah').onclick = () => plSaldoPindah(L, SISA);
     $('mb').querySelectorAll('[data-plsd]').forEach(b => b.onclick = async () => { // hapus top up saldo: hanya admin dengan hak hapus (dispatcher tidak bisa)
       const x = SM.find(y => y.id === b.dataset.plsd); if (!x) return;
       const nm = (L.find(a => a.id === x.dispatcher_id) || {}).nama || 'dispatcher';
-      if (!confirm(`Hapus top up saldo ${nm}: ${rp(x.nominal)} tanggal ${plTgl(x.tanggal)}? Sisa saldo dispatcher ikut berkurang.`)) return;
-      try { const r = await abSb().from('pengeluaran_saldo').delete().eq('id', x.id).select('id'); abMust(r); if (!(r.data || []).length) throw new Error('Tidak bisa menghapus: akun Anda tidak punya hak hapus untuk menu Pengeluaran.'); toast('Top up saldo dihapus.'); plAkun(); }
+      const psg = x.pindah_id ? SM.find(y => y.pindah_id === x.pindah_id && y.id !== x.id) : null, nm2 = psg ? ((L.find(a => a.id === psg.dispatcher_id) || {}).nama || 'dispatcher') : '';
+      if (!confirm(psg ? `Batalkan pindah saldo ${rp(Math.abs(x.nominal))} tanggal ${plTgl(x.tanggal)}? Catatan di ${nm} dan ${nm2} sama-sama dihapus, saldo kembali seperti sebelum dipindah.`
+        : `Hapus top up saldo ${nm}: ${rp(x.nominal)} tanggal ${plTgl(x.tanggal)}? Sisa saldo dispatcher ikut berkurang.`)) return;
+      try { const q = abSb().from('pengeluaran_saldo').delete(), r = await (x.pindah_id ? q.eq('pindah_id', x.pindah_id) : q.eq('id', x.id)).select('id'); abMust(r); if (!(r.data || []).length) throw new Error('Tidak bisa menghapus: akun Anda tidak punya hak hapus untuk menu Pengeluaran.'); toast('Top up saldo dihapus.'); plAkun(); }
       catch (e) { toast(e.message || String(e), true); }
     });
     $('mb').querySelectorAll('[data-plak]').forEach(b => b.onclick = async () => {
@@ -5504,6 +5510,27 @@ async function plAkun() {
       } catch (e) { toast(e.message || String(e), true); }
     });
   } catch (e) { $('mb').innerHTML = `<p class="text-sm text-red-300">${esc(e.message || e)}</p>`; }
+}
+// Pindah saldo antar dispatcher (admin dengan hak hapus): dua catatan berpasangan, bukan pengeluaran (tidak masuk laba)
+function plSaldoPindah(L, SISA) {
+  const cls = 'w-full mt-1 ' + AB_CLS, dari = L.filter(a => (SISA[a.id] || 0) > 0), ke = L.filter(a => a.aktif);
+  if (!dari.length) return toast('Tidak ada dispatcher yang punya sisa saldo.', true);
+  const opt = (arr, sel) => arr.map(a => `<option value="${esc(a.id)}"${a.id === sel ? ' selected' : ''}>${esc(a.nama)}${SISA[a.id] != null ? ' · sisa ' + esc(rp(SISA[a.id])) : ''}</option>`).join('');
+  const d0 = dari[0], k0 = (ke.find(a => a.id !== d0.id && a.client === d0.client) || ke.find(a => a.id !== d0.id) || {}).id;
+  openModal('Pindah saldo dispatcher', `<div class="grid gap-3">
+      <label class="block"><span class="text-xs text-slate-400">Dari *</span><select name="dari" required class="${cls}">${opt(dari, d0.id)}</select></label>
+      <label class="block"><span class="text-xs text-slate-400">Ke *</span><select name="ke" required class="${cls}">${opt(ke, k0)}</select></label>
+      <label class="block"><span class="text-xs text-slate-400">Nominal (Rp) *</span><input name="nominal" required inputmode="numeric" value="${Math.round(SISA[d0.id] || 0)}" class="${cls}"></label>
+      <label class="block"><span class="text-xs text-slate-400">Tanggal</span><input name="tanggal" type="date" value="${today()}" max="${today()}" class="${cls}"></label>
+      <label class="block"><span class="text-xs text-slate-400">Keterangan (opsional)</span><input name="ket" placeholder="mis. ganti dispatcher" class="${cls}"></label></div>
+    <p class="text-[11px] text-slate-400 mt-2">Saldo pengirim berkurang dan saldo penerima bertambah. Ini bukan pengeluaran, jadi tidak masuk Pengeluaran perusahaan. Untuk membatalkan, hapus salah satu catatan 🔁 di riwayat.</p>`, async o => {
+    const n = Number(String(o.nominal || '').replace(/[^\d]/g, ''));
+    if (!n) throw new Error('Isi nominal.');
+    abMust(await abSb().rpc('pl_saldo_pindah', { p_dari: o.dari, p_ke: o.ke, p_nominal: n, p_tanggal: o.tanggal || null, p_keterangan: o.ket || null }));
+    closeM(); toast('Saldo dipindah.'); plAkun();
+  });
+  $('ms').textContent = 'Pindahkan';
+  const f = $('mb'); f.querySelector('[name=dari]').onchange = e => { f.querySelector('[name=nominal]').value = Math.round(SISA[e.target.value] || 0); };
 }
 function plAkunForm(a) {
   const cls = 'w-full mt-1 ' + AB_CLS;

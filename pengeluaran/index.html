@@ -361,7 +361,7 @@ function bukaSaldo() {
   (ST.saldo_list || []).forEach(x => {
     const d = document.createElement('div'); d.className = 'item';
     const atas = document.createElement('div'); atas.className = 'atas';
-    const kiri = document.createElement('span'); kiri.textContent = '💰 ' + rp(x.nominal);
+    const kiri = document.createElement('span'); kiri.textContent = (Number(x.nominal) < 0 ? '🔁 ' : '💰 ') + rp(x.nominal); // minus = saldo dipindah admin ke dispatcher lain
     const kanan = document.createElement('span'); kanan.className = 'redup'; kanan.textContent = fTglPendek(x.tanggal);
     atas.append(kiri, kanan); d.append(atas);
     if (x.keterangan) { const k = document.createElement('div'); k.className = 'redup'; k.textContent = x.keterangan; d.append(k); }
