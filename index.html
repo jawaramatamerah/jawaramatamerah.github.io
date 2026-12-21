@@ -2029,6 +2029,7 @@ function render() {
   if (cur === 'invoice') { const ix = new Map((DB.invoice || []).map((r, i) => [r, i])); rows.sort((x, y) => String(y.ts || '').localeCompare(String(x.ts || '')) || ix.get(y) - ix.get(x)); }
   else if (t.date) rows.sort((x, y) => String(y[t.date]).localeCompare(String(x[t.date])));
   else if (cur === 'slip') rows.sort((x, y) => slipYm(y).localeCompare(slipYm(x)) || String(x.nama).localeCompare(String(y.nama)));
+  else if (cur === 'drivers') rows.sort((x, y) => String(x.name || '').localeCompare(String(y.name || ''), 'id', { sensitivity: 'base' })); // Data Driver: urut abjad nama (tabel & cetak)
   if (cur === 'units') {
     const lastB = u => (DB.bast || []).filter(x => x.client === u.client && platKey_(x.plat) === platKey_(u.plat)).sort((x, y) => String(y.tanggal).localeCompare(String(x.tanggal)) || String(y.noBast).localeCompare(String(x.noBast)))[0];
     const kb = new Map(rows.map(u => [u, lastB(u)]));
