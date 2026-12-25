@@ -25,7 +25,7 @@ type Row = Record<string, any>;
 
 function hitung(s: Row, cfg: Row) {
   const co = Number(s.co_nom) || cfg.TARIF_CALLOUT, ot = Number(s.ot_nom) || cfg.TARIF_OVERTIME;
-  const kotor = s.gaji_qty * s.gaji_nom + s.reg_qty * s.reg_nom + s.co_qty * co + s.ot_qty * ot + (Number(s.um_qty) || 0) * (Number(s.um_nom) || 0);
+  const kotor = s.gaji_qty * s.gaji_nom + s.reg_qty * s.reg_nom + s.co_qty * co + s.ot_qty * ot + (Number(s.um_qty) || 0) * (Number(s.um_nom) || 0) + (Number(s.dsp_qty) || 0) * (Number(s.dsp_nom) || 0);
   const potongan = Number(s.pajak) + Number(s.jht_p) + Number(s.jp_p) + Number(s.kes_p) + (Number(s.pot_nom) || 0);
   return { kotor, potongan, bersih: kotor - potongan, co, ot };
 }
@@ -37,7 +37,7 @@ function pickId(slip: Row, list: Row[], ok: (x: Row) => boolean) {
 function slipHtml(s: Row, cfg: Row, pts: string) {
   const c = hitung(s, cfg);
   const td = "padding:5px 8px;border-bottom:1px solid #e2e8f0;font-size:12px;";
-  const earn = [["Gaji Hari", s.gaji_qty, s.gaji_nom], ["Reguler Shift", s.reg_qty, s.reg_nom], ["Call Out", s.co_qty, c.co], ["Overtime", s.ot_qty, c.ot], ["Uang Makan", s.um_qty, s.um_nom]].filter((r) => Number(r[1]) > 0);
+  const earn = [["Gaji Hari", s.gaji_qty, s.gaji_nom], ["Reguler Shift", s.reg_qty, s.reg_nom], ["Call Out", s.co_qty, c.co], ["Overtime", s.ot_qty, c.ot], ["Uang Makan", s.um_qty, s.um_nom], ["Gaji Dispatcher", s.dsp_qty, s.dsp_nom]].filter((r) => Number(r[1]) > 0);
   const ded = [["Pajak", s.pajak], ["BPJS JHT", s.jht_p], ["BPJS Pensiun", s.jp_p], ["BPJS Kesehatan", s.kes_p], [esc(s.pot_label) || "Potongan lain", s.pot_nom]].filter((r) => Number(r[1]) > 0);
   const earnRows = earn.length ? earn.map((r) => `<tr><td style="${td}">${r[0]}</td><td style="${td}text-align:center">${r[1]}</td><td style="${td}text-align:right">${rp(r[2])}</td><td style="${td}text-align:right">${rp(Number(r[1]) * Number(r[2]))}</td></tr>`).join("") : `<tr><td colspan="4" style="${td}color:#64748b">Tidak ada komponen pendapatan.</td></tr>`;
   const dedRows = ded.length ? ded.map((r) => `<tr><td style="${td}" colspan="3">${r[0]}</td><td style="${td}text-align:right">${rp(r[1])}</td></tr>`).join("") : `<tr><td colspan="4" style="${td}color:#64748b">Tidak ada potongan.</td></tr>`;
@@ -98,7 +98,7 @@ async function slipPdf(s: Row, cfg: Row, pts: string): Promise<string> {
     txt(a, L + 8, y, big ? 12 : 10, B); txtR(rp(v), cx.j, y, big ? 12 : 10, B, color); y -= big ? 30 : 26;
   };
   head("PENDAPATAN", true);
-  const earn = [["Gaji Hari", s.gaji_qty, s.gaji_nom], ["Reguler Shift", s.reg_qty, s.reg_nom], ["Call Out", s.co_qty, c.co], ["Overtime", s.ot_qty, c.ot], ["Uang Makan", s.um_qty, s.um_nom]].filter((r) => Number(r[1]) > 0);
+  const earn = [["Gaji Hari", s.gaji_qty, s.gaji_nom], ["Reguler Shift", s.reg_qty, s.reg_nom], ["Call Out", s.co_qty, c.co], ["Overtime", s.ot_qty, c.ot], ["Uang Makan", s.um_qty, s.um_nom], ["Gaji Dispatcher", s.dsp_qty, s.dsp_nom]].filter((r) => Number(r[1]) > 0);
   if (!earn.length) { txt("Tidak ada komponen pendapatan.", L + 8, y, 10, F, grey); y -= 20; }
   earn.forEach((r) => row(String(r[0]), r[1], r[2], Number(r[1]) * Number(r[2])));
   total("Total Pendapatan Kotor", c.kotor); y -= 4;
