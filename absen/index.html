@@ -341,9 +341,10 @@ function tampilUtama() {
 
   { const bln = tglWib(Date.now() + (selisihJam || 0)).slice(0, 7);
     const hk = new Set((ST.riwayat || []).filter(r => r.status === 'Hadir' && r.masuk && String(r.tanggal).slice(0, 7) === bln).map(r => r.tanggal)).size;
-    const tunggu = (ST.riwayat || []).filter(r => r.lembur_status === 'Menunggu' && String(r.tanggal).slice(0, 7) === bln).reduce((n, r) => n + (Number(r.lembur_menit) || 0), 0) / 60;
+    const pMulai = String(ST.lembur_periode_mulai || bln + '-01').slice(0, 10);
+    const tunggu = (ST.riwayat || []).filter(r => r.lembur_status === 'Menunggu' && String(r.tanggal).slice(0, 10) >= pMulai).reduce((n, r) => n + (Number(r.lembur_menit) || 0), 0) / 60;
     const jl = x => { const m = Math.round(x * 60); return Math.floor(m / 60) + ' jam' + (m % 60 ? ' ' + (m % 60) + ' mnt' : ''); };
-    $('judulRiwayat').textContent = 'Riwayat absen bulan ini · ' + hk + ' hari kerja · lembur ' + jl(Number(ST.lembur_bulan) || 0) + (tunggu > 0 ? ' (+' + jl(tunggu) + ' menunggu persetujuan)' : ''); }
+    $('judulRiwayat').textContent = 'Riwayat absen bulan ini · ' + hk + ' hari kerja · lembur sejak ' + fTglPendek(pMulai) + ': ' + jl(Number(ST.lembur_bulan) || 0) + (tunggu > 0 ? ' (+' + jl(tunggu) + ' menunggu persetujuan)' : ''); }
   const tb = $('riwayat'); tb.innerHTML = '';
   (ST.riwayat || []).forEach(r => {
     const tr = tb.insertRow();
@@ -351,7 +352,7 @@ function tampilUtama() {
     const ikonL = { Menunggu: ' ⏳', Disetujui: ' ✅', Ditolak: ' ❌' }[r.lembur_status] || '';
     const c = tr.insertCell();
     c.textContent = r.status !== 'Hadir' ? r.status : (r.shift === 'Malam' ? '🌙 ' : r.shift === 'Siang' ? '☀️ ' : '') + (r.masuk ? fJam(r.masuk) : '-') + ' – ' + (r.pulang ? fJam(r.pulang) : (r.masuk && Date.now() - new Date(r.masuk).getTime() > 13 * 36e5 ? '❗ tidak absen pulang' : '…')) + (r.telat > 0 ? ' ⚠' : '') + (r.offline ? ' ⏳ belum terkirim' : '');
-    if (r.lembur_status) {
+    if (r.lembur_status && !(ST.lembur_periode_mulai && String(r.tanggal).slice(0, 10) < String(ST.lembur_periode_mulai).slice(0, 10))) {
       const d = document.createElement('div'); d.className = 'redup';
       d.textContent = 'Lembur ' + r.lembur_menit + ' mnt' + ikonL + (r.lembur_status === 'Ditolak' && r.lembur_alasan ? ' (' + r.lembur_alasan + ')' : '');
       c.append(d);
@@ -1029,7 +1030,7 @@ const keInput = d => { const w = new Date(new Date(d).getTime() + 7 * 36e5).toIS
 const dariInput = s => s ? new Date(s + ':00+07:00') : null;
 // Hari yang bisa diajukan: hadir, sudah absen pulang, lembur belum diputus admin (7 hari terakhir)
 const abSelisihHariIni = t => Math.round((Date.parse(tglWib(Date.now() + (selisihJam || 0)) + 'T00:00:00Z') - Date.parse(String(t).slice(0, 10) + 'T00:00:00Z')) / 864e5);
-const hariLembur = () => (ST && ST.riwayat || []).filter(r => r.id && abSelisihHariIni(r.tanggal) <= 6 && r.status === 'Hadir' && r.masuk && r.pulang && !['Disetujui', 'Ditolak'].includes(r.lembur_status) && !r.tanpa_lembur && (r.lembur_auto || r.lembur_status === 'Menunggu'));
+const hariLembur = () => (ST && ST.riwayat || []).filter(r => r.id && abSelisihHariIni(r.tanggal) <= 6 && !(ST.lembur_periode_mulai && String(r.tanggal).slice(0, 10) < String(ST.lembur_periode_mulai).slice(0, 10)) && r.status === 'Hadir' && r.masuk && r.pulang && !['Disetujui', 'Ditolak'].includes(r.lembur_status) && !r.tanpa_lembur && (r.lembur_auto || r.lembur_status === 'Menunggu'));
 function bukaLembur(id) {
   const hs = hariLembur(); if (!hs.length) return;
   const sel = $('lbHari'); sel.innerHTML = '';
