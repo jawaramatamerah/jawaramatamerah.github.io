@@ -90,6 +90,9 @@ token, email akun, nomor HP, atau data pribadi driver di repo (termasuk file ini
   telat tanpa alasan bila aplikasi mengirim parameter itu (string kosong) dan absen tidak offline. Tampil di Harian, laporan WA, dan Kejanggalan.
 - Tulisan driver dirapikan otomatis (`app.rapikan_teks`, trigger `absensi_rapikan`; sama dengan `rapikanTeks` di absen/index.html, harus sama):
   keperluan, telat_alasan, masuk/pulang_alasan, lembur_tugas. Kapital hanya awal kalimat, kamus singkatan (yg->yang), plat/kode & singkatan resmi huruf besar.
+- Teguran telat di aplikasi absen (`teguranTelat`): jumlah telat sejak `app.telat_mulai()` (26 Des 2026, `absen_status.telat_jumlah`):
+  3x SP 1, 6x SP 2, 9x SP 3 dan PHK. Tampil di layar utama, kotak alasan telat, dan layar sukses.
+- `absen_status` dibuat ulang beberapa kali: SELALU ambil definisi terbaru dari database sebelum mengubahnya (jangan dari file lama).
 - Aplikasi absen: lewat 13 jam sejak masuk tanpa absen pulang = peringatan merah; riwayat menandai "tidak absen pulang".
 - Bukaka dan RSK (`app.client_malam_dobel_lembur`, `app.lembur_malam_dobel`): shift Malam yang jadi shift ke-2 di hari yang sama otomatis dicatat lembur Menunggu (masuk s/d pulang);
   RSK tetap client tanpa lembur untuk kasus lain
