@@ -116,8 +116,8 @@ token, email akun, nomor HP, atau data pribadi driver di repo (termasuk file ini
 - Menu Penawaran tampil dengan nama "Quotation" (kunci tetap `penawaran`). Form memakai tabel "Item Quotation" (#pnItemBox, + Tambah baris)
   yang menulis ke kolom `rincian`; isian qty/satuan/harga/nilai disembunyikan. Penawaran beberapa item: kolom `rincian` (satu baris = Uraian | Qty | Satuan | Harga | Total opsional, mis. 2 unit x 4 bulan), `pnItems_`; nilai = total item; PDF menampilkan semua baris + TOTAL.
 - Absen dispatcher (tidak masuk Rekap Harian/timesheet/invoice; dipakai untuk Gaji Dispatcher di slip): tabel `absensi_dispatcher`, RPC `pl_absen_masuk`/`pl_absen_pulang`,
-  info di `pl_status().absen` (`app.pl_absen_info`); selfie di bucket `pengeluaran-foto` folder dispatcher. Jam/toleransi dari lokasi absen client dispatcher,
-  alasan telat wajib, teguran SP sama dengan driver. Dashboard: tab "Dispatcher" di Absensi Driver (`abDispatcherHtml`).
+  info di `pl_status().absen` (`app.pl_absen_info`); selfie di bucket `pengeluaran-foto` folder dispatcher. Lokasi dari lokasi absen client dispatcher.
+  Kerja fleksibel: tanpa telat, alasan telat, teguran, atau SP (`pl_absen_masuk` selalu telat 0). Dashboard: tab "Dispatcher" di Absensi Driver (`abDispatcherHtml`).
 - Pengeluaran lapangan dispatcher: `pengeluaran_lapangan` (Menunggu/Disetujui/Ditolak), saldo di
   `pengeluaran_saldo`; disetujui admin di dashboard menjadi baris `pengeluaran`.
   Top up saldo tidak bisa dihapus dispatcher (`pl_saldo_hapus` selalu menolak); admin dengan hak hapus Pengeluaran menghapusnya di Akun dispatcher.
