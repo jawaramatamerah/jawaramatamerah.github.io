@@ -79,6 +79,13 @@ token, email akun, nomor HP, atau data pribadi driver di repo (termasuk file ini
   Telat (`absen_masuk`): bila driver sebelumnya baru pulang dari unit yang sama lewat jam mulai shift, telat dihitung dari jam serah terima itu.
 - Pengajuan lembur: driver hanya mengisi alasan/tugas; jam lembur otomatis (`app.lembur_otomatis`): shift ke-2 = masuk s/d pulang,
   selain itu = batas jam kerja (mulai shift + 12 jam) s/d pulang, minimal `lembur_min_menit`.
+- Lembur wajib didukung absen (`app.lembur_cek_absen`, trigger `lembur_wajib_absen` di tabel `lembur`): mulai `app.tgl_absensi_utama()`,
+  baris lembur manual (form/rekap/input admin, sumber selain 'Absensi') hanya diterima bila jamnya di dalam jendela `app.lembur_otomatis`
+  absen driver itu (toleransi 10 menit). Tidak absen pulang, lembur di jam shift/call out, atau lewat jam pulang = ditolak.
+  Daftar lembur manual lama yang tidak didukung: RPC `lembur_tidak_didukung(ym)`.
+- Tab "Kejanggalan" di menu Absensi Driver (`abJanggalHtml`): per bulan, tidak absen pulang (>14 jam), unit bentrok, absen < 1 jam,
+  telat >= 30 menit, KM mundur / > 800 km, absen diisi admin, lembur manual tidak didukung absen.
+- Aplikasi absen: lewat 13 jam sejak masuk tanpa absen pulang = peringatan merah; riwayat menandai "tidak absen pulang".
 - Bukaka dan RSK (`app.client_malam_dobel_lembur`, `app.lembur_malam_dobel`): shift Malam yang jadi shift ke-2 di hari yang sama otomatis dicatat lembur Menunggu (masuk s/d pulang);
   RSK tetap client tanpa lembur untuk kasus lain
   oleh trigger `absensi_dobel_lembur`, tugas "... (otomatis)"; driver mengisi alasannya lewat Ajukan lembur.
