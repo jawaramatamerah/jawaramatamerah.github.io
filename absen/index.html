@@ -25,6 +25,7 @@
   .status { margin-top: 10px; padding: 10px 12px; border-radius: 10px; font-weight: 700; background: #1d2a4d; }
   .status.ok { background: rgba(22,163,74,.18); color: #86efac; }
   .status.jalan { background: rgba(250,204,21,.15); color: #fde68a; }
+  #infoTelat { white-space: pre-line; }
   .status.lupa { background: rgba(220,38,38,.25); color: #fecaca; border: 2px solid #ef4444; }
   label { display: block; font-weight: 600; margin: 12px 0 6px; }
   input, textarea { width: 100%; font: inherit; font-size: 20px; padding: 14px; border-radius: 12px; border: 2px solid var(--garis); background: #0d1530; color: var(--teks); }
@@ -98,6 +99,7 @@
       <div class="jam" id="jam">--.--.--</div>
       <div class="redup" id="tgl"></div>
       <div class="status" id="statusHari"></div>
+      <div class="peringatan sembunyi" id="statusSp"></div>
       <div id="infoOffline" class="peringatan sembunyi"></div>
       <div id="antrianBox" class="sembunyi"></div>
     </div>
@@ -339,6 +341,9 @@ function tampilUtama() {
     }
   }
   else { st.className = 'status ok'; st.textContent = 'Sudah pulang shift ' + (a.shift || '') + ' · masuk ' + fJam(a.masuk) + ', pulang ' + fJam(a.pulang) + (a.lembur_status ? ' · lembur ' + a.lembur_status.toLowerCase() : '') + (shiftSisa().length ? ' · kalau ambil shift dobel, tekan ABSEN MASUK lagi' : ''); }
+  const nTl = telatJumlah();
+  $('statusSp').textContent = nTl ? '⚠️ ' + (nTl >= 3 ? teguranTelat(nTl) : 'Kamu sudah ' + nTl + ' kali terlambat. Keterlambatan ke-3 akan dikenai Surat Peringatan Pertama (SP 1).') : '';
+  tampil('statusSp', nTl > 0);
   $('btnMasuk').disabled = !!a && (!a.pulang || !shiftSisa().length);
   $('btnPulang').disabled = !(a && !a.pulang);
   tampil('btnLembur', hariLembur().length > 0);
@@ -583,6 +588,17 @@ function rapikanTeks(p) {
 $('keperluan').addEventListener('input', cekSiap);
 // Perkiraan telat absen masuk (aturan server: lewat toleransi lokasi dari jam mulai shift).
 // Server bisa meminta alasan juga (absen.wajibTelat) bila hitungannya berbeda.
+// Teguran telat sejak ST.telat_mulai: 3x = SP 1, 6x = SP 2, 9x = SP 3 dan PHK
+function teguranTelat(n) {
+  if (n <= 0) return '';
+  if (n < 3) return 'TEGURAN: ini keterlambatan ke-' + n + '. Keterlambatan ke-3 akan dikenai Surat Peringatan Pertama (SP 1).';
+  if (n === 3) return 'Kamu mendapat SURAT PERINGATAN PERTAMA (SP 1) karena sudah 3 kali terlambat. Keterlambatan ke-6 akan dikenai Surat Peringatan Kedua (SP 2).';
+  if (n < 6) return 'Status: SP 1 (sudah ' + n + ' kali terlambat). Keterlambatan ke-6 akan dikenai Surat Peringatan Kedua (SP 2).';
+  if (n === 6) return 'Kamu mendapat SURAT PERINGATAN KEDUA (SP 2) karena sudah 6 kali terlambat. Keterlambatan ke-9 akan dikenai Surat Peringatan Ketiga (SP 3) dan Pemutusan Hubungan Kerja (PHK).';
+  if (n < 9) return 'Status: SP 2 (sudah ' + n + ' kali terlambat). Keterlambatan ke-9 akan dikenai Surat Peringatan Ketiga (SP 3) dan Pemutusan Hubungan Kerja (PHK).';
+  return 'Kamu sudah ' + n + ' kali terlambat dan mendapat SURAT PERINGATAN KETIGA (SP 3). Sesuai aturan perusahaan, kamu akan diproses Pemutusan Hubungan Kerja (PHK). Segera hubungi admin JMM.';
+}
+const telatJumlah = () => Number(ST && ST.telat_jumlah) || 0;
 function perkiraanTelat() {
   if (!absen || absen.jenis !== 'masuk' || !absen.shift) return 0;
   const now = sekarang(), jm = absen.shift === 'Siang' ? ST.jam_siang : ST.jam_malam;
@@ -594,7 +610,7 @@ function perkiraanTelat() {
 function cekTelat() {
   if (!absen) return 0;
   const tl = perkiraanTelat() || absen.wajibTelat || 0;
-  if (tl) $('infoTelat').textContent = '⏰ Kamu telat sekitar ' + (tl >= 60 ? Math.floor(tl / 60) + ' jam ' : '') + (tl % 60) + ' menit. Tulis alasan telat di bawah.';
+  if (tl) $('infoTelat').textContent = '⏰ Kamu telat sekitar ' + (tl >= 60 ? Math.floor(tl / 60) + ' jam ' : '') + (tl % 60) + ' menit. Tulis alasan telat di bawah.\n⚠️ ' + teguranTelat(telatJumlah() + 1);
   tampil('telatBox', !!tl);
   return tl;
 }
@@ -807,7 +823,7 @@ function tampilSukses(d) {
   const info = [];
   if (masuk) {
     info.push('Plat ' + d.plat + ' · shift ' + d.shift + ' · tanggal kerja ' + fTglPendek(d.tanggal) + '.');
-    if (d.telat > 0) info.push('Tercatat telat ' + d.telat + ' menit.');
+    if (d.telat > 0) info.push('Tercatat telat ' + d.telat + ' menit. ⚠️ ' + teguranTelat(telatJumlah() + 1));
     if (d.beda) info.push('Berbeda dari penugasan admin, sudah ditandai.');
   } else {
     info.push('Lama kerja ' + String(d.jam).replace('.', ',') + ' jam · jarak tempuh ' + d.km + ' km.');
