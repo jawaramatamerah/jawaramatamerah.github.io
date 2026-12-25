@@ -29,9 +29,9 @@ begin
     'driver_id', a.driver_id,
     'nama', d.name,
     -- jam lembur bulan ini yang sudah disetujui/tercatat (sama dengan dasar slip)
-    'lembur_bulan', (select coalesce(sum(l.jam), 0) from public.lembur l
-                      where lower(regexp_replace(btrim(coalesce(l.driver, '')), '\s+', ' ', 'g')) = lower(regexp_replace(btrim(coalesce(d.name, '')), '\s+', ' ', 'g'))
-                        and to_char(l.tanggal, 'YYYY-MM') = to_char(now() at time zone 'Asia/Jakarta', 'YYYY-MM')),
+    'lembur_bulan', (select coalesce(sum(lb.jam), 0) from public.lembur lb
+                      where lower(regexp_replace(btrim(coalesce(lb.driver, '')), '\s+', ' ', 'g')) = lower(regexp_replace(btrim(coalesce(d.name, '')), '\s+', ' ', 'g'))
+                        and to_char(lb.tanggal, 'YYYY-MM') = to_char(now() at time zone 'Asia/Jakarta', 'YYYY-MM')),
     'client', d.client,
     'sekarang', now(),
     'lokasi', case when l.id is null then null else jsonb_build_object(
