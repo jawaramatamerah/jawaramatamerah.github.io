@@ -105,7 +105,7 @@
     <button class="b-pulang" id="btnPulang">ABSEN PULANG</button>
     <button class="b-dua sembunyi" id="btnLembur" style="margin-top:12px">📝 AJUKAN LEMBUR</button>
     <div class="kartu" style="margin-top:18px">
-      <b>Riwayat 7 hari</b>
+      <b id="judulRiwayat">Riwayat absen bulan ini</b>
       <table id="riwayat"></table>
     </div>
     <button class="b-teks" id="btnKeluar">Keluar dari akun</button>
@@ -339,6 +339,9 @@ function tampilUtama() {
   if (!ST_ONLINE) $('infoOffline').textContent = '📴 Mode offline (tidak ada sinyal). Data terakhir dari ' + (ST_WAKTU ? fTglPendek(tglWib(ST_WAKTU)) + ' ' + fJam(ST_WAKTU) : '-') + '. Absen tetap bisa; tersimpan di HP dan terkirim otomatis saat ada sinyal.';
   tampilAntrian();
 
+  { const bln = tglWib(Date.now() + (selisihJam || 0)).slice(0, 7);
+    const hk = new Set((ST.riwayat || []).filter(r => r.status === 'Hadir' && r.masuk && String(r.tanggal).slice(0, 7) === bln).map(r => r.tanggal)).size;
+    $('judulRiwayat').textContent = 'Riwayat absen bulan ini · ' + hk + ' hari kerja'; }
   const tb = $('riwayat'); tb.innerHTML = '';
   (ST.riwayat || []).forEach(r => {
     const tr = tb.insertRow();
@@ -1023,7 +1026,8 @@ const durasiTeks = m => { m = Math.max(0, Math.round(m)); const j = Math.floor(m
 const keInput = d => { const w = new Date(new Date(d).getTime() + 7 * 36e5).toISOString(); return w.slice(0, 16); };   // WIB untuk datetime-local
 const dariInput = s => s ? new Date(s + ':00+07:00') : null;
 // Hari yang bisa diajukan: hadir, sudah absen pulang, lembur belum diputus admin (7 hari terakhir)
-const hariLembur = () => (ST && ST.riwayat || []).filter(r => r.id && r.status === 'Hadir' && r.masuk && r.pulang && !['Disetujui', 'Ditolak'].includes(r.lembur_status) && !r.tanpa_lembur && (r.lembur_auto || r.lembur_status === 'Menunggu'));
+const abSelisihHariIni = t => Math.round((Date.parse(tglWib(Date.now() + (selisihJam || 0)) + 'T00:00:00Z') - Date.parse(String(t).slice(0, 10) + 'T00:00:00Z')) / 864e5);
+const hariLembur = () => (ST && ST.riwayat || []).filter(r => r.id && abSelisihHariIni(r.tanggal) <= 6 && r.status === 'Hadir' && r.masuk && r.pulang && !['Disetujui', 'Ditolak'].includes(r.lembur_status) && !r.tanpa_lembur && (r.lembur_auto || r.lembur_status === 'Menunggu'));
 function bukaLembur(id) {
   const hs = hariLembur(); if (!hs.length) return;
   const sel = $('lbHari'); sel.innerHTML = '';
