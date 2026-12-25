@@ -25,6 +25,7 @@
   .status { margin-top: 10px; padding: 10px 12px; border-radius: 10px; font-weight: 700; background: #1d2a4d; }
   .status.ok { background: rgba(22,163,74,.18); color: #86efac; }
   .status.jalan { background: rgba(250,204,21,.15); color: #fde68a; }
+  .status.lupa { background: rgba(220,38,38,.25); color: #fecaca; border: 2px solid #ef4444; }
   label { display: block; font-weight: 600; margin: 12px 0 6px; }
   input, textarea { width: 100%; font: inherit; font-size: 20px; padding: 14px; border-radius: 12px; border: 2px solid var(--garis); background: #0d1530; color: var(--teks); }
   input:focus, textarea:focus { outline: none; border-color: #4f7cff; }
@@ -324,6 +325,11 @@ function tampilUtama() {
   st.className = 'status';
   if (!a) st.textContent = 'Belum absen hari ini';
   else if (!a.pulang) { st.className = 'status jalan'; st.textContent = 'Sudah masuk jam ' + fJam(a.masuk) + (a.telat > 0 ? ' (telat ' + a.telat + ' menit)' : '') + (a.plat ? ' · ' + a.plat : '') + ' · belum pulang'; }
+  // Pengingat: sudah lewat 13 jam sejak masuk tapi belum absen pulang
+  if (a && !a.pulang && a.masuk && (Date.now() + (selisihJam || 0)) - new Date(a.masuk).getTime() > 13 * 36e5) {
+    st.className = 'status lupa';
+    st.textContent = '⚠️ Kamu BELUM ABSEN PULANG (masuk jam ' + fJam(a.masuk) + '). Tekan ABSEN PULANG sekarang. Tanpa absen pulang, jam kerja dan lembur hari itu TIDAK dihitung.';
+  }
   else { st.className = 'status ok'; st.textContent = 'Sudah pulang shift ' + (a.shift || '') + ' · masuk ' + fJam(a.masuk) + ', pulang ' + fJam(a.pulang) + (a.lembur_status ? ' · lembur ' + a.lembur_status.toLowerCase() : '') + (shiftSisa().length ? ' · kalau ambil shift dobel, tekan ABSEN MASUK lagi' : ''); }
   $('btnMasuk').disabled = !!a && (!a.pulang || !shiftSisa().length);
   $('btnPulang').disabled = !(a && !a.pulang);
@@ -338,7 +344,7 @@ function tampilUtama() {
     tr.insertCell().textContent = fTglPendek(r.tanggal);
     const ikonL = { Menunggu: ' ⏳', Disetujui: ' ✅', Ditolak: ' ❌' }[r.lembur_status] || '';
     const c = tr.insertCell();
-    c.textContent = r.status !== 'Hadir' ? r.status : (r.shift === 'Malam' ? '🌙 ' : r.shift === 'Siang' ? '☀️ ' : '') + (r.masuk ? fJam(r.masuk) : '-') + ' – ' + (r.pulang ? fJam(r.pulang) : '…') + (r.telat > 0 ? ' ⚠' : '') + (r.offline ? ' ⏳ belum terkirim' : '');
+    c.textContent = r.status !== 'Hadir' ? r.status : (r.shift === 'Malam' ? '🌙 ' : r.shift === 'Siang' ? '☀️ ' : '') + (r.masuk ? fJam(r.masuk) : '-') + ' – ' + (r.pulang ? fJam(r.pulang) : (r.masuk && Date.now() - new Date(r.masuk).getTime() > 13 * 36e5 ? '❗ tidak absen pulang' : '…')) + (r.telat > 0 ? ' ⚠' : '') + (r.offline ? ' ⏳ belum terkirim' : '');
     if (r.lembur_status) {
       const d = document.createElement('div'); d.className = 'redup';
       d.textContent = 'Lembur ' + r.lembur_menit + ' mnt' + ikonL + (r.lembur_status === 'Ditolak' && r.lembur_alasan ? ' (' + r.lembur_alasan + ')' : '');
