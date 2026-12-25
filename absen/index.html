@@ -547,6 +547,39 @@ function ambilGps() {
 $('btnUlangGps').onclick = ambilGps;
 $('alasan').addEventListener('input', cekSiap);
 $('alasanTelat').addEventListener('input', cekSiap);
+// Rapikan tulisan driver (sama dengan app.rapikan_teks di database): kapital hanya di awal kalimat,
+// singkatan umum ditulis lengkap, plat/kode & singkatan resmi tetap huruf besar.
+const RAPI_KAMUS = {"yg": "yang", "dgn": "dengan", "dg": "dengan", "tdk": "tidak", "tak": "tidak", "gak": "tidak", "ga": "tidak", "gk": "tidak", "nggak": "tidak", "sdh": "sudah", "udh": "sudah", "udah": "sudah", "blm": "belum", "krn": "karena", "karna": "karena", "utk": "untuk", "untk": "untuk", "dr": "dari", "dri": "dari", "jln": "jalan", "jl": "jalan", "sy": "saya", "sya": "saya", "kmrn": "kemarin", "bsk": "besok", "skrg": "sekarang", "skg": "sekarang", "lg": "lagi", "lgi": "lagi", "tp": "tapi", "tpi": "tapi", "jg": "juga", "jga": "juga", "bs": "bisa", "bsa": "bisa", "hrs": "harus", "org": "orang", "sm": "sama", "ama": "sama", "trs": "terus", "kalo": "kalau", "klo": "kalau", "kl": "kalau", "bgt": "banget", "aja": "saja", "aj": "saja", "sj": "saja", "dpn": "depan", "blkg": "belakang", "sblm": "sebelum", "stlh": "setelah", "sdg": "sedang", "lsg": "langsung", "lgsg": "langsung", "mnt": "menit", "jam2": "jam-jam", "antr": "antar", "anter": "antar", "jemputt": "jemput", "bocorr": "bocor", "macett": "macet", "kesiangn": "kesiangan", "nunggu": "menunggu", "tunggu2": "menunggu", "pck": "pick", "pickup": "pick up", "otw": "menuju", "trus": "terus", "dlm": "dalam", "pd": "pada", "kpd": "kepada", "spy": "supaya", "dll": "dan lain-lain", "dsb": "dan sebagainya", "tgl": "tanggal", "dijalan": "di jalan", "dilokasi": "di lokasi", "dirig": "di rig", "dimess": "di mess", "disite": "di site", "pake": "pakai", "pakek": "pakai", "nyampe": "sampai", "nyampai": "sampai", "smpe": "sampai", "smpai": "sampai"};
+const RAPI_BESAR = new Set(["JMM", "CV", "PT", "GDAP", "MMP", "EPI", "RSK", "BUKK", "HSE", "MEDCO", "KM", "LV", "HV", "BBM", "SPBU", "WIB", "HP", "GPS", "DIR", "P2H", "SPK", "PO", "SO", "BAST", "STNK", "SIM", "KTP", "ATK", "APD", "ID", "OK", "RS", "PLN", "TBM", "AC", "SUV", "DC", "CCF", "QHSE", "K3", "PIC", "TL", "SPV", "GM", "ATM"]);
+function rapikanTeks(p) {
+  let s = String(p || '').trim().replace(/\s+/g, ' ');
+  if (!s) return '';
+  s = s.replace(/\s+([,.!?;:])/g, '$1').replace(/([!?])\1+/g, '$1').replace(/,{2,}/g, ',')
+       .replace(/([,;!?])(\p{L})/gu, '$1 $2').replace(/(\p{L}{2,})\.(\p{L}{2,})/gu, '$1. $2');
+  const tk = s.split(' ').map(w => { const m = /^([^\p{L}\p{N}]*)(.*?)([^\p{L}\p{N}]*)$/u.exec(w); return [m[1], m[2], m[3]]; });
+  const it = tk.map(t => t[1]), huruf = (x, a, b) => new RegExp('^\\p{L}{' + a + ',' + b + '}$', 'u').test(x), angka = x => /^\d{3,4}$/.test(x);
+  let hasil = tk.map(([dp, inti, bl], i) => {
+    const kecil = inti.toLowerCase();
+    if (Object.prototype.hasOwnProperty.call(RAPI_KAMUS, kecil)) inti = RAPI_KAMUS[kecil];
+    else if (/\d/.test(inti)) inti = inti.toUpperCase();
+    else if (RAPI_BESAR.has(inti.toUpperCase())) inti = inti.toUpperCase();
+    else if ((huruf(inti, 1, 2) && i < it.length - 1 && angka(it[i + 1])) ||
+             (huruf(inti, 1, 3) && i > 1 && angka(it[i - 1]) && huruf(it[i - 2], 1, 2) && it[i - 2].toUpperCase() !== 'KM')) inti = inti.toUpperCase();
+    else inti = kecil;
+    return dp + inti + bl;
+  }).join(' ');
+  let naik = true, out = '';
+  for (const ch of hasil) {
+    let c = ch;
+    if (naik && /\p{L}/u.test(c)) { c = c.toUpperCase(); naik = false; }
+    else if (/[.!?]/.test(c)) naik = true;
+    else if (/[\p{L}\p{N}]/u.test(c)) naik = false;
+    out += c;
+  }
+  return out;
+}
+['keperluan', 'alasanTelat', 'alasan', 'lbTugas'].forEach(id => { const el = $(id); if (el) el.addEventListener('blur', () => { el.value = rapikanTeks(el.value); if (typeof cekSiap === 'function') cekSiap(); }); });
+
 $('keperluan').addEventListener('input', cekSiap);
 // Perkiraan telat absen masuk (aturan server: lewat toleransi lokasi dari jam mulai shift).
 // Server bisa meminta alasan juga (absen.wajibTelat) bila hitungannya berbeda.
