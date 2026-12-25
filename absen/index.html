@@ -324,11 +324,12 @@ function tampilUtama() {
   const st = $('statusHari');
   st.className = 'status';
   if (!a) st.textContent = 'Belum absen hari ini';
-  else if (!a.pulang) { st.className = 'status jalan'; st.textContent = 'Sudah masuk jam ' + fJam(a.masuk) + (a.telat > 0 ? ' (telat ' + a.telat + ' menit)' : '') + (a.plat ? ' · ' + a.plat : '') + ' · belum pulang'; }
-  // Pengingat: sudah lewat 13 jam sejak masuk tapi belum absen pulang
-  if (a && !a.pulang && a.masuk && (Date.now() + (selisihJam || 0)) - new Date(a.masuk).getTime() > 13 * 36e5) {
-    st.className = 'status lupa';
-    st.textContent = '⚠️ Kamu BELUM ABSEN PULANG (masuk jam ' + fJam(a.masuk) + '). Tekan ABSEN PULANG sekarang. Tanpa absen pulang, jam kerja dan lembur hari itu TIDAK dihitung.';
+  else if (!a.pulang) { st.className = 'status jalan'; st.textContent = 'Sudah masuk jam ' + fJam(a.masuk) + (a.telat > 0 ? ' (telat ' + a.telat + ' menit)' : '') + (a.plat ? ' · ' + a.plat : '') + ' · belum pulang';
+    // Pengingat: sudah lewat 13 jam sejak masuk tapi belum absen pulang
+    if (a.masuk && (Date.now() + (selisihJam || 0)) - new Date(a.masuk).getTime() > 13 * 36e5) {
+      st.className = 'status lupa';
+      st.textContent = '⚠️ Kamu BELUM ABSEN PULANG (masuk jam ' + fJam(a.masuk) + '). Tekan ABSEN PULANG sekarang. Tanpa absen pulang, jam kerja dan lembur hari itu TIDAK dihitung.';
+    }
   }
   else { st.className = 'status ok'; st.textContent = 'Sudah pulang shift ' + (a.shift || '') + ' · masuk ' + fJam(a.masuk) + ', pulang ' + fJam(a.pulang) + (a.lembur_status ? ' · lembur ' + a.lembur_status.toLowerCase() : '') + (shiftSisa().length ? ' · kalau ambil shift dobel, tekan ABSEN MASUK lagi' : ''); }
   $('btnMasuk').disabled = !!a && (!a.pulang || !shiftSisa().length);
