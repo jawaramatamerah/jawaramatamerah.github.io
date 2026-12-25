@@ -77,7 +77,6 @@
   .absen .st.ok { background: rgba(22,163,74,.18); color: #86efac; }
   .absen .dua button { font-size: 18px; padding: 14px 8px; margin-top: 8px; }
   .b-masuk { background: #16a34a; } .b-pulang { background: #ea7a12; }
-  #abInfoTelat { white-space: pre-line; }
   .selfie-img { width: 100%; max-height: 50vh; object-fit: contain; border-radius: 14px; background: #000; margin-top: 8px; display: block; }
   .sembunyi { display: none !important; }
   .muat { text-align: center; color: var(--redup); padding: 40px 0; }
@@ -121,11 +120,6 @@
         <label for="abAlasan">Alasan berada di luar lokasi (wajib)</label>
         <textarea id="abAlasan" maxlength="300" placeholder="Contoh: menjemput sparepart di Bayung Lencir"></textarea>
       </div>
-      <div id="abTelatBox" class="sembunyi">
-        <div class="peringatan" id="abInfoTelat"></div>
-        <label for="abAlasanTelat">Alasan telat (wajib)</label>
-        <textarea id="abAlasanTelat" maxlength="300" placeholder="Contoh: menunggu jemputan dari mess"></textarea>
-      </div>
       <label>Foto selfie</label>
       <input type="file" accept="image/*" capture="user" id="abFile" class="sembunyi">
       <button type="button" class="b-dua" id="abBtnFoto">🤳 Ambil foto selfie</button>
@@ -147,7 +141,6 @@
         <div class="st" id="abStatus">Belum absen hari ini</div>
         <div class="dua"><button type="button" class="b-masuk" id="abBtnMasuk">ABSEN MASUK</button><button type="button" class="b-pulang" id="abBtnPulang">ABSEN PULANG</button></div>
         <div class="redup" id="abRingkas" style="font-size:13px;margin-top:8px"></div>
-        <div class="peringatan sembunyi" id="abSp" style="font-size:15px"></div>
       </div>
       <div class="saldo">
         <div class="isi"><span class="redup">Sisa saldo</span><b id="rkSaldo">-</b><span class="redup" id="rkSaldoKet" style="font-size:13px"></span></div>
@@ -291,39 +284,28 @@ function pesanGalat(e) {
 }
 function galat(id, pesan) { $(id).textContent = pesan; tampil(id, true); }
 
-/* ---------- Absen dispatcher (catatan kehadiran; jam & toleransi sama dengan driver) ---------- */
+/* ---------- Absen dispatcher (kerja fleksibel: tanpa telat/teguran/SP; hari hadir = Gaji Dispatcher di slip) ---------- */
 let AB = null;
 const tglKerjaAb = (d, shift) => { const w = new Date(d.getTime() + 7 * 36e5); if (shift === 'Malam' && w.getUTCHours() < 12) w.setUTCDate(w.getUTCDate() - 1); return w.toISOString().slice(0, 10); };
-function teguranTelat(n) {
-  if (n <= 0) return '';
-  if (n < 3) return 'TEGURAN: ini keterlambatan ke-' + n + '. Keterlambatan ke-3 akan dikenai Surat Peringatan Pertama (SP 1).';
-  if (n === 3) return 'Kamu mendapat SURAT PERINGATAN PERTAMA (SP 1) karena sudah 3 kali terlambat. Keterlambatan ke-6 akan dikenai Surat Peringatan Kedua (SP 2).';
-  if (n < 6) return 'Status: SP 1 (sudah ' + n + ' kali terlambat). Keterlambatan ke-6 akan dikenai Surat Peringatan Kedua (SP 2).';
-  if (n === 6) return 'Kamu mendapat SURAT PERINGATAN KEDUA (SP 2) karena sudah 6 kali terlambat. Keterlambatan ke-9 akan dikenai Surat Peringatan Ketiga (SP 3) dan Pemutusan Hubungan Kerja (PHK).';
-  if (n < 9) return 'Status: SP 2 (sudah ' + n + ' kali terlambat). Keterlambatan ke-9 akan dikenai Surat Peringatan Ketiga (SP 3) dan Pemutusan Hubungan Kerja (PHK).';
-  return 'Kamu sudah ' + n + ' kali terlambat dan mendapat SURAT PERINGATAN KETIGA (SP 3). Sesuai aturan perusahaan, kamu akan diproses Pemutusan Hubungan Kerja (PHK). Segera hubungi admin JMM.';
-}
 function tampilAbsen() {
-  const I = ST.absen || {}, h = I.hari_ini, nTl = Number(I.telat_jumlah) || 0, st = $('abStatus');
+  const I = ST.absen || {}, h = I.hari_ini, st = $('abStatus');
   $('abJudul').textContent = 'Absen hari ini · ' + fTglPendek(tglWib(sekarang()));
   st.className = 'st';
   if (!h) st.textContent = 'Belum absen hari ini';
-  else if (!h.pulang) { st.className = 'st jalan'; st.textContent = 'Sudah masuk jam ' + fJam(h.masuk) + (h.lokasi ? ' · ' + h.lokasi : '') + (h.telat > 0 ? ' · telat ' + h.telat + ' mnt' : '') + ' · belum pulang'; }
+  else if (!h.pulang) { st.className = 'st jalan'; st.textContent = 'Sudah masuk jam ' + fJam(h.masuk) + (h.lokasi ? ' · ' + h.lokasi : '') + ' · belum pulang'; }
   else { st.className = 'st ok'; st.textContent = 'Sudah pulang · masuk ' + fJam(h.masuk) + ', pulang ' + fJam(h.pulang); }
   $('abBtnMasuk').disabled = !!(h && !h.pulang);
   $('abBtnPulang').disabled = !(h && !h.pulang);
-  $('abRingkas').textContent = 'Bulan ini: ' + (I.hadir_bulan || 0) + ' hari hadir · telat ' + (I.telat_bulan || 0) + ' kali';
-  $('abSp').textContent = nTl ? '⚠️ ' + (nTl >= 3 ? teguranTelat(nTl) : 'Kamu sudah ' + nTl + ' kali terlambat. Keterlambatan ke-3 akan dikenai Surat Peringatan Pertama (SP 1).') : '';
-  tampil('abSp', nTl > 0);
+  $('abRingkas').textContent = 'Bulan ini: ' + (I.hadir_bulan || 0) + ' hari hadir';
 }
 function bukaAbsen(jenis) {
-  AB = { jenis, shift: null, lat: null, lng: null, akurasi: null, luar: false, foto: null, path: null, wajibTelat: 0 };
+  AB = { jenis, shift: null, lat: null, lng: null, akurasi: null, luar: false, foto: null, path: null };
   const masuk = jenis === 'masuk';
   $('abJudulForm').textContent = masuk ? 'Absen Masuk' : 'Absen Pulang';
   tampil('abShiftBox', masuk); $('abJadwal').textContent = '';
   document.querySelectorAll('[data-abshift]').forEach(b => b.classList.remove('aktif'));
-  ['abAlasan', 'abAlasanTelat'].forEach(id => { $(id).value = ''; });
-  tampil('abLuarBox', false); tampil('abTelatBox', false); tampil('abFoto', false); tampil('abGalat', false);
+  $('abAlasan').value = '';
+  tampil('abLuarBox', false); tampil('abFoto', false); tampil('abGalat', false);
   $('abKirim').textContent = 'KIRIM ABSEN';
   ke('layarAbsen'); ambilGpsAb(); abCekSiap();
 }
@@ -342,25 +324,12 @@ function ambilGpsAb() {
   }, () => { $('abGps').className = 'galat'; $('abGps').textContent = 'Lokasi tidak bisa diambil. Izinkan Lokasi untuk situs ini di pengaturan browser, lalu tekan Absen lagi.'; },
   { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 });
 }
-function abPerkiraanTelat() {
-  if (!AB || AB.jenis !== 'masuk' || !AB.shift) return 0;
-  const I = ST.absen || {}, now = sekarang(), jm = AB.shift === 'Siang' ? (I.jam_siang || '06:00') : (I.jam_malam || '18:00');
-  const sel = Math.round((now - new Date(tglKerjaAb(now, AB.shift) + 'T' + jm + ':00+07:00')) / 6e4);
-  return sel > (Number(I.toleransi) || 15) && sel < 720 ? sel : 0;
-}
-function abCekTelat() {
-  const tl = abPerkiraanTelat() || AB.wajibTelat || 0;
-  if (tl) $('abInfoTelat').textContent = '⏰ Kamu telat sekitar ' + (tl >= 60 ? Math.floor(tl / 60) + ' jam ' : '') + (tl % 60) + ' menit. Tulis alasan telat di bawah.\n⚠️ ' + teguranTelat((Number((ST.absen || {}).telat_jumlah) || 0) + 1);
-  tampil('abTelatBox', !!tl);
-  return tl;
-}
 function abCekSiap() {
   if (!AB) return;
   const k = [], masuk = AB.jenis === 'masuk';
   if (masuk && !AB.shift) k.push('shift');
   if (AB.lat == null) k.push('lokasi GPS');
   if (AB.luar && $('abAlasan').value.trim().length < 5) k.push('alasan di luar lokasi');
-  if (masuk && abCekTelat() && $('abAlasanTelat').value.trim().length < 5) k.push('alasan telat');
   if (!AB.foto) k.push('foto selfie');
   $('abSisa').textContent = k.length ? 'Belum lengkap: ' + k.join(', ') + '.' : '✓ Semua sudah lengkap.';
   $('abKirim').disabled = k.length > 0;
@@ -372,7 +341,7 @@ document.querySelectorAll('[data-abshift]').forEach(b => b.onclick = () => {
   $('abJadwal').textContent = 'Jadwal shift ' + AB.shift + ': ' + (AB.shift === 'Siang' ? (I.jam_siang || '06:00') + '–' + (I.jam_malam || '18:00') : (I.jam_malam || '18:00') + '–' + (I.jam_siang || '06:00')) + ' WIB';
   abCekSiap();
 });
-['abAlasan', 'abAlasanTelat'].forEach(id => $(id).addEventListener('input', abCekSiap));
+$('abAlasan').addEventListener('input', abCekSiap);
 $('abBtnMasuk').onclick = () => bukaAbsen('masuk');
 $('abBtnPulang').onclick = () => bukaAbsen('pulang');
 $('abBatal').onclick = () => { AB = null; ke('layarUtama'); };
@@ -407,17 +376,14 @@ $('abKirim').onclick = async () => {
     btn.textContent = 'Mengirim absen…';
     const umum = { p_lat: AB.lat, p_lng: AB.lng, p_akurasi: AB.akurasi, p_foto: AB.path, p_alasan: AB.luar ? $('abAlasan').value.trim() : null };
     const { data, error } = AB.jenis === 'masuk'
-      ? await sb.rpc('pl_absen_masuk', Object.assign(umum, { p_shift: AB.shift, p_alasan_telat: $('abAlasanTelat').value.trim() }))
+      ? await sb.rpc('pl_absen_masuk', Object.assign(umum, { p_shift: AB.shift }))
       : await sb.rpc('pl_absen_pulang', umum);
     if (error) throw error;
     let pesan = AB.jenis === 'masuk' ? 'Absen masuk tercatat jam ' + fJam(data.masuk) + '.' : 'Absen pulang tercatat jam ' + fJam(data.pulang) + ' (lama kerja ' + String(data.jam).replace('.', ',') + ' jam).';
-    if (AB.jenis === 'masuk' && data.telat > 0) pesan += '\n\nTercatat telat ' + data.telat + ' menit.\n⚠️ ' + teguranTelat((Number((ST.absen || {}).telat_jumlah) || 0) + 1);
     alert(pesan);
     AB = null; await muatStatus();
   } catch (e) {
-    const m = pesanGalat(e), mt = /TELAT:(\d+)\s*/.exec(m);
-    if (mt) { AB.wajibTelat = Number(mt[1]) || 1; galat('abGalat', 'Absen BELUM tercatat. ' + m.replace(/TELAT:\d+\s*/, '') + ' Isi alasan telat, lalu kirim lagi.'); }
-    else galat('abGalat', 'Absen BELUM tercatat. ' + m);
+    galat('abGalat', 'Absen BELUM tercatat. ' + pesanGalat(e));
     btn.textContent = 'KIRIM ABSEN'; abCekSiap();
   }
 };
