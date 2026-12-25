@@ -71,6 +71,14 @@
   .sukses .ikon { font-size: 64px; line-height: 1; }
   .sukses .besar { font-size: 26px; font-weight: 800; margin-top: 8px; }
   .sukses .nominal { font-size: 34px; font-weight: 800; margin-top: 4px; }
+  .absen { margin-top: 12px; background: #0d1530; border-radius: 12px; padding: 12px; }
+  .absen .st { padding: 10px 12px; border-radius: 10px; font-weight: 700; background: #1d2a4d; margin-top: 8px; }
+  .absen .st.jalan { background: rgba(250,204,21,.15); color: #fde68a; }
+  .absen .st.ok { background: rgba(22,163,74,.18); color: #86efac; }
+  .absen .dua button { font-size: 18px; padding: 14px 8px; margin-top: 8px; }
+  .b-masuk { background: #16a34a; } .b-pulang { background: #ea7a12; }
+  #abInfoTelat { white-space: pre-line; }
+  .selfie-img { width: 100%; max-height: 50vh; object-fit: contain; border-radius: 14px; background: #000; margin-top: 8px; display: block; }
   .sembunyi { display: none !important; }
   .muat { text-align: center; color: var(--redup); padding: 40px 0; }
 </style>
@@ -99,11 +107,48 @@
     <p class="redup">Lupa PIN atau belum punya akun? Hubungi admin JMM.</p>
   </section>
 
+  <!-- Absen dispatcher -->
+  <section id="layarAbsen" class="sembunyi">
+    <div class="kartu">
+      <div class="nama" id="abJudulForm">Absen Masuk</div>
+      <div id="abShiftBox">
+        <label>Shift</label>
+        <div class="jenis"><button type="button" data-abshift="Siang">☀️ Siang</button><button type="button" data-abshift="Malam">🌙 Malam</button></div>
+        <div class="redup" id="abJadwal" style="margin-top:6px"></div>
+      </div>
+      <div class="info" id="abGps">Mengambil lokasi GPS…</div>
+      <div id="abLuarBox" class="sembunyi">
+        <label for="abAlasan">Alasan berada di luar lokasi (wajib)</label>
+        <textarea id="abAlasan" maxlength="300" placeholder="Contoh: menjemput sparepart di Bayung Lencir"></textarea>
+      </div>
+      <div id="abTelatBox" class="sembunyi">
+        <div class="peringatan" id="abInfoTelat"></div>
+        <label for="abAlasanTelat">Alasan telat (wajib)</label>
+        <textarea id="abAlasanTelat" maxlength="300" placeholder="Contoh: menunggu jemputan dari mess"></textarea>
+      </div>
+      <label>Foto selfie</label>
+      <input type="file" accept="image/*" capture="user" id="abFile" class="sembunyi">
+      <button type="button" class="b-dua" id="abBtnFoto">🤳 Ambil foto selfie</button>
+      <img id="abFoto" class="selfie-img sembunyi" alt="">
+      <div class="redup" id="abSisa" style="margin-top:10px"></div>
+      <div class="galat sembunyi" id="abGalat"></div>
+      <button class="b-utama" id="abKirim" disabled>KIRIM ABSEN</button>
+      <button class="b-teks" id="abBatal">Batal</button>
+    </div>
+  </section>
+
   <!-- Beranda -->
   <section id="layarUtama" class="sembunyi">
     <div class="kartu">
       <div class="nama" id="nmUser"></div>
       <div class="redup" id="nmClient"></div>
+      <div class="absen">
+        <span class="redup" id="abJudul">Absen hari ini</span>
+        <div class="st" id="abStatus">Belum absen hari ini</div>
+        <div class="dua"><button type="button" class="b-masuk" id="abBtnMasuk">ABSEN MASUK</button><button type="button" class="b-pulang" id="abBtnPulang">ABSEN PULANG</button></div>
+        <div class="redup" id="abRingkas" style="font-size:13px;margin-top:8px"></div>
+        <div class="peringatan sembunyi" id="abSp" style="font-size:15px"></div>
+      </div>
       <div class="saldo">
         <div class="isi"><span class="redup">Sisa saldo</span><b id="rkSaldo">-</b><span class="redup" id="rkSaldoKet" style="font-size:13px"></span></div>
         <button type="button" id="btnSaldo">＋ Saldo awal</button>
@@ -218,7 +263,7 @@ const IKON = { 'Tol & Parkir': '🛣️', 'Bandara': '✈️', 'BBM': '⛽', 'Se
 
 const $ = id => document.getElementById(id);
 const tampil = (id, ya) => $(id).classList.toggle('sembunyi', !ya);
-const LAYAR = ['layarMuat', 'layarLogin', 'layarUtama', 'layarForm', 'layarSukses', 'layarSaldo'];
+const LAYAR = ['layarMuat', 'layarLogin', 'layarUtama', 'layarForm', 'layarSukses', 'layarSaldo', 'layarAbsen'];
 const ke = id => { LAYAR.forEach(x => tampil(x, x === id)); window.scrollTo(0, 0); };
 
 let sb, ST = null, selisihJam = 0, F = null, WA = null;
@@ -245,6 +290,137 @@ function pesanGalat(e) {
   return m || 'Terjadi kesalahan. Coba lagi.';
 }
 function galat(id, pesan) { $(id).textContent = pesan; tampil(id, true); }
+
+/* ---------- Absen dispatcher (catatan kehadiran; jam & toleransi sama dengan driver) ---------- */
+let AB = null;
+const tglKerjaAb = (d, shift) => { const w = new Date(d.getTime() + 7 * 36e5); if (shift === 'Malam' && w.getUTCHours() < 12) w.setUTCDate(w.getUTCDate() - 1); return w.toISOString().slice(0, 10); };
+function teguranTelat(n) {
+  if (n <= 0) return '';
+  if (n < 3) return 'TEGURAN: ini keterlambatan ke-' + n + '. Keterlambatan ke-3 akan dikenai Surat Peringatan Pertama (SP 1).';
+  if (n === 3) return 'Kamu mendapat SURAT PERINGATAN PERTAMA (SP 1) karena sudah 3 kali terlambat. Keterlambatan ke-6 akan dikenai Surat Peringatan Kedua (SP 2).';
+  if (n < 6) return 'Status: SP 1 (sudah ' + n + ' kali terlambat). Keterlambatan ke-6 akan dikenai Surat Peringatan Kedua (SP 2).';
+  if (n === 6) return 'Kamu mendapat SURAT PERINGATAN KEDUA (SP 2) karena sudah 6 kali terlambat. Keterlambatan ke-9 akan dikenai Surat Peringatan Ketiga (SP 3) dan Pemutusan Hubungan Kerja (PHK).';
+  if (n < 9) return 'Status: SP 2 (sudah ' + n + ' kali terlambat). Keterlambatan ke-9 akan dikenai Surat Peringatan Ketiga (SP 3) dan Pemutusan Hubungan Kerja (PHK).';
+  return 'Kamu sudah ' + n + ' kali terlambat dan mendapat SURAT PERINGATAN KETIGA (SP 3). Sesuai aturan perusahaan, kamu akan diproses Pemutusan Hubungan Kerja (PHK). Segera hubungi admin JMM.';
+}
+function tampilAbsen() {
+  const I = ST.absen || {}, h = I.hari_ini, nTl = Number(I.telat_jumlah) || 0, st = $('abStatus');
+  $('abJudul').textContent = 'Absen hari ini · ' + fTglPendek(tglWib(sekarang()));
+  st.className = 'st';
+  if (!h) st.textContent = 'Belum absen hari ini';
+  else if (!h.pulang) { st.className = 'st jalan'; st.textContent = 'Sudah masuk jam ' + fJam(h.masuk) + (h.lokasi ? ' · ' + h.lokasi : '') + (h.telat > 0 ? ' · telat ' + h.telat + ' mnt' : '') + ' · belum pulang'; }
+  else { st.className = 'st ok'; st.textContent = 'Sudah pulang · masuk ' + fJam(h.masuk) + ', pulang ' + fJam(h.pulang); }
+  $('abBtnMasuk').disabled = !!(h && !h.pulang);
+  $('abBtnPulang').disabled = !(h && !h.pulang);
+  $('abRingkas').textContent = 'Bulan ini: ' + (I.hadir_bulan || 0) + ' hari hadir · telat ' + (I.telat_bulan || 0) + ' kali';
+  $('abSp').textContent = nTl ? '⚠️ ' + (nTl >= 3 ? teguranTelat(nTl) : 'Kamu sudah ' + nTl + ' kali terlambat. Keterlambatan ke-3 akan dikenai Surat Peringatan Pertama (SP 1).') : '';
+  tampil('abSp', nTl > 0);
+}
+function bukaAbsen(jenis) {
+  AB = { jenis, shift: null, lat: null, lng: null, akurasi: null, luar: false, foto: null, path: null, wajibTelat: 0 };
+  const masuk = jenis === 'masuk';
+  $('abJudulForm').textContent = masuk ? 'Absen Masuk' : 'Absen Pulang';
+  tampil('abShiftBox', masuk); $('abJadwal').textContent = '';
+  document.querySelectorAll('[data-abshift]').forEach(b => b.classList.remove('aktif'));
+  ['abAlasan', 'abAlasanTelat'].forEach(id => { $(id).value = ''; });
+  tampil('abLuarBox', false); tampil('abTelatBox', false); tampil('abFoto', false); tampil('abGalat', false);
+  $('abKirim').textContent = 'KIRIM ABSEN';
+  ke('layarAbsen'); ambilGpsAb(); abCekSiap();
+}
+function ambilGpsAb() {
+  $('abGps').className = 'info'; $('abGps').textContent = 'Mengambil lokasi GPS…';
+  if (!navigator.geolocation) { $('abGps').className = 'galat'; $('abGps').textContent = 'HP ini tidak mendukung GPS.'; return; }
+  navigator.geolocation.getCurrentPosition(p => {
+    AB.lat = p.coords.latitude; AB.lng = p.coords.longitude; AB.akurasi = Math.round(p.coords.accuracy);
+    const L = (ST.absen && ST.absen.lokasi_list) || [], R = 6371000, rad = x => x * Math.PI / 180;
+    const jarak = l => { const dLa = rad(l.lat - AB.lat), dLo = rad(l.lng - AB.lng); const a = Math.sin(dLa / 2) ** 2 + Math.cos(rad(AB.lat)) * Math.cos(rad(l.lat)) * Math.sin(dLo / 2) ** 2; return Math.round(2 * R * Math.asin(Math.sqrt(a))); };
+    const d = L.map(l => ({ l, j: jarak(l) })).sort((a, b) => a.j - b.j)[0];
+    AB.luar = !!d && d.j > d.l.radius;
+    $('abGps').className = AB.luar ? 'peringatan' : 'info';
+    $('abGps').textContent = d ? '📍 ' + d.l.nama + ' · ' + d.j.toLocaleString('id-ID') + ' m dari titik lokasi' + (AB.luar ? ' (DI LUAR LOKASI)' : ' (dalam radius)') : '📍 Lokasi didapat (akurasi ' + AB.akurasi + ' m)';
+    tampil('abLuarBox', AB.luar); abCekSiap();
+  }, () => { $('abGps').className = 'galat'; $('abGps').textContent = 'Lokasi tidak bisa diambil. Izinkan Lokasi untuk situs ini di pengaturan browser, lalu tekan Absen lagi.'; },
+  { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 });
+}
+function abPerkiraanTelat() {
+  if (!AB || AB.jenis !== 'masuk' || !AB.shift) return 0;
+  const I = ST.absen || {}, now = sekarang(), jm = AB.shift === 'Siang' ? (I.jam_siang || '06:00') : (I.jam_malam || '18:00');
+  const sel = Math.round((now - new Date(tglKerjaAb(now, AB.shift) + 'T' + jm + ':00+07:00')) / 6e4);
+  return sel > (Number(I.toleransi) || 15) && sel < 720 ? sel : 0;
+}
+function abCekTelat() {
+  const tl = abPerkiraanTelat() || AB.wajibTelat || 0;
+  if (tl) $('abInfoTelat').textContent = '⏰ Kamu telat sekitar ' + (tl >= 60 ? Math.floor(tl / 60) + ' jam ' : '') + (tl % 60) + ' menit. Tulis alasan telat di bawah.\n⚠️ ' + teguranTelat((Number((ST.absen || {}).telat_jumlah) || 0) + 1);
+  tampil('abTelatBox', !!tl);
+  return tl;
+}
+function abCekSiap() {
+  if (!AB) return;
+  const k = [], masuk = AB.jenis === 'masuk';
+  if (masuk && !AB.shift) k.push('shift');
+  if (AB.lat == null) k.push('lokasi GPS');
+  if (AB.luar && $('abAlasan').value.trim().length < 5) k.push('alasan di luar lokasi');
+  if (masuk && abCekTelat() && $('abAlasanTelat').value.trim().length < 5) k.push('alasan telat');
+  if (!AB.foto) k.push('foto selfie');
+  $('abSisa').textContent = k.length ? 'Belum lengkap: ' + k.join(', ') + '.' : '✓ Semua sudah lengkap.';
+  $('abKirim').disabled = k.length > 0;
+}
+document.querySelectorAll('[data-abshift]').forEach(b => b.onclick = () => {
+  AB.shift = b.dataset.abshift;
+  document.querySelectorAll('[data-abshift]').forEach(x => x.classList.toggle('aktif', x === b));
+  const I = ST.absen || {};
+  $('abJadwal').textContent = 'Jadwal shift ' + AB.shift + ': ' + (AB.shift === 'Siang' ? (I.jam_siang || '06:00') + '–' + (I.jam_malam || '18:00') : (I.jam_malam || '18:00') + '–' + (I.jam_siang || '06:00')) + ' WIB';
+  abCekSiap();
+});
+['abAlasan', 'abAlasanTelat'].forEach(id => $(id).addEventListener('input', abCekSiap));
+$('abBtnMasuk').onclick = () => bukaAbsen('masuk');
+$('abBtnPulang').onclick = () => bukaAbsen('pulang');
+$('abBatal').onclick = () => { AB = null; ke('layarUtama'); };
+$('abBtnFoto').onclick = () => $('abFile').click();
+$('abFile').onchange = e => {
+  const f = e.target.files && e.target.files[0]; e.target.value = '';
+  if (!f) return;
+  const img = new Image();
+  img.onload = () => {
+    const s = Math.min(1, 1280 / Math.max(img.width, img.height)), c = document.createElement('canvas');
+    c.width = Math.round(img.width * s); c.height = Math.round(img.height * s);
+    const g = c.getContext('2d'); g.drawImage(img, 0, 0, c.width, c.height);
+    const t = Math.round(c.width / 16); g.font = 'bold ' + Math.max(14, Math.round(c.width / 34)) + 'px sans-serif';
+    g.fillStyle = 'rgba(0,0,0,.55)'; g.fillRect(0, c.height - t, c.width, t);
+    g.fillStyle = '#fff'; g.fillText(ST.nama + ' · absen ' + AB.jenis + ' · ' + fJam(sekarang()) + ' WIB ' + tglWib(sekarang()), 10, c.height - Math.round(t / 3));
+    URL.revokeObjectURL(img.src);
+    c.toBlob(b => { if (!b) return; AB.foto = b; AB.path = null; $('abFoto').src = URL.createObjectURL(b); tampil('abFoto', true); $('abBtnFoto').textContent = '🤳 Ulangi foto selfie'; abCekSiap(); }, 'image/jpeg', 0.8);
+  };
+  img.src = URL.createObjectURL(f);
+};
+$('abKirim').onclick = async () => {
+  tampil('abGalat', false);
+  const btn = $('abKirim'); btn.disabled = true;
+  try {
+    if (!AB.path) {
+      btn.textContent = 'Mengunggah selfie…';
+      const path = ST.id + '/absen-' + tglWib(sekarang()) + '-' + AB.jenis + '-' + Math.random().toString(36).slice(2, 10) + '.jpg';
+      const { error } = await sb.storage.from(BUCKET).upload(path, AB.foto, { contentType: 'image/jpeg', upsert: false });
+      if (error) throw error;
+      AB.path = path;
+    }
+    btn.textContent = 'Mengirim absen…';
+    const umum = { p_lat: AB.lat, p_lng: AB.lng, p_akurasi: AB.akurasi, p_foto: AB.path, p_alasan: AB.luar ? $('abAlasan').value.trim() : null };
+    const { data, error } = AB.jenis === 'masuk'
+      ? await sb.rpc('pl_absen_masuk', Object.assign(umum, { p_shift: AB.shift, p_alasan_telat: $('abAlasanTelat').value.trim() }))
+      : await sb.rpc('pl_absen_pulang', umum);
+    if (error) throw error;
+    let pesan = AB.jenis === 'masuk' ? 'Absen masuk tercatat jam ' + fJam(data.masuk) + '.' : 'Absen pulang tercatat jam ' + fJam(data.pulang) + ' (lama kerja ' + String(data.jam).replace('.', ',') + ' jam).';
+    if (AB.jenis === 'masuk' && data.telat > 0) pesan += '\n\nTercatat telat ' + data.telat + ' menit.\n⚠️ ' + teguranTelat((Number((ST.absen || {}).telat_jumlah) || 0) + 1);
+    alert(pesan);
+    AB = null; await muatStatus();
+  } catch (e) {
+    const m = pesanGalat(e), mt = /TELAT:(\d+)\s*/.exec(m);
+    if (mt) { AB.wajibTelat = Number(mt[1]) || 1; galat('abGalat', 'Absen BELUM tercatat. ' + m.replace(/TELAT:\d+\s*/, '') + ' Isi alasan telat, lalu kirim lagi.'); }
+    else galat('abGalat', 'Absen BELUM tercatat. ' + m);
+    btn.textContent = 'KIRIM ABSEN'; abCekSiap();
+  }
+};
 
 /* ---------- Mulai & login ---------- */
 async function mulai() {
@@ -295,6 +471,7 @@ async function muatStatus() {
 }
 
 function tampilUtama() {
+  tampilAbsen();
   $('nmUser').textContent = ST.nama;
   $('nmClient').textContent = ST.client;
   const r = ST.riwayat || [], bln = tglWib(sekarang()).slice(0, 7);

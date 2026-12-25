@@ -4550,6 +4550,7 @@ async function abMuatDasar() {
 async function abMuatRows() {
   if (AB.v === 'harian') AB.rows = await abAll('absensi', q => q.eq('tanggal', AB.tgl));
   else if (AB.v === 'rekap') AB.rows = await abAll('absensi', q => q.gte('tanggal', AB.bln + '-01').lte('tanggal', abAkhirBulan(AB.bln)));
+  else if (AB.v === 'dispatcher') AB.rows = await abAll('absensi_dispatcher', q => q.gte('tanggal', AB.bln + '-01').lte('tanggal', abAkhirBulan(AB.bln)));
   else if (AB.v === 'janggal') {
     const [rows, lb] = await Promise.all([abAll('absensi', q => q.gte('tanggal', abGeserTgl(AB.bln + '-01', -1)).lte('tanggal', abAkhirBulan(AB.bln))),
       abSb().rpc('lembur_tidak_didukung', { p_ym: AB.bln }).then(r => { if (r.error) throw new Error(r.error.message); return r.data || []; })]);
@@ -4575,13 +4576,13 @@ async function renderAbsensi(muatUlang) {
   if (cur !== 'absensi') return;
   const tab = (k, l) => `<button type="button" data-abv="${k}" class="px-3.5 py-2 rounded-lg text-sm font-semibold ${AB.v === k ? 'bg-red-600 text-white' : 'border border-[#2b3150] text-slate-300 hover:bg-[#1b2033]'}">${l}</button>`;
   if (AB.v === 'cetak') AB.v = 'rekap';   // tab cetak sudah digabung ke Rekap & Cetak
-  const body = AB.v === 'harian' ? abHarianHtml() : AB.v === 'rekap' ? abRekapHtml() : AB.v === 'lembur' ? abLemburHtml() : AB.v === 'janggal' ? abJanggalHtml() : AB.v === 'roster' ? abRosterHtml() : AB.v === 'akun' ? abAkunHtml() : abLokasiHtml();
-  $('view').innerHTML = `<div class="p-4 sm:p-6 space-y-4"><div class="flex flex-wrap gap-2">${tab('harian', 'Harian')}${tab('lembur', 'Persetujuan Lembur' + (AB.nMenunggu ? ` <span class="ml-1 px-1.5 rounded-full bg-amber-400 text-black text-xs">${AB.nMenunggu}</span>` : ''))}${tab('janggal', 'Kejanggalan')}${tab('rekap', 'Rekap & Cetak')}${tab('roster', 'Matrix Roster')}${tab('akun', 'Akun Driver')}${tab('lokasi', 'Lokasi Absen')}</div>${body}</div>`;
+  const body = AB.v === 'harian' ? abHarianHtml() : AB.v === 'rekap' ? abRekapHtml() : AB.v === 'lembur' ? abLemburHtml() : AB.v === 'janggal' ? abJanggalHtml() : AB.v === 'dispatcher' ? abDispatcherHtml() : AB.v === 'roster' ? abRosterHtml() : AB.v === 'akun' ? abAkunHtml() : abLokasiHtml();
+  $('view').innerHTML = `<div class="p-4 sm:p-6 space-y-4"><div class="flex flex-wrap gap-2">${tab('harian', 'Harian')}${tab('lembur', 'Persetujuan Lembur' + (AB.nMenunggu ? ` <span class="ml-1 px-1.5 rounded-full bg-amber-400 text-black text-xs">${AB.nMenunggu}</span>` : ''))}${tab('janggal', 'Kejanggalan')}${tab('dispatcher', 'Dispatcher')}${tab('rekap', 'Rekap & Cetak')}${tab('roster', 'Matrix Roster')}${tab('akun', 'Akun Driver')}${tab('lokasi', 'Lokasi Absen')}</div>${body}</div>`;
   abPasang();
 }
 const abClients = () => [...new Set((DB.clients || []).map(c => c.nama).concat(AB.rows.map(r => r.client), AB.lok.map(l => l.client)).filter(Boolean))].sort();
 const abClientSel = (name, v, kosong) => `<select name="${name}" class="${AB_CLS}">${kosong ? `<option value="">${kosong}</option>` : ''}${abClients().map(c => `<option ${c === v ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select>`;
-const abCocok = r => (!AB.client || r.client === AB.client) && (!AB.q || String(r.driver || r.name || '').toLowerCase().includes(AB.q.toLowerCase()));
+const abCocok = r => (!AB.client || r.client === AB.client) && (!AB.q || String(r.driver || r.name || r.nama || '').toLowerCase().includes(AB.q.toLowerCase()));
 
 function abHarianHtml() {
   const rows = AB.rows.filter(abCocok).filter(r => !AB.st || (AB.st === 'Belum pulang' ? r.status === 'Hadir' && r.masuk && !r.pulang : AB.st === 'Telat' ? r.telat_menit > 0 : AB.st === 'Luar lokasi' ? r.masuk_luar || r.pulang_luar : AB.st === 'Beda penugasan' ? r.beda_rencana : AB.st === 'Offline' ? r.masuk_offline || r.pulang_offline : r.status === AB.st))
@@ -4780,6 +4781,30 @@ function abJanggalHtml() {
     ${top.length ? `<div class="overflow-x-auto rounded-xl border border-[#20253a]"><table class="w-full text-sm"><thead class="bg-[#141829] text-left text-xs text-slate-400"><tr><th class="px-3 py-2">Driver paling sering janggal</th><th class="px-3 py-2 text-right">Jumlah</th><th class="px-3 py-2">Rincian</th></tr></thead><tbody>${trTop}</tbody></table></div>` : ''}
     <div class="overflow-x-auto rounded-xl border border-[#20253a]"><table class="w-full text-sm"><thead class="bg-[#141829] text-left text-xs text-slate-400"><tr><th class="px-3 py-2">Tanggal</th><th class="px-3 py-2">Driver</th><th class="px-3 py-2">Jenis</th><th class="px-3 py-2">Keterangan</th></tr></thead>
     <tbody>${tr || `<tr><td colspan="4" class="px-3 py-8 text-center text-slate-400">Tidak ada kejanggalan${jn ? ' jenis ini' : ''} di bulan ini.</td></tr>`}</tbody></table></div>`;
+}
+
+// ---------- Kehadiran dispatcher (catatan saja; tidak masuk Rekap Harian/timesheet/slip/invoice) ----------
+function abDispatcherHtml() {
+  const rows = AB.rows.filter(abCocok).sort((a, b) => String(b.tanggal).localeCompare(String(a.tanggal)) || String(a.nama).localeCompare(String(b.nama)));
+  const per = {};
+  rows.forEach(r => { const o = per[r.dispatcher_id] = per[r.dispatcher_id] || { nama: r.nama, client: r.client, tgl: new Set(), telat: 0, telatMnt: 0, tp: 0 };
+    if (r.masuk) o.tgl.add(r.tanggal); if (r.telat_menit > 0) { o.telat++; o.telatMnt += r.telat_menit; } if (r.masuk && !r.pulang && Date.now() - new Date(r.masuk) > 14 * 36e5) o.tp++; });
+  const sp = n => n >= 9 ? badge('SP 3', 'bg-red-600/30 text-red-300') : n >= 6 ? badge('SP 2', 'bg-red-600/20 text-red-300') : n >= 3 ? badge('SP 1', 'bg-amber-500/20 text-amber-300') : '-';
+  const trR = Object.values(per).sort((a, b) => String(a.nama).localeCompare(String(b.nama))).map(o => `<tr class="border-t border-[#20253a]"><td class="px-3 py-2"><b>${esc(o.nama || '')}</b><div class="text-[11px] text-slate-400">${esc(o.client || '')}</div></td><td class="px-3 py-2 text-right">${o.tgl.size}</td><td class="px-3 py-2 text-right">${o.telat}${o.telat ? ` <span class="text-[11px] text-slate-400">(${abJamTxt(o.telatMnt / 60)})</span>` : ''}</td><td class="px-3 py-2 text-right">${o.tp}</td><td class="px-3 py-2">${sp(o.telat)}</td></tr>`).join('');
+  const foto = (p, l) => p ? `<button type="button" data-abfotod="${esc(p)}" class="text-sky-400 underline">${l}</button>` : '';
+  const tr = rows.map(r => `<tr class="border-t border-[#20253a] align-top"><td class="px-3 py-2 whitespace-nowrap">${fd(r.tanggal)}<div class="text-[11px] text-slate-400">${esc(r.shift || '')}</div></td>
+    <td class="px-3 py-2"><b>${esc(r.nama || '')}</b><div class="text-[11px] text-slate-400">${esc(r.client || '')}</div></td>
+    <td class="px-3 py-2 whitespace-nowrap">${r.masuk ? abTglJam(r.masuk) : '-'} ${r.telat_menit > 0 ? badge('telat ' + r.telat_menit + ' mnt', 'bg-red-600/20 text-red-300') : ''}${r.telat_alasan ? `<div class="text-[11px] text-red-200">Alasan telat: ${esc(r.telat_alasan)}</div>` : ''}${r.masuk_luar ? `<div class="text-[11px] text-amber-300">Di luar lokasi ${r.masuk_jarak != null ? r.masuk_jarak.toLocaleString('id-ID') + ' m' : ''}${r.masuk_alasan ? ': ' + esc(r.masuk_alasan) : ''}</div>` : ''}<div class="space-x-2 text-xs">${foto(r.masuk_foto, 'selfie')}${abMaps(r.masuk_lat, r.masuk_lng)}</div></td>
+    <td class="px-3 py-2 whitespace-nowrap">${r.pulang ? abTglJam(r.pulang) : (r.masuk ? badge('Belum pulang', 'bg-amber-500/20 text-amber-300') : '-')}${r.pulang_luar ? `<div class="text-[11px] text-amber-300">Di luar lokasi${r.pulang_alasan ? ': ' + esc(r.pulang_alasan) : ''}</div>` : ''}<div class="space-x-2 text-xs">${foto(r.pulang_foto, 'selfie')}${abMaps(r.pulang_lat, r.pulang_lng)}</div></td>
+    <td class="px-3 py-2 whitespace-nowrap">${r.masuk && r.pulang ? abJamTxt(abDurasi(r)) : ''}</td></tr>`).join('');
+  return `<div class="flex flex-wrap items-end gap-2">
+      <label class="block"><span class="text-xs text-slate-400 block">Bulan</span><input type="month" id="abBln" value="${AB.bln}" class="${AB_CLS}"></label>
+      <label class="block"><span class="text-xs text-slate-400 block">Client</span><select id="abClient" class="${AB_CLS}"><option value="">Semua client</option>${abClients().map(c => `<option ${c === AB.client ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select></label>
+      <label class="block"><span class="text-xs text-slate-400 block">Cari dispatcher</span><input id="abQ" value="${esc(AB.q)}" placeholder="Nama dispatcher" class="${AB_CLS}"></label></div>
+    <p class="text-xs text-slate-400">Absen dispatcher dari aplikasi Pengeluaran Lapangan. Hanya catatan kehadiran: tidak masuk Rekap Harian, timesheet, slip, atau invoice. Jam shift dan toleransi telat sama dengan driver; status SP dihitung dari telat sejak 26 Des 2026 (kolom di bawah dihitung per bulan yang dipilih).</p>
+    <div class="overflow-x-auto rounded-xl border border-[#20253a]"><table class="w-full text-sm"><thead class="bg-[#141829] text-left text-xs text-slate-400"><tr><th class="px-3 py-2">Dispatcher</th><th class="px-3 py-2 text-right">Hadir (hari)</th><th class="px-3 py-2 text-right">Telat</th><th class="px-3 py-2 text-right">Tidak absen pulang</th><th class="px-3 py-2">Status</th></tr></thead>
+    <tbody>${trR || '<tr><td colspan="5" class="px-3 py-6 text-center text-slate-400">Belum ada absen dispatcher di bulan ini.</td></tr>'}</tbody></table></div>
+    ${rows.length ? `<div class="overflow-x-auto rounded-xl border border-[#20253a]"><table class="w-full text-sm"><thead class="bg-[#141829] text-left text-xs text-slate-400"><tr><th class="px-3 py-2">Tanggal</th><th class="px-3 py-2">Dispatcher</th><th class="px-3 py-2">Masuk</th><th class="px-3 py-2">Pulang</th><th class="px-3 py-2">Lama</th></tr></thead><tbody>${tr}</tbody></table></div>` : ''}`;
 }
 
 // ---------- Persetujuan lembur ----------
@@ -5124,15 +5149,16 @@ function abPasang() {
   v.querySelectorAll('[data-abedit]').forEach(b => b.onclick = () => abForm(AB.rows.find(r => r.id === b.dataset.abedit), ''));
   v.querySelectorAll('[data-abdel]').forEach(b => b.onclick = () => abHapus(b.dataset.abdel));
   v.querySelectorAll('[data-abfoto]').forEach(b => b.onclick = () => abFoto(b.dataset.abfoto));
+  v.querySelectorAll('[data-abfotod]').forEach(b => b.onclick = () => abFoto(b.dataset.abfotod, 'pengeluaran-foto'));
   v.querySelectorAll('[data-abakun]').forEach(b => b.onclick = () => abAkun(b.dataset.abakun, b.dataset.id));
   v.querySelectorAll('[data-ablok]').forEach(s => s.onchange = () => abSetLokasi(s.dataset.ablok, s.value));
   v.querySelectorAll('[data-abloked]').forEach(b => b.onclick = () => abLokForm(AB.lok.find(l => l.id === b.dataset.abloked)));
   v.querySelectorAll('[data-ablokdel]').forEach(b => b.onclick = () => abLokHapus(b.dataset.ablokdel));
 }
 
-async function abFoto(path) {
+async function abFoto(path, bucket) {
   try {
-    const r = await abSb().storage.from('absensi-foto').createSignedUrl(path, 600);
+    const r = await abSb().storage.from(bucket || 'absensi-foto').createSignedUrl(path, 600);
     if (r.error) throw r.error;
     openModal('Foto absen', `<img src="${esc(r.data.signedUrl)}" alt="Foto absen" class="w-full max-w-md mx-auto rounded-lg"><p class="text-[11px] text-slate-400 mt-2 break-all">${esc(path)}</p>`, async () => closeM());
     $('ms').textContent = 'Tutup';
