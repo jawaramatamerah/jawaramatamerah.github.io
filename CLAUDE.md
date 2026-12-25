@@ -85,6 +85,7 @@ token, email akun, nomor HP, atau data pribadi driver di repo (termasuk file ini
   Daftar lembur manual lama yang tidak didukung: RPC `lembur_tidak_didukung(ym)`.
 - Tab "Kejanggalan" di menu Absensi Driver (`abJanggalHtml`): per bulan, tidak absen pulang (>14 jam), unit bentrok, absen < 1 jam,
   telat >= 30 menit, KM mundur / > 800 km, absen diisi admin, lembur manual tidak didukung absen.
+- Keperluan trip (`absensi.keperluan`, `absen_masuk(p_keperluan)`): wajib di absen masuk (min. 5 huruf), aturan sama dengan alasan telat.
 - Alasan telat (`absensi.telat_alasan`): aplikasi absen mewajibkan alasan bila perkiraan telat > toleransi lokasi; `absen_masuk(p_alasan_telat)` menolak
   telat tanpa alasan bila aplikasi mengirim parameter itu (string kosong) dan absen tidak offline. Tampil di Harian, laporan WA, dan Kejanggalan.
 - Aplikasi absen: lewat 13 jam sejak masuk tanpa absen pulang = peringatan merah; riwayat menandai "tidak absen pulang".

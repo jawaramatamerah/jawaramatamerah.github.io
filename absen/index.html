@@ -123,6 +123,8 @@
           <label>2. Shift</label>
           <div class="pilih2"><button type="button" data-shift="Siang">☀️ Siang</button><button type="button" data-shift="Malam">🌙 Malam</button></div>
           <div class="redup" id="infoJadwal"></div>
+          <label for="keperluan">Keperluan trip (wajib)</label>
+          <textarea id="keperluan" maxlength="300" placeholder="Contoh: antar crew ke rig, ambil sparepart di Bayung Lencir"></textarea>
           <div id="telatBox" class="sembunyi">
             <div class="peringatan" id="infoTelat"></div>
             <label for="alasanTelat">Alasan telat (wajib)</label>
@@ -407,7 +409,7 @@ function mulaiAbsen(jenis, sisa) {
   tampilDir();
   const masuk = jenis === 'masuk';
   $('judulAbsen').textContent = masuk ? 'Absen Masuk' : 'Absen Pulang';
-  $('alasan').value = ''; $('km').value = ''; $('alasanTelat').value = ''; tampil('telatBox', false);
+  $('alasan').value = ''; $('km').value = ''; $('alasanTelat').value = ''; $('keperluan').value = ''; tampil('telatBox', false);
   tampil('alasanBox', false); tampil('btnUlangGps', false); tampil('galatAbsen', false);
   tampil('unitMasuk', masuk); tampil('unitPulang', !masuk);
   $('lblKm').textContent = (masuk ? '3' : '1') + '. Angka KM (odometer)';
@@ -545,6 +547,7 @@ function ambilGps() {
 $('btnUlangGps').onclick = ambilGps;
 $('alasan').addEventListener('input', cekSiap);
 $('alasanTelat').addEventListener('input', cekSiap);
+$('keperluan').addEventListener('input', cekSiap);
 // Perkiraan telat absen masuk (aturan server: lewat toleransi lokasi dari jam mulai shift).
 // Server bisa meminta alasan juga (absen.wajibTelat) bila hitungannya berbeda.
 function perkiraanTelat() {
@@ -713,6 +716,7 @@ function cekSiap() {
   if (km === '' || !(Number(km) >= 0)) kurang.push('angka KM');
   if (absen.lat == null) kurang.push('lokasi GPS');
   if (absen.luar && $('alasan').value.trim().length < 5) kurang.push('alasan di luar lokasi');
+  if (masuk && $('keperluan').value.trim().length < 5) kurang.push('keperluan trip');
   if (masuk && cekTelat() && $('alasanTelat').value.trim().length < 5) kurang.push('alasan telat');
   if (!absen.foto.km) kurang.push('foto odometer');
   if (!absen.foto.selfie) kurang.push('selfie');
@@ -743,7 +747,7 @@ $('btnKirim').onclick = async () => {
                    p_km: Number($('km').value), p_alasan: absen.luar ? $('alasan').value.trim() : null };
     if (absen.dir.length) umum.p_dir = absen.dirPath.slice();
     const { data, error } = absen.jenis === 'masuk'
-      ? await sb.rpc('absen_masuk', Object.assign(umum, { p_plat: $('plat').value, p_shift: absen.shift, p_alasan_telat: $('alasanTelat').value.trim() }))
+      ? await sb.rpc('absen_masuk', Object.assign(umum, { p_plat: $('plat').value, p_shift: absen.shift, p_alasan_telat: $('alasanTelat').value.trim(), p_keperluan: $('keperluan').value.trim() }))
       : await sb.rpc('absen_pulang', umum);
     if (error) throw error;
     tampilSukses(data);
@@ -967,7 +971,7 @@ async function simpanOffline(waktuHp) {
   const masuk = absen.jenis === 'masuk', btn = $('btnKirim');
   const x = { id: 'Q' + waktuHp + '-' + Math.random().toString(36).slice(2, 8), driver_id: ST.driver_id, jenis: absen.jenis,
     waktu_hp: waktuHp, selisih_lama: Math.round(selisihJam), lat: absen.lat, lng: absen.lng, akurasi: absen.akurasi,
-    km: Number($('km').value), alasan: absen.luar ? $('alasan').value.trim() : null, alasan_telat: masuk ? $('alasanTelat').value.trim() : null,
+    km: Number($('km').value), alasan: absen.luar ? $('alasan').value.trim() : null, alasan_telat: masuk ? $('alasanTelat').value.trim() : null, keperluan: masuk ? $('keperluan').value.trim() : null,
     plat: masuk ? $('plat').value : null, shift: masuk ? absen.shift : null,
     foto: { km: absen.foto.km, selfie: absen.foto.selfie }, path: { km: null, selfie: null },
     dir: absen.dir.slice(), dirPath: absen.dir.map(() => null), status: 'menunggu', galat: null };
@@ -1015,7 +1019,7 @@ async function kirimAntrian() {
                        p_waktu_hp: x.waktu_hp, p_hp_kirim: Date.now(), p_selisih_lama: x.selisih_lama };
         if (dir.length) umum.p_dir = dirPath.slice();
         const { error } = x.jenis === 'masuk'
-          ? await sb.rpc('absen_masuk', Object.assign(umum, { p_plat: x.plat, p_shift: x.shift, p_alasan_telat: x.alasan_telat || null }))
+          ? await sb.rpc('absen_masuk', Object.assign(umum, { p_plat: x.plat, p_shift: x.shift, p_alasan_telat: x.alasan_telat || null, p_keperluan: x.keperluan || null }))
           : await sb.rpc('absen_pulang', umum);
         if (error) throw error;
         await antrianHapus(x.id); n++;
