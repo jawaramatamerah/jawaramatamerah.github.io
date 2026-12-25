@@ -110,6 +110,7 @@ token, email akun, nomor HP, atau data pribadi driver di repo (termasuk file ini
   Perhitungan ada di `hitungSlip_` (index.html) dan di `kirim-slip` (harus sama).
 - Gaji Dispatcher: `app.sync_slip_dispatcher` (dipanggil di akhir `app.sync_slip`) = hari hadir absen dispatcher x `settings.TARIF_DISPATCHER` (350.000),
   di slip orang itu bulan itu (client mana pun), atau slip baru posisi Dispatcher. Slip terkirim tidak diubah.
+  Nama di `dispatcher_akun`: Gaji Hari & Call Out = 0, hari dari Rekap Harian + absen dispatcher (siang+malam satu tanggal = 1 hari) masuk Gaji Dispatcher.
 - Absensi: tabel `absensi`, akun di `driver_akun`, lokasi di `lokasi_absen` (lat/lng, radius_m).
   Jarak dan tanda "di luar lokasi" dihitung saat absen.
 - Menu Penawaran tampil dengan nama "Quotation" (kunci tetap `penawaran`). Form memakai tabel "Item Quotation" (#pnItemBox, + Tambah baris)
