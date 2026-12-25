@@ -341,7 +341,9 @@ function tampilUtama() {
 
   { const bln = tglWib(Date.now() + (selisihJam || 0)).slice(0, 7);
     const hk = new Set((ST.riwayat || []).filter(r => r.status === 'Hadir' && r.masuk && String(r.tanggal).slice(0, 7) === bln).map(r => r.tanggal)).size;
-    $('judulRiwayat').textContent = 'Riwayat absen bulan ini · ' + hk + ' hari kerja'; }
+    const tunggu = (ST.riwayat || []).filter(r => r.lembur_status === 'Menunggu' && String(r.tanggal).slice(0, 7) === bln).reduce((n, r) => n + (Number(r.lembur_menit) || 0), 0) / 60;
+    const jl = x => { const m = Math.round(x * 60); return Math.floor(m / 60) + ' jam' + (m % 60 ? ' ' + (m % 60) + ' mnt' : ''); };
+    $('judulRiwayat').textContent = 'Riwayat absen bulan ini · ' + hk + ' hari kerja · lembur ' + jl(Number(ST.lembur_bulan) || 0) + (tunggu > 0 ? ' (+' + jl(tunggu) + ' menunggu persetujuan)' : ''); }
   const tb = $('riwayat'); tb.innerHTML = '';
   (ST.riwayat || []).forEach(r => {
     const tr = tb.insertRow();
