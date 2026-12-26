@@ -685,8 +685,11 @@ function waNum_(v) {
   return /^62\d{8,13}$/.test(d) ? d : '';
 }
 const waFor_ = (slip, idl) => { const x = pickId_(slip, idl, i => waNum_(i.hp)); return x ? waNum_(x.hp) : ''; };
-// Uji coba roster otomatis dari absensi: harus sama dengan app.roster_uji() di database (dipakai juga di skrip tampilan)
+// Roster otomatis dari absensi: semua driver dengan akun absen aktif (= app.roster_uji(), diisi dari RPC roster_absen_ids saat memuat data)
 const ROSTER_ABSEN_IDS = window.ROSTER_ABSEN_IDS = ['DRV-88cee7e5', 'DRV-UJICOBA'];
+async function muatRosterIds_() {
+  try { const r = await sb.rpc('roster_absen_ids'); if (!r.error && Array.isArray(r.data) && r.data.length) ROSTER_ABSEN_IDS.splice(0, ROSTER_ABSEN_IDS.length, ...r.data); } catch (e) { /* tetap pakai daftar lama */ }
+}
 function rosterFromCcf_(drivers, ccf, todayIso) {
   const key = v => String(v || '').toLowerCase().replace(/[^a-z0-9]/g, '');
   const byPts = {}, byName = {};
@@ -848,6 +851,7 @@ async function prep_(k, o, id) {
    CCF hanya mengubah status dan hari roster (Matrix Roster); kolom kendaraan driver tidak diisi dari CCF. */
 async function syncRosterFromCcf_() {
   try {
+    await muatRosterIds_();
     const drivers = await read_('drivers'), rc = rosterFromCcf_(drivers, await read_('ccf'), todayIso_());
     for (let i = 0; i < drivers.length; i++) {
       const r = rc[i], d = drivers[i]; if (!r) continue;
@@ -1032,6 +1036,7 @@ const API = {
     Object.keys(TBL).forEach(k => { out[k] = []; });
     res.forEach(([k, rows]) => { out[k] = rows; });
     out.slip = out.slip.map(x => Object.assign(x, hitungSlip_(x, cfg), { email: emailFor_(x, out.identitas), wa: waFor_(x, out.identitas) }));
+    await muatRosterIds_();
     const rc = rosterFromCcf_(out.drivers, out.ccf, todayIso_());
     out.drivers = out.drivers.map((d, i) => rc[i] ? Object.assign(d, { status: rc[i].status, rosterDay: rc[i].rosterDay, rosterSince: rc[i].since, rosterAuto: true }) : d);
     out.lampiran = (must(att) || []).filter(a => tabs.indexOf(a.tabel) >= 0).map(lampiranRow);
