@@ -472,13 +472,8 @@ document.querySelectorAll('[data-shift]').forEach(b => b.onclick = () => pilihSh
 $('plat').onchange = () => { cekBeda(); tampilLokasi(); cekSiap(); };
 $('km').addEventListener('input', () => { cekKm(); cekSiap(); });
 
-function cekBeda() {
-  const u = ST.usul || {}, beda = [];
-  if (!u.dari_papan) { tampil('infoBeda', false); return; }
-  if (u.plat && $('plat').value && kunciPlat(u.plat) !== kunciPlat($('plat').value)) beda.push('plat ' + u.plat);
-  if (u.shift && absen.shift && u.shift !== absen.shift && !absen.dobel) beda.push('shift ' + u.shift);
-  $('infoBeda').textContent = beda.length ? 'Berbeda dari penugasan admin hari ini (' + beda.join(', ') + '). Absen tetap bisa, tapi akan ditandai.' : '';
-  tampil('infoBeda', beda.length > 0);
+function cekBeda() {   // sumber data utama dari absensi: keterangan beda dengan papan penugasan tidak ditampilkan ke driver
+  tampil('infoBeda', false);
 }
 function cekKm() {
   const v = $('km').value.trim(), a = ST.absen;
@@ -824,7 +819,6 @@ function tampilSukses(d) {
   if (masuk) {
     info.push('Plat ' + d.plat + ' · shift ' + d.shift + ' · tanggal kerja ' + fTglPendek(d.tanggal) + '.');
     if (d.telat > 0) info.push('Tercatat telat ' + d.telat + ' menit. ⚠️ ' + teguranTelat(telatJumlah() + 1));
-    if (d.beda) info.push('Berbeda dari penugasan admin, sudah ditandai.');
   } else {
     info.push('Lama kerja ' + String(d.jam).replace('.', ',') + ' jam · jarak tempuh ' + d.km + ' km.');
   }
