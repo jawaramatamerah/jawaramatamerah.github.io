@@ -102,7 +102,8 @@ token, email akun, nomor HP, atau data pribadi driver di repo (termasuk file ini
   mengajukan lembur; shift ke-2 < 12 jam tetap dihitung 1 shift. Keduanya tidak punya shift malam (`app.client_tanpa_malam`):
   absen shift Malam di Devi Mandiri / RSK tidak dihitung shift (ditandai `dobel_lembur`).
 - Roster dari absensi (sejak 26 Des 2026 SEMUA driver dengan akun absen aktif: `app.roster_uji()`; dashboard mengisi `ROSTER_ABSEN_IDS`
-  dari RPC `roster_absen_ids`): hari ke-1 = absen pertama setelah OFF, naik per hari kalender; 3+ hari tanpa absen = OFF, belum pernah absen = OFF (`app.roster_hari_absen`, `app.roster_absen_sync`, trigger
+  dari RPC `roster_absen_ids`): hari ke-1 = absen pertama setelah OFF, naik per hari kalender; 3+ hari tanpa absen = OFF, belum pernah absen = OFF;
+  hari roster semua driver mulai ulang hari ke-1 pada 1 Jan 2027 (`app.roster_mulai()` = `ROSTER_MULAI` di index.html) (`app.roster_hari_absen`, `app.roster_absen_sync`, trigger
   `absensi_roster`, cron `roster-absensi` 00.20 WIB). CCF tidak mengubah roster driver ini. Laporan WA absen menampilkan
   "Roster x/20" (20 = ROSTER_ON_DAYS).
 - Slip gaji (`app.sync_slip`): satu slip per driver per bulan di client asal; hari spare di client lain

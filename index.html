@@ -4503,12 +4503,14 @@ const abGeserTgl = (iso, n) => new Date(Date.parse(iso + 'T00:00:00Z') + n * 864
 const abSelisihHari = (a, b) => Math.round((Date.parse(a + 'T00:00:00Z') - Date.parse(b + 'T00:00:00Z')) / 864e5);
 // Roster dari absensi (sama dengan app.roster_hari_absen): hari ke-1 = absen pertama setelah OFF, naik per hari kalender;
 // 3 hari atau lebih tanpa absen = OFF. Hasil: { on, hari } untuk tanggal x, atau null bila belum pernah absen.
+const ROSTER_MULAI = '2027-01-01';
 function abRosterHari(tgls, x) {
   const sebelum = tgls.filter(t => t <= x); if (!sebelum.length) return null;
   const last = sebelum[sebelum.length - 1];
   if (abSelisihHari(x, last) > 3) return { on: false, hari: abSelisihHari(x, last) };
   let mulai = last;
   for (let i = sebelum.length - 2; i >= 0 && abSelisihHari(mulai, sebelum[i]) <= 3; i--) mulai = sebelum[i];
+  if (x >= ROSTER_MULAI && mulai < ROSTER_MULAI) mulai = ROSTER_MULAI;   // hari roster mulai ulang 1 Jan 2027 (= app.roster_mulai())
   return { on: true, hari: abSelisihHari(x, mulai) + 1 };
 }
 function abRosterHtml() {
