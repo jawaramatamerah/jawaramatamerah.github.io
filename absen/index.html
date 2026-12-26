@@ -883,7 +883,9 @@ async function buatGambarWa(d, masuk, foto, dir) {
   if (ST.roster) baris.splice(4, 0, ['Roster', ST.roster.hari + '/' + ST.roster.total]);   // hari ke-x dari jadwal ON
   if (masuk) baris.push(['KM', ang(km)]);
   else baris.push(['KM', (a.km_masuk != null ? ang(a.km_masuk) : '-') + ' → ' + ang(km)], ['Jarak', ang(d.km) + ' km'], ['Lama kerja', String(d.jam).replace('.', ',') + ' jam']);
+  if (masuk && $('keperluan').value.trim()) baris.push(['Trip', $('keperluan').value.trim()]);
   if (masuk && d.telat > 0) baris.push(['Telat', d.telat + ' menit', '#b45309']);
+  if (masuk && d.telat > 0 && $('alasanTelat').value.trim()) baris.push(['Alasan telat', $('alasanTelat').value.trim()]);
   baris.push(['Lokasi', d.luar ? 'DI LUAR LOKASI ' + (d.jarak != null ? ang(d.jarak) + ' m dari ' : '') + lok : lok + ' (dalam radius)', d.luar ? '#b91c1c' : '#15803d']);
   if (d.luar && $('alasan').value.trim()) baris.push(['Alasan', $('alasan').value.trim()]);
 
@@ -961,7 +963,8 @@ function teksWa(d, masuk) {
   const km = Number($('km').value);
   if (masuk) t.push('🔢 KM ' + ang(km));
   else t.push('🔢 KM ' + (a.km_masuk != null ? ang(a.km_masuk) : '-') + ' → ' + ang(km) + ' (' + ang(d.km) + ' km)', '⏱️ Lama kerja ' + String(d.jam).replace('.', ',') + ' jam');
-  if (masuk && d.telat > 0) t.push('⏰ Telat ' + d.telat + ' menit');
+  if (masuk && $('keperluan').value.trim()) t.push('🎯 Trip: ' + $('keperluan').value.trim());
+  if (masuk && d.telat > 0) t.push('⏰ Telat ' + d.telat + ' menit' + ($('alasanTelat').value.trim() ? ': ' + $('alasanTelat').value.trim() : ''));
   const nDir = absen && absen.dir ? absen.dir.length : 0;
   if (nDir) t.push('📄 Daily Inspection Report: ' + nDir + ' foto');
   const lok = lokNama();
