@@ -2106,8 +2106,8 @@ function spareRows() {
   const akhir = {};
   (DB.dailyLogs || []).forEach(l => { const n = normNama(l.driver); if (!n || !l.tanggal) return; if (!akhir[n] || l.tanggal > akhir[n].t) akhir[n] = { t: l.tanggal, p: l.plat || '' }; });
   return DB.drivers.filter(d => d.status !== 'ON_ROSTER' && !/uji coba/i.test(d.client || '') && !onNama.has(normNama(d.name)))
-    .map(d => Object.assign({}, d, { akhir: akhir[normNama(d.name)] || null, simperOk: !!d.simperExp && daysTo(d.simperExp) >= 0 }))
-    .sort((a, b) => String(a.client).localeCompare(String(b.client)) || (b.simperOk - a.simperOk) || ((Number(b.rosterDay) || 0) - (Number(a.rosterDay) || 0)) || String(a.name).localeCompare(String(b.name)));
+    .map(d => { const ak = akhir[normNama(d.name)] || null; return Object.assign({}, d, { akhir: ak, lama: !ak || daysTo(ak.t) < -30, simperOk: !!d.simperExp && daysTo(d.simperExp) >= 0 }); })
+    .sort((a, b) => (a.lama - b.lama) || (b.simperOk - a.simperOk) || String(a.client).localeCompare(String(b.client)) || ((Number(b.rosterDay) || 0) - (Number(a.rosterDay) || 0)) || String(a.name).localeCompare(String(b.name)));
 }
 function renderSpare() {
   const all = spareRows(), clients = [...new Set(all.map(d => d.client || '-'))];
@@ -2117,9 +2117,10 @@ function renderSpare() {
   const sing = c => String(c || '-').replace(/^PT\.?\s*/i, '').replace(/\s*\(([^)]+)\)\s*$/, ' ($1)');
   const chips = '<div class="flex flex-wrap gap-2">' + [['ALL', 'Semua (' + all.length + ')']].concat(clients.map(c => [c, sing(c) + ' (' + all.filter(d => (d.client || '-') === c).length + ')'])).map(([v, l]) =>
     `<button type="button" data-spcf="${esc(v)}" class="px-3 py-1 rounded-full text-xs border ${v === SPARE_CF ? 'bg-amber-600 border-amber-500 text-white' : 'border-[#2b3150] text-slate-300 hover:bg-white/5'}">${esc(l)}</button>`).join('') + '</div>';
-  const info = '<p class="text-xs text-slate-400">Terisi otomatis dari status roster di Driver Master: driver yang sedang <b class="text-slate-200">OFF</b> (3 hari tidak absen, atau demob di CCF untuk driver tanpa akun absen). Begitu driver absen masuk lagi, namanya keluar dari daftar ini. Hijau = SIMPER masih berlaku.</p>';
+  const info = '<p class="text-xs text-slate-400">Terisi otomatis dari status roster di Driver Master: driver yang sedang <b class="text-slate-200">OFF</b> (3 hari tidak absen, atau demob di CCF untuk driver tanpa akun absen). Begitu driver absen masuk lagi, namanya keluar dari daftar ini. Urutan: yang siap dulu (hijau = SIMPER masih berlaku); driver yang lebih dari 30 hari tidak kerja atau belum pernah tercatat kerja di Rekap Harian ditaruh paling bawah.</p>';
   const head = ['No', 'Nama', 'Client asal', 'Off', 'Terakhir kerja', 'Shift', 'SIMPER', 'MCU', 'HSEO'].map(h => `<th class="px-3 py-2 text-left font-semibold whitespace-nowrap">${h}</th>`).join('');
-  const body = list.map((d, i) => `<tr class="border-t border-[#20253b] ${d.simperOk ? 'bg-emerald-600/5' : ''}">
+  const nLama = list.filter(d => d.lama).length, iLama = list.findIndex(d => d.lama);
+  const body = list.map((d, i) => (i === iLama ? `<tr><td colspan="9" class="px-3 pt-5 pb-2 text-xs font-semibold text-slate-400 uppercase tracking-wide">Lama off (&gt; 30 hari) / belum pernah kerja &middot; ${nLama} driver</td></tr>` : '') + `<tr class="border-t border-[#20253b] ${d.lama ? 'opacity-60' : d.simperOk ? 'bg-emerald-600/5' : ''}">
     <td class="px-3 py-2 text-slate-400">${i + 1}</td>
     <td class="px-3 py-2 font-medium whitespace-nowrap">${esc(d.name)}</td>
     <td class="px-3 py-2 whitespace-nowrap">${esc(sing(d.client))}</td>
