@@ -62,7 +62,8 @@ token, email akun, nomor HP, atau data pribadi driver di repo (termasuk file ini
 - Menu gabungan (`MENU_GABUNG` di index.html): Rekap BAST tampil sebagai tab di halaman Master Unit (sidebar hanya induknya;
   akun tanpa akses Master Unit tetap melihat BAST sendiri).
 - Grup sidebar "Daily Checker" (di atas Operasional): CCF Medco, Absensi Driver, Papan Penugasan, Driver Spare, Timesheet.
-- Driver Spare (`spare`, `renderSpare`): hanya tampilan, otomatis berisi driver berstatus OFF di Driver Master (tanpa client UJI COBA, tanpa nama yang sedang ON di client lain); urutan: siap (SIMPER berlaku) dulu, yang > 30 hari tidak kerja/belum pernah kerja di bawah; ikut akses Driver Master. Operasional: Rekap Harian, Rekap Gaji, Slip, Matrix Roster.
+- Driver Spare (`spare`, `renderSpare`): hanya tampilan, otomatis berisi driver berstatus OFF di Driver Master (tanpa client UJI COBA, tanpa nama yang sedang ON di client lain); urutan: siap (SIMPER berlaku) dulu, yang > 30 hari tidak kerja/belum pernah kerja di bawah; filter client: dropdown (Semua / per client / Kustom centang beberapa); ikut akses Driver Master.
+- Grup Operasional: Rekap Harian, Rekap Gaji, Slip, Matrix Roster.
 - Service Order (`so`, tabel `service_order`): menu sendiri di Administrasi, di bawah Purchase Order; SO untuk Vendor bisa dicetak (`poPdfDoc` + `SO_OPT`). Ikut akses Purchase Order: `app.my_tabs()` menambahkan 'so' bila akun punya 'po' (tidak ada centang terpisah).
 - Menu turunan di klien: 'rekaplaba' butuh invoice+pengeluaran+slip; 'papan' butuh dailyLogs+units+drivers.
 - Pindah akun (`pindah-akun`): aturan di `RULES` dan pengecualian per akun di `BLOCK`.
