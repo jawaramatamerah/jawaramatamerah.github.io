@@ -2100,7 +2100,7 @@ function renderMatrix() {
 
 // Driver Spare: otomatis berisi driver yang sedang OFF di Driver Master (roster dari absensi: 3 hari tidak absen = OFF; driver tanpa akun absen: dari CCF).
 // Driver yang sedang ON di client lain (nama sama) tidak dihitung spare. Hanya tampilan, tidak mengubah data.
-let SPARE_CF = 'ALL';
+let SPARE_CF = 'ALL', SPARE_SET = [];
 function spareRows() {
   const onNama = new Set(DB.drivers.filter(d => d.status === 'ON_ROSTER').map(d => normNama(d.name)));
   const akhir = {};
@@ -2111,19 +2111,30 @@ function spareRows() {
 }
 function renderSpare() {
   const all = spareRows(), clients = [...new Set(all.map(d => d.client || '-'))];
-  if (SPARE_CF !== 'ALL' && !clients.includes(SPARE_CF)) SPARE_CF = 'ALL';
-  const list = all.filter(d => SPARE_CF === 'ALL' || (d.client || '-') === SPARE_CF);
+  if (SPARE_CF !== 'ALL' && SPARE_CF !== 'KUSTOM' && !clients.includes(SPARE_CF)) SPARE_CF = 'ALL';
+  SPARE_SET = SPARE_SET.filter(c => clients.includes(c));
+  const pilih = c => SPARE_CF === 'ALL' || (SPARE_CF === 'KUSTOM' ? SPARE_SET.includes(c) : c === SPARE_CF);
+  const list = all.filter(d => pilih(d.client || '-'));
   $('count').textContent = '(' + list.length + ' driver off duty)';
-  const sing = c => String(c || '-').replace(/^PT\.?\s*/i, '').replace(/\s*\(([^)]+)\)\s*$/, ' ($1)');
-  const chips = '<div class="flex flex-wrap gap-2">' + [['ALL', 'Semua (' + all.length + ')']].concat(clients.map(c => [c, sing(c) + ' (' + all.filter(d => (d.client || '-') === c).length + ')'])).map(([v, l]) =>
-    `<button type="button" data-spcf="${esc(v)}" class="px-3 py-1 rounded-full text-xs border ${v === SPARE_CF ? 'bg-amber-600 border-amber-500 text-white' : 'border-[#2b3150] text-slate-300 hover:bg-white/5'}">${esc(l)}</button>`).join('') + '</div>';
+  // nama client singkat: kode di dalam kurung bila ada (GDAP, EPI, MMP), selain itu nama tanpa "PT."
+  const sing = c => { const m = String(c || '').match(/\(([^)]+)\)\s*$/); return m ? m[1] : String(c || '-').replace(/^PT\.?\s*/i, '').replace(/\s+(Tbk|and Constructors|Engineers and Constructors)\b.*$/i, ''); };
+  const nOf = c => all.filter(d => (d.client || '-') === c).length;
+  const sCls = 'bg-[#0b0e1a] border border-[#2b3150] rounded-lg px-3 py-2 text-sm';
+  const chips = '<div class="flex flex-wrap items-center gap-2"><label class="text-xs text-slate-400">Client:</label>' +
+    `<select id="spCf" class="${sCls}"><option value="ALL"${SPARE_CF === 'ALL' ? ' selected' : ''}>Semua client (${all.length})</option>` +
+    clients.map(c => `<option value="${esc(c)}"${SPARE_CF === c ? ' selected' : ''}>${esc(sing(c))} (${nOf(c)})</option>`).join('') +
+    `<option value="KUSTOM"${SPARE_CF === 'KUSTOM' ? ' selected' : ''}>Kustom (pilih beberapa)</option></select>` +
+    (SPARE_CF === 'KUSTOM' ? `<details class="relative" open><summary class="${sCls} cursor-pointer list-none">${SPARE_SET.length ? esc(SPARE_SET.map(sing).join(', ')) : 'Pilih client...'} &#9662;</summary>` +
+      `<div class="absolute z-20 mt-1 min-w-[220px] bg-[#12162a] border border-[#2b3150] rounded-lg p-2 shadow-xl space-y-1">` +
+      clients.map(c => `<label class="flex items-center gap-2 px-2 py-1.5 rounded hover:bg-white/5 text-sm cursor-pointer"><input type="checkbox" data-spset="${esc(c)}"${SPARE_SET.includes(c) ? ' checked' : ''}> ${esc(sing(c))} <span class="text-slate-500 text-xs ml-auto">${nOf(c)}</span></label>`).join('') +
+      '</div></details>' : '') + '</div>';
   const info = '<p class="text-xs text-slate-400">Terisi otomatis dari status roster di Driver Master: driver yang sedang <b class="text-slate-200">OFF</b> (3 hari tidak absen, atau demob di CCF untuk driver tanpa akun absen). Begitu driver absen masuk lagi, namanya keluar dari daftar ini. Urutan: yang siap dulu (hijau = SIMPER masih berlaku); driver yang lebih dari 30 hari tidak kerja atau belum pernah tercatat kerja di Rekap Harian ditaruh paling bawah.</p>';
   const head = ['No', 'Nama', 'Client asal', 'Off', 'Terakhir kerja', 'Shift', 'SIMPER', 'MCU', 'HSEO'].map(h => `<th class="px-3 py-2 text-left font-semibold whitespace-nowrap">${h}</th>`).join('');
   const nLama = list.filter(d => d.lama).length, iLama = list.findIndex(d => d.lama);
   const body = list.map((d, i) => (i === iLama ? `<tr><td colspan="9" class="px-3 pt-5 pb-2 text-xs font-semibold text-slate-400 uppercase tracking-wide">Lama off (&gt; 30 hari) / belum pernah kerja &middot; ${nLama} driver</td></tr>` : '') + `<tr class="border-t border-[#20253b] ${d.lama ? 'opacity-60' : d.simperOk ? 'bg-emerald-600/5' : ''}">
     <td class="px-3 py-2 text-slate-400">${i + 1}</td>
     <td class="px-3 py-2 font-medium whitespace-nowrap">${esc(d.name)}</td>
-    <td class="px-3 py-2 whitespace-nowrap">${esc(sing(d.client))}</td>
+    <td class="px-3 py-2 whitespace-nowrap" title="${esc(d.client || '')}">${esc(sing(d.client))}</td>
     <td class="px-3 py-2 whitespace-nowrap">${Number(d.rosterDay) ? 'H' + Number(d.rosterDay) : '-'}</td>
     <td class="px-3 py-2 whitespace-nowrap">${d.akhir ? esc(fd(d.akhir.t)) + (d.akhir.p ? ' <span class="text-xs text-slate-400">' + esc(d.akhir.p) + '</span>' : '') : '<span class="text-slate-500">belum ada</span>'}</td>
     <td class="px-3 py-2">${esc(d.shift || '-')}</td>
@@ -2132,8 +2143,9 @@ function renderSpare() {
     <td class="px-3 py-2">${docBadge(d.hseoExp)}</td></tr>`).join('');
   $('view').innerHTML = '<div class="p-4 space-y-3">' + info + chips + (list.length
     ? '<div class="overflow-x-auto"><table class="w-full text-sm"><thead class="text-slate-400 text-xs"><tr>' + head + '</tr></thead><tbody>' + body + '</tbody></table></div>'
-    : '<p class="text-slate-400 p-5">Tidak ada driver yang sedang off duty' + (SPARE_CF !== 'ALL' ? ' untuk client ini' : '') + '.</p>') + '</div>';
-  $('view').querySelectorAll('[data-spcf]').forEach(b => b.onclick = () => { SPARE_CF = b.dataset.spcf; renderSpare(); });
+    : '<p class="text-slate-400 p-5">' + (SPARE_CF === 'KUSTOM' && !SPARE_SET.length ? 'Centang client yang ingin ditampilkan.' : 'Tidak ada driver yang sedang off duty' + (SPARE_CF !== 'ALL' ? ' untuk client ini' : '') + '.') + '</p>') + '</div>';
+  $('spCf').onchange = e => { SPARE_CF = e.target.value; renderSpare(); };
+  $('view').querySelectorAll('[data-spset]').forEach(b => b.onchange = () => { const c = b.dataset.spset; SPARE_SET = b.checked ? SPARE_SET.concat(c) : SPARE_SET.filter(x => x !== c); renderSpare(); });
 }
 
 function renderSettings() {
