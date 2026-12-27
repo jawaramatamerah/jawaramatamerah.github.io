@@ -1026,6 +1026,7 @@ const API = {
     const tabs = c.tabs.slice();
     if (tabs.indexOf('beranda') < 0) tabs.push('beranda'); // halaman Ringkasan tersedia untuk semua akun
     if (['invoice', 'pengeluaran', 'slip'].every(k => tabs.indexOf(k) >= 0)) tabs.push('rekaplaba'); // menu hitungan (tanpa tabel sendiri): butuh akses invoice, pengeluaran, dan slip
+    if (tabs.indexOf('drivers') >= 0) tabs.push('spare'); // Driver Spare: driver yang sedang OFF (dihitung dari Driver Master), butuh akses Driver Master
     if (['dailyLogs', 'units', 'drivers'].every(k => tabs.indexOf(k) >= 0)) tabs.push('papan'); // Papan Penugasan Harian: tulis ke Rekap Harian, butuh juga Master Unit dan Master Driver
     if (tabs.indexOf('dailyLogs') >= 0 && LAST_SYNC !== todayIso_()) { await syncDaily_(); LAST_SYNC = todayIso_(); }
     if (tabs.indexOf('invoice') >= 0 && LAST_INV !== todayIso_()) { try { await sb.rpc('app_sync_invoice'); } catch (e) { /* abaikan */ } LAST_INV = todayIso_(); } // invoice EPI bulanan
@@ -1544,6 +1545,7 @@ const TABS = [
     form:[['tanggal','Tanggal','date',1],['sumber','Sumber pemasukan','text',1],['kategori','Kategori','kat',1],['client','Client (opsional)','clientopt'],['uraian','Keterangan','textarea'],['nominal','Nominal (Rp)','number',1],['metode','Metode pembayaran','select:Transfer Bank|Tunai|Cek / Giro|E-Wallet|Lainnya'],['rekening','Rekening / kas tujuan'],['noRef','Nomor referensi (opsional)'],['status','Status','select:Valid|Dibatalkan']] },
   { k:'rekaplaba', l:'Rekap Keuntungan', t:'Rekapitulasi Keuntungan Per Client', i:'dollar', rng:1, dlabel:'Periode', ph:'Cari client...' },
   { k:'papan', l:'Papan Penugasan', t:'Papan Penugasan Harian', i:'grid' },
+  { k:'spare', l:'Driver Spare', t:'Driver Spare (sedang off duty)', i:'userplus' },
   { k:'absensi', l:'Absensi Driver', t:'Absensi Driver (dari HP driver)', i:'calendar' },
   { k:'rekapgaji', l:'Rekap Gaji', t:'Rekapitulasi Gaji Personel Per Client', i:'wallet', rng:1, xf:['periode', 'tsmode'], dlabel:'Periode gaji', ph:'Cari nama, posisi, client...' },
   { k:'pengeluaran', l:'Pengeluaran', t:'Tabel Pengeluaran Biaya Operasional', i:'receipt', r:1, ph:'Cari kategori, uraian, plat...', date:'tanggal',
@@ -1857,7 +1859,7 @@ function renderOps(rows) {
 const DETAIL_TABS = ['po', 'penawaran', 'kontrak', 'pemasukan', 'kategori'];
 let ATT_LM = '', BK_CACHE = null;
 
-const isSpecial = () => cur === 'beranda' || cur === 'papan' || cur === 'absensi' || cur === 'matrix' || cur === 'pengaturan' || cur === 'users' || cur === 'backup';
+const isSpecial = () => cur === 'beranda' || cur === 'papan' || cur === 'spare' || cur === 'absensi' || cur === 'matrix' || cur === 'pengaturan' || cur === 'users' || cur === 'backup';
 const visibleTabs = () => TABS.filter(t => (DB.tabs || []).includes(t.k)); // hak akses ditentukan server menurut peran
 
 /* ---------- Tampilan ---------- */
@@ -1879,7 +1881,7 @@ function renderChrome() {
   const okKeys0 = visibleTabs().map(t => t.k).filter(k => !sembunyi.includes(k));
   const okKeys = okKeys0.filter(k => !(MENU_GABUNG[k] && okKeys0.includes(MENU_GABUNG[k])));
   const addKeys = new Set(MENUS.flatMap(g => g[3].map(x => x[0])));
-  const groups = MENUS.map(([name, icon, , items]) => [name, items.map(x => x[0]).flatMap(k => k === 'dailyLogs' ? [k, 'rekapgaji'] : k === 'ccf' ? [k, 'absensi', 'papan'] : [k]).concat(name === 'Keuangan & SDM' ? ['rekaplaba'] : [])])
+  const groups = MENUS.map(([name, icon, , items]) => [name, items.map(x => x[0]).flatMap(k => k === 'dailyLogs' ? [k, 'rekapgaji'] : k === 'ccf' ? [k, 'absensi', 'papan', 'spare'] : [k]).concat(name === 'Keuangan & SDM' ? ['rekaplaba'] : [])])
     .concat([['Sistem', ['backup', 'pengaturan', 'users']]]);
   const mkRow = k => {
     const t = TABS.find(x => x.k === k); if (!t) return '';
@@ -1992,7 +1994,7 @@ function render() {
   $('btnSlipTs').classList.toggle('hidden', !['slip', 'rekapgaji', 'timesheet'].includes(cur) || !CAN());
   $('btnAll').classList.toggle('hidden', cur !== 'slip' || !ISC());
   $('btnSlipPv').classList.toggle('hidden', cur !== 'slip' || !CANPREV());
-  const noExp = cur === 'beranda' || cur === 'papan' || cur === 'absensi' || cur === 'pengaturan' || cur === 'users' || cur === 'backup';
+  const noExp = cur === 'beranda' || cur === 'papan' || cur === 'spare' || cur === 'absensi' || cur === 'pengaturan' || cur === 'users' || cur === 'backup';
   $('opsBox').classList.add('hidden');
   const noExpBtn = noExp && cur !== 'papan';
   // Satu tombol Export PDF: membuka pratinjau dulu (unduh dari layar pratinjau). Slip dan CCF punya pratinjau sendiri, jadi langsung unduh.
@@ -2017,6 +2019,7 @@ function render() {
   if (cur === 'timesheet' && !$('d1').value && !$('d2').value) applyPreset('bulan');
   if (cur === 'beranda') return renderBeranda();
   if (cur === 'papan') { $('count').textContent = ''; return renderPapan(); }
+  if (cur === 'spare') return renderSpare();
   if (cur === 'absensi') return renderAbsensi();
   if (cur === 'backup') { $('count').textContent = ''; return renderBackup(); }
   if (cur === 'matrix') { $('q').placeholder = 'Cari nama driver...'; return renderMatrix(); }
@@ -2093,6 +2096,43 @@ function renderMatrix() {
     if (d.rosterAuto && !isOn && day > off) note += ' <span class="text-sky-300">&middot; siap mobilisasi</span>';
     return `<div class="flex items-center gap-3"><span class="w-40 sm:w-48 truncate flex-none">${esc(d.name)}</span><div class="flex gap-0.5">${cells}</div><span class="text-xs text-slate-400 whitespace-nowrap">${esc(d.status || '-')} H${day}${d.platKendaraan ? ' &middot; ' + esc(d.platKendaraan) : ''}${note}</span></div>`;
   }).join('') : '<p class="text-slate-400 p-5">' + (DB.drivers.length ? 'Tidak ada driver yang cocok dengan filter.' : 'Belum ada data driver.') + '</p>') + '</div>';
+}
+
+// Driver Spare: otomatis berisi driver yang sedang OFF di Driver Master (roster dari absensi: 3 hari tidak absen = OFF; driver tanpa akun absen: dari CCF).
+// Driver yang sedang ON di client lain (nama sama) tidak dihitung spare. Hanya tampilan, tidak mengubah data.
+let SPARE_CF = 'ALL';
+function spareRows() {
+  const onNama = new Set(DB.drivers.filter(d => d.status === 'ON_ROSTER').map(d => normNama(d.name)));
+  const akhir = {};
+  (DB.dailyLogs || []).forEach(l => { const n = normNama(l.driver); if (!n || !l.tanggal) return; if (!akhir[n] || l.tanggal > akhir[n].t) akhir[n] = { t: l.tanggal, p: l.plat || '' }; });
+  return DB.drivers.filter(d => d.status !== 'ON_ROSTER' && !/uji coba/i.test(d.client || '') && !onNama.has(normNama(d.name)))
+    .map(d => Object.assign({}, d, { akhir: akhir[normNama(d.name)] || null, simperOk: !!d.simperExp && daysTo(d.simperExp) >= 0 }))
+    .sort((a, b) => String(a.client).localeCompare(String(b.client)) || (b.simperOk - a.simperOk) || ((Number(b.rosterDay) || 0) - (Number(a.rosterDay) || 0)) || String(a.name).localeCompare(String(b.name)));
+}
+function renderSpare() {
+  const all = spareRows(), clients = [...new Set(all.map(d => d.client || '-'))];
+  if (SPARE_CF !== 'ALL' && !clients.includes(SPARE_CF)) SPARE_CF = 'ALL';
+  const list = all.filter(d => SPARE_CF === 'ALL' || (d.client || '-') === SPARE_CF);
+  $('count').textContent = '(' + list.length + ' driver off duty)';
+  const sing = c => String(c || '-').replace(/^PT\.?\s*/i, '').replace(/\s*\(([^)]+)\)\s*$/, ' ($1)');
+  const chips = '<div class="flex flex-wrap gap-2">' + [['ALL', 'Semua (' + all.length + ')']].concat(clients.map(c => [c, sing(c) + ' (' + all.filter(d => (d.client || '-') === c).length + ')'])).map(([v, l]) =>
+    `<button type="button" data-spcf="${esc(v)}" class="px-3 py-1 rounded-full text-xs border ${v === SPARE_CF ? 'bg-amber-600 border-amber-500 text-white' : 'border-[#2b3150] text-slate-300 hover:bg-white/5'}">${esc(l)}</button>`).join('') + '</div>';
+  const info = '<p class="text-xs text-slate-400">Terisi otomatis dari status roster di Driver Master: driver yang sedang <b class="text-slate-200">OFF</b> (3 hari tidak absen, atau demob di CCF untuk driver tanpa akun absen). Begitu driver absen masuk lagi, namanya keluar dari daftar ini. Hijau = SIMPER masih berlaku.</p>';
+  const head = ['No', 'Nama', 'Client asal', 'Off', 'Terakhir kerja', 'Shift', 'SIMPER', 'MCU', 'HSEO'].map(h => `<th class="px-3 py-2 text-left font-semibold whitespace-nowrap">${h}</th>`).join('');
+  const body = list.map((d, i) => `<tr class="border-t border-[#20253b] ${d.simperOk ? 'bg-emerald-600/5' : ''}">
+    <td class="px-3 py-2 text-slate-400">${i + 1}</td>
+    <td class="px-3 py-2 font-medium whitespace-nowrap">${esc(d.name)}</td>
+    <td class="px-3 py-2 whitespace-nowrap">${esc(sing(d.client))}</td>
+    <td class="px-3 py-2 whitespace-nowrap">${Number(d.rosterDay) ? 'H' + Number(d.rosterDay) : '-'}</td>
+    <td class="px-3 py-2 whitespace-nowrap">${d.akhir ? esc(fd(d.akhir.t)) + (d.akhir.p ? ' <span class="text-xs text-slate-400">' + esc(d.akhir.p) + '</span>' : '') : '<span class="text-slate-500">belum ada</span>'}</td>
+    <td class="px-3 py-2">${esc(d.shift || '-')}</td>
+    <td class="px-3 py-2">${d.simperExp ? docBadge(d.simperExp) : '<span class="text-amber-300 text-xs">Belum ada</span>'}</td>
+    <td class="px-3 py-2">${docBadge(d.mcuExp)}</td>
+    <td class="px-3 py-2">${docBadge(d.hseoExp)}</td></tr>`).join('');
+  $('view').innerHTML = '<div class="p-4 space-y-3">' + info + chips + (list.length
+    ? '<div class="overflow-x-auto"><table class="w-full text-sm"><thead class="text-slate-400 text-xs"><tr>' + head + '</tr></thead><tbody>' + body + '</tbody></table></div>'
+    : '<p class="text-slate-400 p-5">Tidak ada driver yang sedang off duty' + (SPARE_CF !== 'ALL' ? ' untuk client ini' : '') + '.</p>') + '</div>';
+  $('view').querySelectorAll('[data-spcf]').forEach(b => b.onclick = () => { SPARE_CF = b.dataset.spcf; renderSpare(); });
 }
 
 function renderSettings() {
@@ -5996,7 +6036,7 @@ $('view').addEventListener('click', e => { const b = e.target.closest('button[da
     if (mb) { const box = mb.parentElement.querySelector('.more'); const o = box.classList.toggle('hidden'); mb.textContent = o ? 'Detail ▾' : 'Tutup ▴'; }
   });
 
-  const GROUP_OF = k => { for (const [name, , , items] of MENUS) if (items.some(x => x[0] === k)) return name; return k === 'papan' || k === 'absensi' ? 'Daily Checker' : k === 'rekapgaji' ? 'Operasional' : k === 'rekaplaba' ? 'Keuangan & SDM' : k === 'beranda' ? 'Utama' : 'Sistem'; };
+  const GROUP_OF = k => { for (const [name, , , items] of MENUS) if (items.some(x => x[0] === k)) return name; return k === 'papan' || k === 'absensi' || k === 'spare' ? 'Daily Checker' : k === 'rekapgaji' ? 'Operasional' : k === 'rekaplaba' ? 'Keuangan & SDM' : k === 'beranda' ? 'Utama' : 'Sistem'; };
   const ICO = {
     'Ubah': 'pencil', 'Hapus': 'trash', 'Ganti status': 'refresh', 'Pratinjau': 'eye', 'Preview PDF': 'eye', 'Cetak PDF': 'printer', 'Detail': 'filelist', 'Lampiran': 'clip'
   };
