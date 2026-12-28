@@ -3026,12 +3026,15 @@ const ppAdd = (d, n) => new Date(new Date(d + 'T00:00:00Z').getTime() + n * 864e
 const ppUnitOwner = () => { const m = {}; (DB.units || []).filter(u => u.status === 'Aktif').forEach(u => { const pk = normPlat(u.plat); if (pk && !m[pk]) m[pk] = u.client; }); return m; };
 const ppRowsOn = (date, client) => { const own = ppUnitOwner(); return (DB.dailyLogs || []).filter(r => { if (r.tanggal !== date) return false; const o = own[normPlat(r.plat)]; return o ? o === client : r.client === client; }); };
 const ppClients = () => [...new Set((DB.units || []).filter(u => u.status === 'Aktif').map(u => u.client).filter(Boolean))].sort();
+// Urutan unit di papan: nomor LV terkecil dulu (LV 06, LV 08, LV 11 ...); unit tanpa nomor LV di bawah, urut plat
+const ppLvNo = plat => { const m = String(plat || '').match(/LV[\s-]*0*(\d+)/i); return m ? Number(m[1]) : Infinity; };
+const ppUrutLv = (a, b) => (ppLvNo(a.plat) - ppLvNo(b.plat)) || String(a.plat).localeCompare(String(b.plat), undefined, { numeric: true });
 function ppBuild() {
   const P = PAPAN;
   if (!P.date) P.date = today();
   const cls = ppClients();
   if (!P.client || !cls.includes(P.client)) { const sv = lsGet('ppClient'); P.client = cls.includes(sv) ? sv : (cls[0] || ''); P.draft = null; }
-  const units = (DB.units || []).filter(u => u.client === P.client && u.status === 'Aktif').sort((a, b) => String(a.plat).localeCompare(String(b.plat), undefined, { numeric: true }));
+  const units = (DB.units || []).filter(u => u.client === P.client && u.status === 'Aktif').sort(ppUrutLv);
   const rows = ppRowsOn(P.date, P.client);
   const base = {}, pool = [];
   P.labels = {};
