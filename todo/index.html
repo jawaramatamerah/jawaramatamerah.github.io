@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>To Do Harian</title>
+<meta name="robots" content="noindex">
+<meta name="claude:search" content="Daftar tugas harian berbahasa Indonesia untuk kategori Personal, Rumah, dan Kantor. Centang tugas, tanggal berganti otomatis, riwayat tiap hari tersimpan, dan tugas bisa ditambah manual. Disebut juga checklist harian atau habit tracker.">
+<style>
+:root{--bg:#f4f3ee;--card:#fff;--ink:#1d2420;--mute:#6b746e;--line:#e3e2da;--acc:#17694a}
+@media (prefers-color-scheme:dark){:root{--bg:#131714;--card:#1c221e;--ink:#e8ede9;--mute:#94a098;--line:#2d352f;--acc:#4cc38a}}
+:root[data-theme="light"]{--bg:#f4f3ee;--card:#fff;--ink:#1d2420;--mute:#6b746e;--line:#e3e2da;--acc:#17694a}
+:root[data-theme="dark"]{--bg:#131714;--card:#1c221e;--ink:#e8ede9;--mute:#94a098;--line:#2d352f;--acc:#4cc38a}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 system-ui,sans-serif}
+main{max-width:520px;margin:auto;padding:16px 14px 60px}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer;background:var(--card);border:1px solid var(--line);border-radius:10px;min-height:42px;padding:0 14px}
+input,select{background:var(--card);border:1px solid var(--line);border-radius:10px;min-height:42px;padding:0 10px;min-width:0}
+h1{font-size:1.35rem;margin:0}
+h2{font-size:.8rem;text-transform:uppercase;letter-spacing:.08em;color:var(--mute);margin:22px 4px 6px}
+.mute{color:var(--mute);font-size:.85rem}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;overflow:hidden}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+<style>
+.nav{display:flex;gap:8px;margin:12px 0}
+.nav input{flex:1}
+.bar{height:8px;background:var(--line);border-radius:9px;overflow:hidden;margin:6px 0}
+.bar i{display:block;height:100%;width:0;background:var(--acc);transition:width .3s}
+</style>
+<h1 id="title">Hari ini</h1>
+<div class="mute" id="sub"></div>
+<div class="nav"><button id="prev" aria-label="Hari sebelumnya">‹</button><input type="date" id="pick" aria-label="Pilih tanggal"><button id="next" aria-label="Hari berikutnya">›</button><button id="now">Hari ini</button></div>
+<div class="bar"><i id="fill"></i></div>
+<div class="mute" id="count">Memuat data…</div>
+
+<style>
+.row{display:flex;align-items:center;border-top:1px solid var(--line)}
+.row:first-child{border:0}
+.row label{display:flex;flex:1;gap:12px;align-items:center;padding:12px 14px;min-height:48px;cursor:pointer}
+.row input[type=checkbox]{width:22px;height:22px;min-height:0;accent-color:var(--acc);flex:none}
+.row.done span.n{text-decoration:line-through;color:var(--mute)}
+.row .x{border:0;background:none;color:var(--mute);padding:0 14px}
+.row .x.sure{color:#d64545;font-weight:700}
+</style>
+<div id="list"></div>
+
+<style>
+form{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
+form #name{grid-column:1/-1}
+form button{grid-column:1/-1;background:var(--acc);border-color:var(--acc);color:var(--card);font-weight:600}
+</style>
+<h2>Tambah manual</h2>
+<form id="add">
+<input id="name" placeholder="Nama kegiatan" maxlength="100" required>
+<select id="cat" aria-label="Kategori"></select>
+<select id="kind" aria-label="Jenis"><option value="once">Tanggal ini saja</option><option value="daily">Rutin tiap hari</option></select>
+<button>Tambah</button>
+</form>
+
+<style>
+#history button{display:flex;justify-content:space-between;width:100%;border:0;border-top:1px solid var(--line);border-radius:0;padding:10px 14px;text-align:left;align-items:center}
+#history button:first-child{border:0}
+</style>
+<h2>Tambah kategori</h2>
+<form id="addcat">
+<input id="catname" placeholder="Nama kategori, mis. Usaha" maxlength="40" aria-label="Nama kategori" style="grid-column:1/-1" required>
+<button>+ Tambah kategori</button>
+</form>
+<h2>Riwayat</h2>
+<div class="card" id="history"></div>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+const BASE=["Personal","Rumah","Kantor"];
+const DEF={Personal:["Bangun","Mandi","Shalat Subuh","Ngaji","Jurnaling"],
+Rumah:["Nyapu halaman","Buang sampah","Bakar sampah","Membersihkan toilet","Nyuci mobil operasional","Bantu laundry"],
+Kantor:["Nyapu","Ngepel","Cek WA kerja","Cek email","Cek CCF","Cek POB","Cek absensi","Cek kas","Cek lemburan"]};
+const defaults=()=>BASE.flatMap(c=>DEF[c].map((n,i)=>({id:c[0]+i,cat:c,name:n,every:n==="Ngepel"?2:1})));
+const key=d=>d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
+const parse=k=>{const[a,b,c]=k.split("-").map(Number);return new Date(a,b-1,c)};
+const shift=(k,n)=>{const d=parse(k);d.setDate(d.getDate()+n);return key(d)};
+const long=k=>parse(k).toLocaleDateString("id-ID",{weekday:"long",day:"numeric",month:"long",year:"numeric"});
+
+let today=key(new Date()),view=today,tasks=defaults(),cats=[...BASE],days={},ready=false,save=null,armed=null;
+
+const dayOf=k=>days[k]||{done:{},extra:[]};
+function lastDone(id,before){return Object.keys(days).filter(k=>k<before&&days[k].done[id]).sort().pop()}
+function itemsFor(k){
+  return tasks.filter(t=>(!t.start||k>=t.start)&&(!t.end||k<t.end))
+    .map(t=>{let wait=false;
+      if(t.every>1&&!dayOf(k).done[t.id]){const l=lastDone(t.id,k);wait=!!l&&shift(l,t.every)>k}
+      return{...t,wait}})
+    .concat(dayOf(k).extra.map(t=>({...t,once:true})));
+}
+function stats(k){const d=dayOf(k),l=itemsFor(k).filter(t=>!t.wait);return[l.filter(t=>d.done[t.id]).length,l.length]}
+
+function el(tag,props,...kids){const e=Object.assign(document.createElement(tag),props);e.append(...kids);return e}
+
+function render(){
+  $("title").textContent=view===today?"Hari ini":view===shift(today,-1)?"Kemarin":"Catatan";
+  $("sub").textContent=long(view);
+  $("pick").value=view;$("pick").max=today;$("next").disabled=view>=today;
+  const d=dayOf(view),all=itemsFor(view),[a,b]=stats(view);
+  $("fill").style.width=(b?a/b*100:0)+"%";
+  if(ready)$("count").textContent=a+" dari "+b+" selesai";
+  const names=[...new Set([...cats,...all.map(t=>t.cat)])],sel=$("cat").value;
+  $("cat").replaceChildren(...names.map(n=>el("option",{textContent:n,value:n})));
+  if(names.includes(sel))$("cat").value=sel;
+  $("list").replaceChildren(...names.flatMap(c=>{
+    const rows=all.filter(t=>t.cat===c).map(t=>{
+      const box=el("input",{type:"checkbox",checked:!!d.done[t.id],disabled:!ready});
+      box.onchange=()=>change(x=>{box.checked?x.done[t.id]=true:delete x.done[t.id]});
+      const text=el("span",{},el("span",{className:"n",textContent:t.name}));
+      const note=t.once?"tanggal ini saja":t.every>1?(t.wait?"sudah dipel kemarin, besok lagi":"2 hari sekali"):"";
+      if(note)text.append(el("div",{className:"mute",textContent:note}));
+      const del=el("button",{className:"x"+(armed===t.id?" sure":""),textContent:armed===t.id?"Hapus?":"✕",disabled:!ready,ariaLabel:"Hapus "+t.name});
+      del.onclick=()=>{
+        if(armed!==t.id){armed=t.id;render();return}
+        armed=null;
+        if(t.once)change(x=>{x.extra=x.extra.filter(e=>e.id!==t.id);delete x.done[t.id]});
+        else{tasks=tasks.map(e=>e.id===t.id?{...e,end:view}:e);save.tasks();render()}
+      };
+      return el("div",{className:"row"+(d.done[t.id]?" done":"")},el("label",{},box,text),del);
+    });
+    if(!rows.length){
+      const empty=el("div",{className:"row"},el("label",{className:"mute",textContent:"Belum ada kegiatan"}));
+      if(!BASE.includes(c)){
+        const rm=el("button",{className:"x",textContent:"Hapus kategori",disabled:!ready});
+        rm.onclick=()=>{cats=cats.filter(n=>n!==c);save.tasks();render()};
+        empty.append(rm);
+      }
+      rows.push(empty);
+    }
+    return[el("h2",{textContent:c}),el("div",{className:"card"},...rows)];
+  }));
+  const past=Object.keys(days).filter(k=>k<today).sort().reverse();
+  $("history").replaceChildren(...(past.length?past.slice(0,60).map(k=>{
+    const[x,y]=stats(k),btn=el("button",{},el("span",{textContent:long(k)}),el("span",{className:"mute",textContent:x+"/"+y}));
+    btn.onclick=()=>{view=k;armed=null;render();scrollTo(0,0)};return btn;
+  }):[el("div",{className:"mute",textContent:"Belum ada riwayat. Hari yang sudah lewat muncul di sini.",style:"padding:14px"})]));
+}
+function change(fn){
+  const d=structuredClone(dayOf(view));fn(d);days[view]=d;save.day(view);render();
+}
+$("add").onsubmit=e=>{
+  e.preventDefault();
+  const name=$("name").value.trim();if(!name||!ready)return;
+  const t={id:"u"+Date.now().toString(36),cat:$("cat").value,name,every:1};
+  if($("kind").value==="daily"){tasks=[...tasks,{...t,start:view}];save.tasks();render()}
+  else change(x=>x.extra.push(t));
+  $("name").value="";
+};
+$("addcat").onsubmit=e=>{
+  e.preventDefault();
+  let name=$("catname").value.trim();if(!name||!ready)return;
+  const have=cats.find(n=>n.toLowerCase()===name.toLowerCase());
+  if(have)name=have;else{cats=[...cats,name];save.tasks()}
+  render();$("cat").value=name;$("catname").value="";
+};
+$("prev").onclick=()=>{view=shift(view,-1);armed=null;render()};
+$("next").onclick=()=>{if(view<today){view=shift(view,1);armed=null;render()}};
+$("now").onclick=()=>{view=today;armed=null;render()};
+$("pick").onchange=e=>{if(e.target.value&&e.target.value<=today){view=e.target.value;armed=null}render()};
+
+function tick(){const n=key(new Date());if(n!==today){if(view===today)view=n;today=n;render()}}
+setInterval(tick,15000);document.addEventListener("visibilitychange",tick);
+
+function local(){
+  const K="todo-harian";
+  try{const s=JSON.parse(localStorage.getItem(K));if(s){tasks=s.tasks;cats=s.cats||cats;days=s.days}}catch(e){}
+  const w=()=>{try{localStorage.setItem(K,JSON.stringify({tasks,cats,days}))}catch(e){fail()}};
+  save={day:w,tasks:w};ready=true;render();
+}
+function fail(){$("count").textContent="Gagal menyimpan. Cek koneksi, lalu centang ulang."}
+
+async function cloud(){
+  const db=window.claude&&await claude.use("db"),user=db&&await claude.use("user"),id=user&&await user.id();
+  if(!id)return local();
+  const conf=db.doc("data/users/"+id+"/config"),col=db.collection("data/users/"+id+"/log/days");
+  const queue={};
+  const write=(ref,get)=>{queue[ref.path||ref.id]=(queue[ref.path||ref.id]||Promise.resolve()).then(()=>ref.set(get())).catch(fail)};
+  save={day:k=>write(col.doc(k),()=>days[k]),tasks:()=>write(conf,()=>({tasks,cats}))};
+  let gotT=false,gotD=false;
+  const go=()=>{ready=gotT&&gotD;render()};
+  const err=()=>{$("count").textContent="Data belum bisa dimuat. Tutup lalu buka lagi."};
+  conf.onSnapshot(s=>{if(s.exists){tasks=s.data().tasks.map(t=>({...t}));cats=[...(s.data().cats||BASE)]}else if(s.metadata&&s.metadata.fromCache)return;gotT=true;go()},err);
+  col.onSnapshot(q=>{
+    if(q.metadata&&q.metadata.fromCache&&!q.docs.length)return;
+    days={};q.docs.forEach(s=>days[s.id]=structuredClone(s.data()));gotD=true;go()},err);
+  setTimeout(()=>{if(!ready)err()},10000);
+}
+render();cloud().catch(local);
+window.claude?.hot?.snapshot(()=>({name:$("name").value,cat:$("catname").value}));
+window.claude?.hot?.ready?.(d=>{if(d&&d.name)$("name").value=d.name;if(d&&d.cat)$("catname").value=d.cat});
+</script>
+</body>
+</html>
