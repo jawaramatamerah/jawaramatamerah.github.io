@@ -167,8 +167,10 @@ input,select{font-size:16px;min-height:44px;border:1px solid var(--line);border-
       <button id="backup" class="pri">Unduh cadangan</button>
       <button id="restore">Pulihkan</button>
       <input id="file" type="file" accept=".json,application/json" hidden>
+      <button id="sheet">Spreadsheet</button>
     </div>
     <div class="fsum" id="fsum" hidden></div>
+    <p class="hint" id="syncMsg" style="margin:0 0 6px"></p>
     <div id="list"></div>
   </section>
 
@@ -267,8 +269,8 @@ let items=new Map();
 const LS='keuangan-v1';
 function lsLoad(){try{const a=JSON.parse(localStorage.getItem(LS)||'[]');items=new Map(a.map(o=>[o.id,o]))}catch(e){}}
 function lsSave(){try{localStorage.setItem(LS,JSON.stringify([...items.values()]))}catch(e){$('status').textContent='Gagal menyimpan di browser ini. Unduh cadangan sekarang.'}}
-function put(o){items.set(o.id,o);render();lsSave()}
-function del(id){items.delete(id);render();lsSave()}
+function put(o){items.set(o.id,o);if(o.k==='skip')mark(o.id,true);else if(o.k==='tx')mark(o.id,false);render();lsSave();autoSync()}
+function del(id){const o=items.get(id);items.delete(id);if(o&&o.k==='tx')mark(id,true);render();lsSave();autoSync()}
 const uid=p=>p+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 
 /* ---------- state ---------- */
@@ -415,6 +417,35 @@ const chips=['makan siang 25rb','bensin 30rb','gaji 6,5jt','token listrik 100rb'
 $('chips').innerHTML=chips.map(c=>`<button type="button">${c}</button>`).join('');
 $('chips').addEventListener('click',e=>{const b=e.target.closest('button');if(b){$('q').value=b.textContent;$('q').dispatchEvent(new Event('input'));$('q').focus()}});
 
+/* ---------- kirim otomatis ke spreadsheet ---------- */
+// link skrip hanya disimpan di browser ini, tidak ikut ke GitHub maupun file cadangan
+const URLK='keuangan-sheet', DELK='keuangan-hapus';
+const read=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch(e){return d}};
+const write=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
+function mark(id,gone){const s=new Set(read(DELK,[]));gone?s.add(id):s.delete(id);write(DELK,[...s])}
+let syncTimer=null,sending=false,again=false;
+function autoSync(){if(!read(URLK,''))return;clearTimeout(syncTimer);syncTimer=setTimeout(syncSheet,2000)}
+async function syncSheet(){
+  const url=read(URLK,'');if(!url)return;
+  if(sending){again=true;return}sending=true;
+  const hapus=read(DELK,[]);
+  const rows=txs().sort((a,b)=>a.date.localeCompare(b.date)||a.ts-b.ts).map(t=>({id:t.id,date:t.date,time:t.time||'',jenis:t.type==='in'?'Pemasukan':t.type==='mv'?'Pindah uang':'Pengeluaran',cat:t.cat||'',note:t.note||t.cat||'',amt:t.amt,src:t.src||'Aplikasi'}));
+  $('syncMsg').textContent='Mengirim ke spreadsheet…';
+  try{
+    const r=await (await fetch(url,{method:'POST',body:JSON.stringify({rows,hapus})})).json();
+    if(!r.ok)throw 0;
+    write(DELK,read(DELK,[]).filter(i=>!hapus.includes(i)));
+    $('syncMsg').textContent='Spreadsheet sudah diperbarui, '+new Date().toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit'})+'.';
+  }catch(e){$('syncMsg').textContent='Gagal mengirim ke spreadsheet. Akan dicoba lagi saat aplikasi dibuka atau ada catatan baru.'}
+  sending=false;if(again){again=false;autoSync()}
+}
+$('sheet').onclick=()=>{
+  const v=prompt('Tempel link skrip (berakhiran /exec). Kosongkan untuk mematikan.',read(URLK,''));
+  if(v===null)return;const u=v.trim();
+  if(u&&!/^https:\/\/script\.google\.com\/.+\/exec$/.test(u)){toast('Link harus berakhiran /exec',null);return}
+  write(URLK,u);$('syncMsg').textContent='';if(u)syncSheet();
+};
+
 /* ---------- cadangan & pulihkan ---------- */
 $('backup').onclick=()=>{
   const a=document.createElement('a');
@@ -427,13 +458,13 @@ $('file').onchange=async()=>{
   try{
     const a=JSON.parse(await f.text());
     if(!Array.isArray(a)||!a.every(o=>o&&typeof o.id==='string'&&['tx','rec','cfg','skip'].includes(o.k)&&(o.k!=='tx'||(/^\d{4}-\d{2}-\d{2}$/.test(o.date)&&typeof o.amt==='number'))))throw 0;
-    a.forEach(o=>items.set(o.id,o));lsSave();runRecurring();render();toast(a.filter(o=>o.k==='tx').length+' transaksi dipulihkan',null);
+    a.forEach(o=>items.set(o.id,o));lsSave();autoSync();runRecurring();render();toast(a.filter(o=>o.k==='tx').length+' transaksi dipulihkan',null);
   }catch(e){toast('File cadangan tidak dikenali',null)}
   $('file').value='';
 };
 
 /* ---------- start ---------- */
-resetForm();$('rCat').innerHTML=catOpts('out');lsLoad();render();runRecurring();
+resetForm();$('rCat').innerHTML=catOpts('out');lsLoad();render();runRecurring();autoSync();
 navigator.storage&&navigator.storage.persist&&navigator.storage.persist();
 }
 </script>
